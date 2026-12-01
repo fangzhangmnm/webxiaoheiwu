@@ -12,6 +12,7 @@ import { t } from "../i18n/index.ts";
 import { togglePopupMenu, closePopupMenu, type PopupMenuItem } from "../ui/popup-menu.ts";
 import { openConfirmSheet } from "../sheets.ts";
 import { isCompositionKey } from "../ui/text-field.ts";
+import { enableDragReorder } from "../ui/drag-reorder.ts";
 
 export interface EdgeSidebarDeps {
   el: HTMLElement;
@@ -101,6 +102,7 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
   function row(name: string, block: Block): HTMLLIElement {
     const hiddenSelf = d.mode.isHidden(name), hiddenUp = !hiddenSelf && d.mode.isHiddenInTree(name);   // hidden（2026-09-30）：只变灰，不画图标（user「都改颜色了那么眼睛图标就不要了吧」）；tooltip 分自己藏 / 被谁藏
     const li = document.createElement("li"); li.className = "edge-row" + (name === d.mode.current() ? " current" : "") + (hiddenSelf ? " hidden-self" : hiddenUp ? " hidden-inherited" : ""); li.dataset.block = block; li.dataset.name = name;
+    if (block === "siblings" || block === "children") li.dataset.dragGroup = block;   // 拖拽排序（v3.1.0）：兄弟、子节各自一组
     const main = document.createElement("button"); main.type = "button"; main.className = "edge-main";
     const shown = nodeDisplayName(name);
     const meta = d.mode.session()?.project.nodes.get(name);
@@ -211,10 +213,10 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
     if (nb.inTree) {
       // `..`：父页（可点）；顶层 = 书（不可点，user「看到的是 sibling 和一个 ..」）
       list.appendChild(parentRow(nb.parent));
-      list.appendChild(headerRow(t("edge.siblings")));
+      list.appendChild(headerRow(t("edge.siblings"), nb.siblings.length > 1 ? nb.parent : undefined));
       for (const n of nb.siblings) list.appendChild(row(n, "siblings"));
       list.appendChild(addRow("edgeAddSibling", t("edge.addSibling"), d.onAddSibling));
-      list.appendChild(headerRow(t("edge.children")));
+      list.appendChild(headerRow(t("edge.children"), nb.children.length > 1 ? nb.current : undefined));
       for (const n of nb.children) list.appendChild(row(n, "children"));
       list.appendChild(addRow("edgeAddChild", t("edge.addChild"), d.onAddChild));
     } else {   // 散页：不画 ../兄弟/子节，也不画说明（user 2026-09-10「散页：不在书的主干里…这种说明也不要」）；首行「归入主干」+ 链接 + 「+ 子节」+ 谁指向这里
@@ -243,9 +245,25 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
     }
     return li;
   }
-  const headerRow = (text: string) => { const li = document.createElement("li"); li.className = "edge-row header"; li.textContent = text; return li; };
+  /** 组标题。sortParent 给了（null = 顶层）= 右边一个「按名字排」：这一层一键自然排序（v3.1.0，user 2026-12-01「可以再加一个一键自然排序按钮」）。 */
+  const headerRow = (text: string, sortParent?: string | null) => {
+    const li = document.createElement("li"); li.className = "edge-row header";
+    const label = document.createElement("span"); label.textContent = text; li.appendChild(label);
+    if (sortParent !== undefined) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "edge-sort"; b.textContent = t("edge.sortNatural"); b.title = t("edge.sortNaturalTip");
+      b.disabled = !d.mode.canEdit();
+      b.addEventListener("click", () => { d.mode.sortChildrenNatural(sortParent); render(); });
+      li.appendChild(b);
+    }
+    return li;
+  };
   const emptyRow = (text: string) => { const li = document.createElement("li"); li.className = "edge-row empty"; li.textContent = text; return li; };
 
+  // 兄弟 / 子节拖拽排序（v3.1.0，user 2026-12-01「拖拽排序子页」）：兄弟 = 父页那一层（顶层 = null），子节 = 当前页那一层
+  enableDragReorder({ container: list, rowSelector: "li[data-drag-group]", ignoreSelector: ".edge-more", canDrag: () => d.mode.canEdit() && !query, onDrop: (g, names) => {
+    const nb = d.mode.session()?.neighborhood(); if (!nb?.current) return;
+    d.mode.reorderChildren(g === "siblings" ? nb.parent : nb.current, names); render();
+  } });
   $("edgeLibrary").addEventListener("click", () => d.onLibrary());
   $("edgeExport").addEventListener("click", () => d.onExport());   // 一下 = 复制（不弹菜单：导出分享要顺手，user 2026-09-26「方便的导出分享功能其实很重要」）
   $("edgeLift").addEventListener("click", () => { void d.onLift().then((ok) => { if (ok) render(); }); });

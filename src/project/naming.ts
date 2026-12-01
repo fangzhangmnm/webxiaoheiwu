@@ -5,3 +5,27 @@
 //     user「不用自动第 xx 章命名。不同的人会用节，幕，所以不要替用户做决定」「只有一个 default 就是默认节点」「默认节点命名是《作品》and their language counterpart 吗」）。
 /** 渲染用名字：剥 .txt。 */
 export const nodeDisplayName = (name: string): string => name.replace(/\.txt$/i, "");
+
+// ── 自然排序（v3.1.0，user 2026-12-01「可以再加一个一键自然排序按钮」）：按显示名比，数字按大小（2 < 10），中文数字也按大小（二 < 十 < 十一）。
+//   只是排序键，不改名字。中文数字连写一段（零〇一二两三四五六七八九十百千万）折成阿拉伯数字再比；文字部分交给 Intl.Collator（numeric）。
+const CN_DIGIT: Record<string, number> = { 零: 0, 〇: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+const CN_UNIT: Record<string, number> = { 十: 10, 百: 100, 千: 1000 };
+/** 「十一」→ 11、「二百零五」→ 205、「一二三」→ 123（没有单位 = 逐位读）、「三万」→ 30000。读不通的原样返回 null。 */
+export function cnNumber(s: string): number | null {
+  if (!/[十百千万]/.test(s)) { let v = 0; for (const c of s) { const d = CN_DIGIT[c]; if (d == null) return null; v = v * 10 + d; } return v; }
+  let total = 0, section = 0, digit = -1;
+  for (const c of s) {
+    if (c in CN_DIGIT) digit = CN_DIGIT[c]!;
+    else if (c in CN_UNIT) { section += (digit < 0 ? 1 : digit) * CN_UNIT[c]!; digit = -1; }
+    else if (c === "万") { section += Math.max(digit, 0); total += (section || 1) * 10000; section = 0; digit = -1; }
+    else return null;
+  }
+  return total + section + Math.max(digit, 0);
+}
+const sortKey = (name: string): string => nodeDisplayName(name).normalize("NFC").replace(/[零〇一二两三四五六七八九十百千万]+/g, (m) => { const v = cnNumber(m); return v == null ? m : String(v); });
+let collator: Intl.Collator | null = null;
+/** 自然序的比较函数（稳定排序配它用：键相同的保持原来的先后）。 */
+export function naturalCompare(a: string, b: string): number {
+  collator ??= new Intl.Collator(["zh-Hans-u-co-pinyin", "en"], { numeric: true, sensitivity: "base" });
+  return collator.compare(sortKey(a), sortKey(b));
+}

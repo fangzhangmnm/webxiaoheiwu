@@ -2,7 +2,7 @@
 import { describe, it, eq, assert } from "./runner.mjs";
 import { emptyProject } from "../src/project/format.ts";
 import { createNode, seedBook, setNodeText, link, unlink, links, backlinks, renameNode, deleteNode, search, resolveName, uniqueNodeName, createBytesNode, replaceNodeBytes, discard, purge, setHidden, isHidden, isHiddenInTree, hiddenAncestor, visibleOrder, visibleSubtreeOrder,
-  inTree, treeParent, treeSiblings, treeChildren, treePath, dfsOrder, dfsPrev, dfsNext, moveUp, moveDown, outdent, indent, detach, detachToLinks, attachAfter, attachUnder, attachAtEnd, insertSibling, insertChild, exportSubtree } from "../src/project/graph.ts";
+  inTree, treeParent, treeSiblings, treeChildren, treePath, dfsOrder, dfsPrev, dfsNext, moveUp, moveDown, reorderChildren, outdent, indent, detach, detachToLinks, attachAfter, attachUnder, attachAtEnd, insertSibling, insertChild, exportSubtree } from "../src/project/graph.ts";
 const tick = () => { let t = 0; return () => ++t; };
 const throws = (fn, re) => { try { fn(); } catch (e) { if (re && !re.test(e.message)) throw new Error(`threw the wrong thing: ${e.message}`); return true; } throw new Error("expected a throw"); };
 const T = (p) => JSON.stringify(p.tree);
@@ -174,6 +174,17 @@ describe("project/graph · 主干树（ADR-0014 §8；handoff §2 语义）", ()
     assert(moveUp(p, "设定.txt")); eq(treeSiblings(p, "设定.txt").join("|"), "设定.txt|正文.txt");
     eq(moveUp(p, "散.txt"), false); eq(moveDown(p, "散.txt"), false);
     eq(linksSnapshot(p), L);
+  });
+  it("reorderChildren（v3.1.0 拖拽 / 按名字排）：整层换序、子树跟着走；顺序没变 = false；不是这一层的排列 = 抛、树不动；links 不动", () => {
+    const p = book(); const L = linksSnapshot(p); const before = T(p);
+    eq(reorderChildren(p, "第一幕.txt", ["一话.txt", "二话.txt"]), false);
+    assert(reorderChildren(p, "第一幕.txt", ["二话.TXT", "一话.txt"])); eq(treeChildren(p, "第一幕.txt").join("|"), "二话.txt|一话.txt");
+    const top = treeSiblings(p, "正文.txt"); assert(reorderChildren(p, null, [...top].reverse())); eq(treeSiblings(p, "正文.txt").join("|"), [...top].reverse().join("|"));
+    eq(treeChildren(p, "第一幕.txt").join("|"), "二话.txt|一话.txt", "子树跟着父亲走");
+    const mid = T(p);
+    throws(() => reorderChildren(p, "第一幕.txt", ["一话.txt"]), /permutation/); throws(() => reorderChildren(p, "第一幕.txt", ["一话.txt", "一话.txt"]), /permutation/);
+    throws(() => reorderChildren(p, "第一幕.txt", ["一话.txt", "散.txt"]), /permutation/); throws(() => reorderChildren(p, "散.txt", []), /not in tree/);
+    eq(T(p), mid, "抛了 = 树不动"); eq(linksSnapshot(p), L); assert(before !== mid);
   });
   it("outdent：出到父亲那一层、插到父亲之后；顶层 no-op；父亲没孩子了折成字符串", () => {
     const p = book();

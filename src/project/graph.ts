@@ -225,6 +225,19 @@ export function dfsNext(p: Project, name: string): string | null { const o = dfs
 /** 上移 / 下移：只在同一个 children 数组内交换；到头 / 不在树里 → false。 */
 export function moveUp(p: Project, name: string): boolean { const l = locate(p.tree, name); if (!l || l.index === 0) return false; [l.arr[l.index - 1], l.arr[l.index]] = [l.arr[l.index]!, l.arr[l.index - 1]!]; return true; }
 export function moveDown(p: Project, name: string): boolean { const l = locate(p.tree, name); if (!l || l.index >= l.arr.length - 1) return false; [l.arr[l.index + 1], l.arr[l.index]] = [l.arr[l.index]!, l.arr[l.index + 1]!]; return true; }
+/** 整层重排（拖拽 / 按名字排，v3.1.0，user 2026-12-01「我不想O(x^2)冒泡排一个倒序的目录列表」）：parent 的孩子（null = 顶层）换成 order 的顺序。
+ *  order 必须正好是这一层现有的名字换个次序（大小写 / NFC 不敏感），否则抛——UI 拿的列表过期了不许半排。顺序没变 → false。子树跟着各自的节点走。 */
+export function reorderChildren(p: Project, parent: string | null, order: readonly string[]): boolean {
+  let arr: TreeNode[];
+  if (parent == null) arr = p.tree;
+  else { const l = locate(p.tree, parent); if (!l) throw new Error(`reorderChildren: not in tree: ${parent}`); arr = treeNodeChildren(l.arr[l.index]!); }
+  const byKey = new Map(arr.map((n) => [nameKey(treeNodeName(n)), n] as const));
+  const next = order.map((n) => byKey.get(nameKey(n)));
+  if (next.length !== arr.length || new Set(order.map(nameKey)).size !== arr.length || next.some((n) => !n)) throw new Error("reorderChildren: order is not a permutation of the current children");
+  if (next.every((n, i) => n === arr[i])) return false;
+  arr.splice(0, arr.length, ...(next as TreeNode[]));
+  return true;
+}
 /** 升级：x 从父 P 的 children 移除，插到 P 在它所在数组中的位置之后；x 已是顶层（没有 P）→ false。 */
 export function outdent(p: Project, name: string): boolean {
   const l = locate(p.tree, name); if (!l || l.parent == null) return false;

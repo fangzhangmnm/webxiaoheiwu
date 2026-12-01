@@ -5,12 +5,12 @@
 //   · 撞名 = 链接不是新建；占位符已废（ADR-0014 §4）：跳到没有的名字 = 抛，不再「跳上去才生文件」
 //   · 改动动词表（全部经 assertMutable 一道守卫；user 2026-09-10「不要 ad hoc add hooks…workpiece 级别」）：正文 / spawn / 兄弟·子节新建 / 连·断·排序 / 改名 / 删 / 废弃 / 彻底删 /
 //     树移动六件（上移·下移·升级·降级·移出树·归档）/ 图片页（可指定位置）/ 封面 / 断入边 / 修改锁本身。删除模型 = 断开链接 / 废弃 / 彻底删除 三个显式动词，无引用计数（ADR-0014 §8）
-import { type Project, type UnpackResult, type EditorState, emptyProject, packProject, unpackProject, readNodeText } from "./format.ts";
+import { type Project, type UnpackResult, type EditorState, emptyProject, packProject, unpackProject, readNodeText, treeNodeName } from "./format.ts";
 import type { Component } from "./migrate/index.ts";
 /** 书级偏好（editor-state 里跟着书走、算正经改动的那几个键）；值 undefined = 删掉这个键（回到「跟默认走」）。 */
 export type EditorPrefsPatch = Partial<Pick<EditorState, "lineWidth" | "exportLineWidth" | "exportFont" | "font" | "exportCovers" | "exportEmbedText" | "exportBodyHeadings" | "advLines" | "advBackdrop">>;
 import { createNode, seedBook, setNodeText, link, unlink, setLinks, links as linksOf, renameNode, deleteNode, search, backlinks, resolveName, discard as discardNode, purge as purgeNode, createBytesNode, replaceNodeBytes, subtreeOrder, visibleOrder, visibleSubtreeOrder, isHidden as isHiddenNode, isHiddenInTree as isHiddenInTreeNode, hiddenAncestor as hiddenAncestorOf, setHidden as setHiddenNode,
-  inTree, treeParent, treeSiblings, treeChildren, treePath, dfsOrder, dfsPrev, dfsNext, moveUp, moveDown, outdent, indent, detachToLinks, attachAfter, attachUnder, attachAtEnd, insertSibling, insertChild, exportSubtree, type NowFn } from "./graph.ts";
+  inTree, treeParent, treeSiblings, treeChildren, treePath, dfsOrder, dfsPrev, dfsNext, moveUp, moveDown, reorderChildren, outdent, indent, detachToLinks, attachAfter, attachUnder, attachAtEnd, insertSibling, insertChild, exportSubtree, type NowFn } from "./graph.ts";
 
 /** 参考窗目录的进出口（ADR-0016）：session 对目录零知识——保存前向宿主要一份，读到的整份由 mode 交出去。 */
 export interface ReferenceHooks {
@@ -115,6 +115,8 @@ export function createProjectSession(d: ProjectSessionDeps) {
   const treeDown = guard((target: string) => moveDown(project, target));
   const treeOutdent = guard((target: string) => outdent(project, target));
   const treeIndent = guard((target: string) => indent(project, target));
+  /** 整层重排：parent 的孩子（null = 顶层）换成 order 的顺序（拖拽 / 按名字排，v3.1.0）。顺序没变 → false。 */
+  const treeReorder = guard((parent: string | null, order: readonly string[]) => reorderChildren(project, parent, order));
   /** 移出树：x 连同子树出树，子树边降级成 links（结构不丢），不删、不改名。返回改成链接的页数；不在树里 → null。 */
   const treeDetach = guard((target: string) => detachToLinks(project, target, now));
   /** 归档：散页（或树里别处的页，子树跟着走）放到 anchor 之后 / parent 之下 / 树末尾。 */
@@ -155,6 +157,8 @@ export function createProjectSession(d: ProjectSessionDeps) {
   const exists = (target: string) => resolveName(project, target) != null;
   const pathOf = (target: string) => treePath(project, target);
   const isInTree = (target: string) => inTree(project, target);
+  /** 一层的孩子（null = 顶层；不在树里 = []）。整层重排 / 按名字排取当前顺序用。 */
+  const treeChildrenOf = (parent: string | null): string[] => (parent == null ? project.tree.map(treeNodeName) : treeChildren(project, parent));
   const order = () => dfsOrder(project);
   /** 导出这一支：target 子树 DFS 拼接的正文（ADR-0014 §6）。 */
   const exportBranch = (target: string) => exportSubtree(project, target);
@@ -199,8 +203,8 @@ export function createProjectSession(d: ProjectSessionDeps) {
     get name() { return name; }, get dirty() { return dirty; }, get readOnly() { return readOnly; }, get project() { return project; },
     current, currentText, setCurrentText, jump, spawn, addLink, removeLink, setLinksOrder, rename, setTimes, remove, discard, purge, setReadOnly,
     cutIncoming, addBytesPage, replaceBytes, currentBytes, bytesOf, setThumbnail, thumbnail, coverPage,
-    treeUp, treeDown, treeOutdent, treeIndent, treeDetach, archiveAfter, archiveUnder, archiveAtEnd, newSibling, newChild,
-    neighborhood, sidebar, backlinksOf, find, exists, pathOf, isInTree, order, branchOrder, exportOrder, exportBranch, canMutate, setHidden, isHidden, isHiddenInTree, hiddenAncestor,
+    treeUp, treeDown, treeReorder, treeOutdent, treeIndent, treeDetach, archiveAfter, archiveUnder, archiveAtEnd, newSibling, newChild,
+    neighborhood, sidebar, backlinksOf, find, exists, pathOf, isInTree, treeChildrenOf, order, branchOrder, exportOrder, exportBranch, canMutate, setHidden, isHidden, isHiddenInTree, hiddenAncestor,
   };
 }
 export type ProjectSession = ReturnType<typeof createProjectSession>;

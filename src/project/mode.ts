@@ -19,7 +19,7 @@ import { replaceRange } from "../text-edit.ts";
 import { reportError } from "../error-badge.ts";
 import { parseDocName, hex4 } from "../doc-model.ts";
 import { isValidNodeName, nameKey, nodeKind, nodeExt, IMAGE_MIME, type NodeKind } from "./format.ts";
-import { nodeDisplayName } from "./naming.ts";
+import { nodeDisplayName, naturalCompare } from "./naming.ts";
 import type { SyncKind } from "../editor.ts";
 import { t } from "../i18n/index.ts";
 import { S } from "../i18n/strings.ts";
@@ -579,6 +579,26 @@ export function createProjectMode(d: ProjectModeDeps) {
     scheduleLocalSave(); d.onChanged();
     return true;
   }
+  /** 整层重排（v3.1.0，user 2026-12-01「拖拽排序子页」「一键自然排序」）：parent 的孩子（null = 顶层）换成 order 的顺序。
+   *  拖拽放下 / 按名字排都走这一个口；顺序没变 = 不落盘、返回 false。 */
+  function reorderChildren(parent: string | null, order: readonly string[]): boolean {
+    if (!canEdit()) { if (active() && !locked && userReadOnly()) d.setStatus(t("edge.lockedHint"), { error: true }); return false; }
+    commitEditor();
+    let moved = false;
+    try { moved = session!.treeReorder(parent, order); } catch (e) { d.setStatus(errMsg(e), { error: true }); return false; }
+    if (!moved) return false;
+    scheduleLocalSave(); d.onChanged();
+    return true;
+  }
+  /** 一键自然排序：parent 这一层按显示名排（数字 / 中文数字按大小，naming.naturalCompare；键相同保持原先后）。toast 说排了没有。 */
+  function sortChildrenNatural(parent: string | null): boolean {
+    const s = session; if (!s) return false;
+    const cur = s.treeChildrenOf(parent);
+    if (cur.length < 2) { d.setStatus(t("edge.sortNoop")); return false; }
+    const ok = reorderChildren(parent, [...cur].sort(naturalCompare));
+    if (ok) d.setStatus(t("edge.sorted", { n: cur.length })); else if (canEdit()) d.setStatus(t("edge.sortNoop"));
+    return ok;
+  }
   /** 移出树：x 连同子树出树，子树边降级成 links（结构不丢），不删、不改名。lastDetached = 改成链接的页数（toast 用）。 */
   let lastDetached = 0;
   const detachFromTree = guardEdit((target: string) => { commitEditor(); const n = session!.treeDetach(target); if (n == null) throw new Error(t("edge.noSuchPage")); lastDetached = n; });
@@ -679,7 +699,7 @@ export function createProjectMode(d: ProjectModeDeps) {
     active, canEdit, name, displayName, syncKind, stateText, home: () => home, session: () => session,
     encrypted: () => encrypted, locked: () => locked, unlock, toggleEncryption, readOnly: () => userReadOnly(), toggleReadOnly,
     openStore, openLocal, createInStore, abandonOpen, adoptName, close, flushLocal, pushNow, refreshIfClean, noteExternalEdit, pendingLocalSave: () => !!localTimer, lastPersistMs: () => lastPersistMs, forceWouldWrite,
-    jump, goBack, goForward, canGoBack: () => back.length > 0, canGoForward: () => forward.length > 0, prevPage, nextPage, neighborhood, spawnFromSelection, newNode, newSibling, newChild, treeMove, detachFromTree, archiveAfterCurrent, archiveUnderCurrent, movePage, moveTargets, exportBranchText, commitEditor,
+    jump, goBack, goForward, canGoBack: () => back.length > 0, canGoForward: () => forward.length > 0, prevPage, nextPage, neighborhood, spawnFromSelection, newNode, newSibling, newChild, treeMove, reorderChildren, sortChildrenNatural, detachFromTree, archiveAfterCurrent, archiveUnderCurrent, movePage, moveTargets, exportBranchText, commitEditor,
     addLink, removeLink, moveLink, lastDetached: () => lastDetached, setPageTime, pageTime: (n: string) => session?.project.nodes.get(n)?.modified ?? 0, discardPage, lastDiscarded: () => lastDiscarded, subtreeCount, isDiscarded, purgePage, isInTree: (n: string) => session?.isInTree(n) ?? false, commitTitle, focusTitle, nodeNames: () => [...(session?.project.contents.keys() ?? [])],
     current: () => session?.current() ?? null, currentKind,
     cutIncoming, backlinksOfCurrent, backlinksOfPage, addImagePages, lastAdded: () => lastAdded, lastPlaced: () => lastPlaced, pageBytes, replaceImage, setThumbnail, thumbnail, coverPage, setHidden, isHidden, isHiddenInTree, hiddenAncestor,

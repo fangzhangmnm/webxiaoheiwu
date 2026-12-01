@@ -66,6 +66,7 @@ import { createImeDock } from "./input/dock.ts";
 import type { MicKeyState } from "./input/soft-keyboard.ts";
 import { asTextField, type TextField } from "./input/field.ts";
 import { createPaper } from "./ui/paper.ts";
+import { enableDragReorder } from "./ui/drag-reorder.ts";
 import { createAdvBox, type AdvBox } from "./adv/box.ts";
 import type { Split } from "./adv/paragraphs.ts";
 import { detectSpeaker, speakerTag, isActionLine, SPEAKER_RULES, ACTION_RULES, type SpeakerRule, type ActionRule } from "./adv/speaker.ts";
@@ -570,10 +571,13 @@ function renderPageKin(): void {
     b.innerHTML = (kindIcon || `<svg class="ico" aria-hidden="true"><use href="#chevron-right"/></svg>`) + `<span class="child-toc-name"></span>` + (meta && meta.modified ? `<span class="child-toc-sub">${fmtTime(meta.modified)}</span>` : "");
     b.querySelector(".child-toc-name")!.textContent = nodeDisplayName(n);
     b.addEventListener("click", () => { project.jump(n); edgeSidebar.render(); focusWriting(); });
+    li.dataset.dragGroup = "children"; li.dataset.name = n;   // 拖拽排序（v3.1.0，src/ui/drag-reorder.ts）
     li.appendChild(b); childTocList.appendChild(li);
   }
   syncBodyHeight();
 }
+// 子节目录拖拽排序（v3.1.0，user 2026-12-01「帮我加一个拖拽排序子页的功能」）：鼠标按住拖、手指长按再拖；放下 = 当前页的孩子整层换序（mode.reorderChildren，锁着不动）。
+enableDragReorder({ container: childTocList, rowSelector: "li[data-drag-group]", canDrag: () => project.canEdit(), onDrop: (_g, names) => { const cur = project.current(); if (cur) project.reorderChildren(cur, names); } });
 parentLink.addEventListener("click", () => { const p = project.neighborhood()?.parent; if (p) { project.jump(p); edgeSidebar.render(); focusWriting(); } });
 // 打字热路径（v2.3.31，user 2026-10-04「键盘反应尽量灵敏，不要被阻塞，不要卡。高实时要求」）：每次 input 都把全文塞进孪生框量两遍（正文高度 + 光标行），
 //   3 万字一次 ≈ 30 ms（CPU ×4 量的，空格上屏 21 → 80 ms、有 70 ms 的长任务）。改成：只加了字 = 行数只会多不会少 → 正文框自己的 scrollHeight 就够；
