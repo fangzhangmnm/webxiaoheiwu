@@ -223,7 +223,7 @@
              目录紧跟正文最后一行（user 2026-09-26「取决于父节点输入了多少行…相当于嵌入了」）；写字线画在本容器上（字和线同一层，滚动时不再相对抖）；点正文下方空白照样能写 -->
         <div class="page-body" id="pageBody">
           <textarea id="editor" class="body" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off"></textarea>
-          <!-- 子节目录（v2.1.9，user 2026-09-26「父亲页面拉到最下面可以显示孩子页面的目录列表」）：正文之下、跟着纸滚；行 = 子节名 + 修改时间，点 = 跳 -->
+          <!-- 子节目录（v2.1.9，user 2026-09-26「父亲页面拉到最下面可以显示孩子页面的目录列表」）：正文之下、跟着纸滚；行 = 子节名 + 立项日期（v3.1.1；页名开头的日期，没有 = 不显示），点 = 跳 -->
           <nav id="childToc" class="child-toc" hidden aria-label="子节" data-i18n-aria="edge.children">
             <div class="child-toc-head" data-i18n="edge.children">子节</div>
             <ul id="childTocList" class="child-toc-list" role="list"></ul>
@@ -413,6 +413,12 @@
             </label>
           </div>
           <p class="reading-mode-hint" data-i18n="ui.reading.fontHint">字体也跟书走；导出默认用同一款（导出面板里可以另选）。拼音 12 MB、像素 0.5 MB，选了才取。</p>
+          <!-- 收起页名开头的日期（v3.1.1，user 2026-12-01）：只管侧栏 / 子节目录的显示；跟人走（synced prefs hideDatePrefix，缺 = 开） -->
+          <label class="voice-config-toggle">
+            <input type="checkbox" id="hideDatePrefixToggle" checked />
+            <span data-i18n="ui.reading.hideDate">侧栏和目录里收起页名开头的日期</span>
+          </label>
+          <p class="reading-mode-hint" data-i18n="ui.reading.hideDateHint">页名「20260102 夏祭」在侧栏和子节目录里显示成「夏祭」，日期在右边那一格。只是显示，页名和文件不变。跟账号走。</p>
           <label class="voice-config-field">
             <span class="voice-config-label" data-i18n="ui.reading.fontScale">字号（本机）</span>
             <select id="fontScaleSelect" class="voice-config-select">
@@ -685,6 +691,6 @@
     <wp-reference-window id="referenceWindow" no-cloud></wp-reference-window>
     <input type="file" id="referenceFileInput" accept="image/*,text/plain,.txt,.md" multiple hidden />
 
-    <script type="module" src="./dist/xiaoheiwu-6d087be172b2.mjs"></script>
+    <script type="module" src="./dist/xiaoheiwu-69bd19eccfe1.mjs"></script>
   </body>
 </html>

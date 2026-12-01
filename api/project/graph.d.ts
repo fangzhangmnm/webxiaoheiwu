@@ -67,6 +67,9 @@ export declare function dfsNext(p: Project, name: string): string | null;
 /** 上移 / 下移：只在同一个 children 数组内交换；到头 / 不在树里 → false。 */
 export declare function moveUp(p: Project, name: string): boolean;
 export declare function moveDown(p: Project, name: string): boolean;
+/** 整层重排（拖拽 / 按名字排，v3.1.0，user 2026-12-01「我不想O(x^2)冒泡排一个倒序的目录列表」）：parent 的孩子（null = 顶层）换成 order 的顺序。
+ *  order 必须正好是这一层现有的名字换个次序（大小写 / NFC 不敏感），否则抛——UI 拿的列表过期了不许半排。顺序没变 → false。子树跟着各自的节点走。 */
+export declare function reorderChildren(p: Project, parent: string | null, order: readonly string[]): boolean;
 /** 升级：x 从父 P 的 children 移除，插到 P 在它所在数组中的位置之后；x 已是顶层（没有 P）→ false。 */
 export declare function outdent(p: Project, name: string): boolean;
 /** 降级：x 移除，追加到上一个兄弟 S 的 children 末尾（S 是字符串 → 升格为 { name: S, children: [x] }）；没有上一个兄弟 → false。 */

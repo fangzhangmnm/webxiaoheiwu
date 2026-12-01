@@ -14,14 +14,15 @@ import { auth, prefs, appState, rimeDict, rimeEncDict, initCollections, reconcil
 import { wireCryptoState, onLockChange, ensureUnlocked as cryptoEnsureUnlocked, ensureFileUnlocked as cryptoEnsureFileUnlocked, isUnlocked, lock as cryptoLock, hasVerifier, currentPassword, setCurrentPassword, resetVerifier, rememberFilePassword, forgetFilePassword, fileUsesOtherPassword, type VerifierRecord } from "./crypto-state.ts";
 import { createEditor } from "./editor.ts";
 import { verifyDocPassword, rekeyDoc, moveDoc, renameDoc, dirtyDocCount, neverUploadedDocs, deleteFolder, snapshotFolders, createProjectDoc, exportBranchToLibrary, sealedBlobOf, createDoc } from "./docs.ts";
-import { docKind, formatDate, statsForText, decodeTextBytes, hex4, parseLooseDate, fmtLooseDate, splitDatedName, isCodeTitle } from "./doc-model.ts";
+import { docKind, formatDate, statsForText, decodeTextBytes, hex4, splitDatedName, isCodeTitle } from "./doc-model.ts";
 import { slimImage, makeCoverPng, NotAnImageError, type SlimResult } from "./image/import-image.ts";
 import { sniffImageSize, importPageName } from "./image/policy.ts";
 import { humanSize, readPngText, withPngText, PNG_BLURB_KEYWORD, type GalleryView } from "@internal/gallery";
 import { createProjectMode } from "./project/mode.ts";
 import { createReferenceHost } from "./reference-host.ts";
 import type { WpReferenceWindow } from "@internal/reference-window";
-import { createEdgeSidebar, fmtTime } from "./project/sidebar.ts";
+import { createEdgeSidebar, fmtTime, listName } from "./project/sidebar.ts";
+import { pageDate, fmtPageDate } from "./project/page-date.ts";
 import { pickLocalProject, triggerDownload, type LocalHome } from "./project/local-home.ts";
 import { nodeDisplayName } from "./project/naming.ts";
 import { packProject, emptyProject, nodeExt, nodeKind, readNodeText, IMAGE_MIME } from "./project/format.ts";
@@ -357,6 +358,7 @@ const edgeSidebar = createEdgeSidebar({
   el: $("edgeSidebar"), mode: project, setStatus, focusEditor: () => focusWriting(),
   onReference: () => refHost.toggle(), onSendToReference: (name) => refHost.sendPage(name),
   orphanCount: () => orphanPages().length, onOrphans: () => { void orphansFlow(); },
+  hideDatePrefix: () => hideDatePrefixOn(),
   onLibrary: () => { void galleryHost.open(); },
   onExport: () => { void exportSheetFlow(); },
   onPip: () => { void togglePip(); },   // 小窗（v2.3.60）：同 Alt+P
@@ -387,15 +389,6 @@ async function addPageFlow(where: "sibling" | "child"): Promise<boolean> {
 /** 挪到…（user 2026-09-10「点之后弹一个对话框，搜索，下拉，选中，就 reparent 了」）：通用 pick sheet（sheets.ts openPickSheet）搜主干里的页 → 放到它之下 / 之后；
  *  固定首行「书的末尾（顶层）」= v2.1.6 的「归入主干」并进来（空树唯一入口仍在）。子树跟着走，文案写明子节数。散页首行 / 顶栏「+」菜单 / 树行 ⋯ 菜单三处同一条路。 */
 const MOVE_END = "\u0000end";   // pick sheet 固定首行「书的末尾」的哨兵（含 NUL，不会和页名撞）
-async function setPageTimeFlow(name: string): Promise<void> {
-  if (!project.canEdit()) return;
-  const cur = project.pageTime(name);
-  const raw = await openInputSheet(t("edge.setTimeTitle", { name: nodeDisplayName(name) }), { message: t("edge.setTimeHint"), defaultValue: cur ? fmtLooseDate(cur) : "", placeholder: "2026-09-26 14:30", okLabel: t("common.ok") });
-  if (raw == null || !raw.trim()) return;
-  const ms = parseLooseDate(raw);
-  if (ms == null) { setStatus(t("edge.setTimeBad"), { error: true }); return; }
-  if (project.setPageTime(name, ms)) { edgeSidebar.render(); setStatus(t("edge.setTimeDone", { name: nodeDisplayName(name), time: fmtLooseDate(ms) })); }
-}
 /** 孤儿页 = 废弃的 `_废-` 页 + 没有入链、也不在主干的散页（user 2026-09-30「不是一键全删除，而是一个系统的列举所有孤儿的入口」）。 */
 function orphanPages(): { name: string; discarded: boolean; links: number }[] {
   if (!project.active()) return [];
@@ -554,7 +547,7 @@ function renderPageKin(): void {
   const nb = project.active() && !project.locked() ? project.neighborhood() : null;
   const parent = nb?.parent ?? null;
   parentLink.hidden = !parent;
-  parentLinkName.textContent = parent ? nodeDisplayName(parent) : "";
+  parentLinkName.textContent = parent ? listName(parent, hideDatePrefixOn()) : "";
   parentLink.title = parent ? t("kin.parentTitle", { name: nodeDisplayName(parent) }) : ""; parentLink.setAttribute("aria-label", parentLink.title);
   parentLink.classList.toggle("kin-hidden", !!parent && project.isHiddenInTree(parent));   // 上级本身不出门 → `..` 也灰（user 2026-09-30「hidden 的话正文里的链接也应该有颜色变化」）
   tocChildren = nb?.children ?? [];
@@ -566,10 +559,11 @@ function renderPageKin(): void {
     const hiddenSelf = project.isHidden(n), hiddenUp = !hiddenSelf && project.isHiddenInTree(n);
     const b = document.createElement("button"); b.type = "button"; b.className = "child-toc-row" + (hiddenSelf ? " hidden-self" : hiddenUp ? " hidden-inherited" : ""); b.dataset.name = n;
     const meta = s?.project.nodes.get(n);
-    b.title = (meta ? t("edge.times", { created: fmtTime(meta.created), modified: fmtTime(meta.modified) }) : nodeDisplayName(n)) + (hiddenSelf ? " · " + t("edge.hiddenTip") : hiddenUp ? " · " + t("edge.hiddenBy", { name: nodeDisplayName(project.hiddenAncestor(n) ?? "") }) : "");
+    const pd = pageDate(n);
+    b.title = nodeDisplayName(n) + " · " + (meta ? t("edge.times", { created: fmtTime(meta.created), modified: fmtTime(meta.modified) }) : nodeDisplayName(n)) + (hiddenSelf ? " · " + t("edge.hiddenTip") : hiddenUp ? " · " + t("edge.hiddenBy", { name: nodeDisplayName(project.hiddenAncestor(n) ?? "") }) : "");
     const kindIcon = nodeKind(n) === "image" ? `<svg class="ico" aria-hidden="true"><use href="#image"/></svg>` : "";
-    b.innerHTML = (kindIcon || `<svg class="ico" aria-hidden="true"><use href="#chevron-right"/></svg>`) + `<span class="child-toc-name"></span>` + (meta && meta.modified ? `<span class="child-toc-sub">${fmtTime(meta.modified)}</span>` : "");
-    b.querySelector(".child-toc-name")!.textContent = nodeDisplayName(n);
+    b.innerHTML = (kindIcon || `<svg class="ico" aria-hidden="true"><use href="#chevron-right"/></svg>`) + `<span class="child-toc-name"></span>` + (pd ? `<span class="child-toc-sub">${fmtPageDate(pd.date)}</span>` : "");   // 右边小字 = 立项日期（v3.1.1；没有 = 不显示。改在侧栏点）
+    b.querySelector(".child-toc-name")!.textContent = listName(n, hideDatePrefixOn());
     b.addEventListener("click", () => { project.jump(n); edgeSidebar.render(); focusWriting(); });
     li.dataset.dragGroup = "children"; li.dataset.name = n;   // 拖拽排序（v3.1.0，src/ui/drag-reorder.ts）
     li.appendChild(b); childTocList.appendChild(li);
@@ -1296,9 +1290,8 @@ addPageButton.addEventListener("click", (e) => {
     { id: "child", label: t("edge.addChild"), icon: "new" },
     { id: "move", label: t("edge.moveTo"), icon: "move-to-file", separatorBefore: true },   // 挪到…（pick sheet；书的末尾 = 空树唯一入口，v2.1.6 归入主干并入）
     { id: "toRef", label: t("ref.sendToRef"), icon: "picture-in-picture", separatorBefore: true, disabled: !project.canEdit() },   // 这一页 → 参考窗（链接卡；ADR-0016）
-    { id: "time", label: t("edge.setTime"), separatorBefore: true, disabled: !project.canEdit() },   // 改这一页的时间戳（整理旧书；user 2026-09-30）
-    { id: "hide", label: t(cur && project.isHidden(cur) ? "edge.unhide" : "edge.hide"), icon: cur && project.isHidden(cur) ? "visibility-show" : "visibility-hide", disabled: !project.canEdit() },   // 隐藏 = 不出门（导出 / 长图 / 字数），连同子节（Unity 语义；user 2026-09-30）
-  ], onPick: (id) => { if (id === "move") { if (cur) void movePageFlow(cur); } else if (id === "toRef") { if (cur) refHost.sendPage(cur); } else if (id === "time") { if (cur) void setPageTimeFlow(cur); } else if (id === "hide") { if (cur) toggleHiddenFlow(cur); } else void addPageFlow(id === "sibling" ? "sibling" : "child"); } });
+    { id: "hide", separatorBefore: true, label: t(cur && project.isHidden(cur) ? "edge.unhide" : "edge.hide"), icon: cur && project.isHidden(cur) ? "visibility-show" : "visibility-hide", disabled: !project.canEdit() },   // 隐藏 = 不出门（导出 / 长图 / 字数），连同子节（Unity 语义；user 2026-09-30）
+  ], onPick: (id) => { if (id === "move") { if (cur) void movePageFlow(cur); } else if (id === "toRef") { if (cur) refHost.sendPage(cur); } else if (id === "hide") { if (cur) toggleHiddenFlow(cur); } else void addPageFlow(id === "sibling" ? "sibling" : "child"); } });
 });
 /** 隐藏 / 取消隐藏这一页（自己的旗子）；侧栏与纸上的眼睛跟着重画。 */
 function toggleHiddenFlow(name: string): void {
@@ -1516,6 +1509,7 @@ let advLine = "";   // 光标那一行（框报来的）
 // 启动时就记住引用：纸搬进 / 搬出小窗的那一瞬间它两边都不在，框这时失焦也会报一行，按 id 现查会扑空（无头假小窗抓到）
 const advNameEl = $("advName"), advBoxEl = $("advBox"), advPrevEl = $("advPrevText");
 // 框上方淡淡地显示前文（v3.0.8，user 2026-10-26「我在想是要不要上面的空的地方显示前文，就用那种淡的色？可以toggle，默认开」）：跟人走（synced prefs advContext，缺 = 开）
+function hideDatePrefixOn(): boolean { return prefs.getItem<boolean>("hideDatePrefix") !== false; }
 const advContextOn = (): boolean => prefs.getItem<boolean>("advContext") !== false;
 function renderSpeaker(): void {
   const name = speakerOn() ? detectSpeaker(advLine, speakerRules()) : null;
@@ -2207,6 +2201,12 @@ $("advSpeakerRules").addEventListener("change", () => {
 });
 prefs.onChange("advSpeaker", () => renderSpeakerSettings());
 // 设置「框上方淡淡显示前文」（v3.0.8）
+// 收起页名开头的日期（v3.1.1，user 2026-12-01「内部的yyyymmdd能不能隐藏显示」）：只管侧栏和正文底下子节目录的显示，页名一个字不动；跟人走（synced prefs hideDatePrefix，缺 = 开）
+const hideDateToggle = $<HTMLInputElement>("hideDatePrefixToggle");
+function renderHideDate(): void { hideDateToggle.checked = hideDatePrefixOn(); edgeSidebar.render(); renderPageKin(); }
+hideDateToggle.addEventListener("change", () => { prefs.setItem("hideDatePrefix", hideDateToggle.checked); renderHideDate(); });
+prefs.onChange("hideDatePrefix", () => renderHideDate());
+hideDateToggle.checked = hideDatePrefixOn();
 const advContextToggle = $<HTMLInputElement>("advContextToggle");
 function renderAdvContext(): void { const on = advContextOn(); advContextToggle.checked = on; document.body.classList.toggle("adv-context", on); }
 advContextToggle.addEventListener("change", () => { prefs.setItem("advContext", advContextToggle.checked); renderAdvContext(); });

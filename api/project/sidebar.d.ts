@@ -36,7 +36,11 @@ export interface EdgeSidebarDeps {
     /** 孤儿页入口（user 2026-09-30「一个系统的列举所有孤儿的入口」，翻案 ADR-0014「不做孤儿面板」）：导航底部一行「孤儿页 · n」。 */
     orphanCount: () => number;
     onOrphans: () => void;
+    /** 视图开关：侧栏 / 目录里收起页名开头的日期（v3.1.1；日期只在右边那格出现）。 */
+    hideDatePrefix: () => boolean;
 }
+/** 列表里显示的页名：开着「收起页名开头的日期」且页名里有立项日期、去掉之后还有名字 → 只显示其余；否则原样。只管显示。 */
+export declare function listName(name: string, hide: boolean): string;
 /** 页时间戳的短显示：今年 → M/D HH:mm；别的年 → YYYY/M/D。0 = 不知道 → 空。 */
 export declare function fmtTime(ms: number): string;
 export declare function createEdgeSidebar(d: EdgeSidebarDeps): {

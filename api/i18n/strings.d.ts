@@ -472,6 +472,14 @@ export declare const S: {
         readonly zh: "框上方淡淡显示前文";
         readonly en: "Show the preceding text faintly above the box";
     };
+    readonly "ui.reading.hideDate": {
+        readonly zh: "侧栏和目录里收起页名开头的日期";
+        readonly en: "Hide the date at the front of page names in the sidebar and contents";
+    };
+    readonly "ui.reading.hideDateHint": {
+        readonly zh: "页名「20260102 夏祭」在侧栏和子节目录里显示成「夏祭」，日期在右边那一格。只是显示，页名和文件不变。跟账号走。";
+        readonly en: "A page named “20260102 Festival” shows as “Festival” in the sidebar and contents, with the date on the right. Display only; the name and the file are unchanged. Follows your account.";
+    };
     readonly "ui.adv.speaker": {
         readonly zh: "认出说话人和动作：名字显示在框的左上角（像 galgame 的名字栏），整行动作的字变灰";
         readonly en: "Recognise speakers and actions: the name shows at the box's top-left (like a visual novel's name box); whole-line actions turn grey";
@@ -2572,6 +2580,90 @@ export declare const S: {
         readonly zh: "已经到头了，没动";
         readonly en: "Already at the edge; nothing moved";
     };
+    readonly "edge.sortNatural": {
+        readonly zh: "按名字排";
+        readonly en: "Sort by name";
+    };
+    readonly "edge.sortNaturalTip": {
+        readonly zh: "这一层按名字自然排序（2 在 10 前面，二在十前面）";
+        readonly en: "Sort this level by name, numbers by value (2 before 10)";
+    };
+    readonly "edge.sorted": {
+        readonly zh: "已按名字排好 {n} 页";
+        readonly en: "Sorted {n} pages by name";
+    };
+    readonly "edge.sortNoop": {
+        readonly zh: "已经是按名字排的，没动";
+        readonly en: "Already sorted by name; nothing moved";
+    };
+    readonly "edge.sortDate": {
+        readonly zh: "按日期排";
+        readonly en: "Sort by date";
+    };
+    readonly "edge.sortDateTip": {
+        readonly zh: "这一层按立项日期排（页名开头的日期）；没有立项日期的页按修改时间那天";
+        readonly en: "Sort this level by start date (the date at the front of the page name); pages without one use the day they were last modified";
+    };
+    readonly "edge.sortedDate": {
+        readonly zh: "已按日期排好 {n} 页";
+        readonly en: "Sorted {n} pages by date";
+    };
+    readonly "edge.sortDateNoop": {
+        readonly zh: "已经是按日期排的，没动";
+        readonly en: "Already sorted by date; nothing moved";
+    };
+    readonly "edge.dateSet": {
+        readonly zh: "设日期";
+        readonly en: "Set date";
+    };
+    readonly "edge.dateTitle": {
+        readonly zh: "「{name}」的立项日期";
+        readonly en: "Start date of “{name}”";
+    };
+    readonly "edge.datePh": {
+        readonly zh: "20260102 或 1/2";
+        readonly en: "20260102 or 1/2";
+    };
+    readonly "edge.datePick": {
+        readonly zh: "从日历里选";
+        readonly en: "Pick from a calendar";
+    };
+    readonly "edge.dateBad": {
+        readonly zh: "看不懂这个日期；写成 20260102、2026-1-2 或 1/2（今年）";
+        readonly en: "Couldn't read that date; use 20260102, 2026-1-2 or 1/2 (this year)";
+    };
+    readonly "edge.dateFromModified": {
+        readonly zh: "修改那天";
+        readonly en: "Last modified";
+    };
+    readonly "edge.dateFromCreated": {
+        readonly zh: "创建那天";
+        readonly en: "Created";
+    };
+    readonly "edge.dateToday": {
+        readonly zh: "今天";
+        readonly en: "Today";
+    };
+    readonly "edge.dateClear": {
+        readonly zh: "去掉日期";
+        readonly en: "Remove date";
+    };
+    readonly "edge.dateDone": {
+        readonly zh: "立项日期 → {date}（写在页名开头）";
+        readonly en: "Start date → {date} (written at the front of the page name)";
+    };
+    readonly "edge.dateCleared": {
+        readonly zh: "页名开头的日期去掉了";
+        readonly en: "Removed the date from the page name";
+    };
+    readonly "edge.dateCannotClear": {
+        readonly zh: "这一页的名字只有日期，去掉就没有名字了；先在章节名框里起个名字";
+        readonly en: "This page's name is only a date; give it a name in the title box first";
+    };
+    readonly "edge.dragTip": {
+        readonly zh: "按住拖动可以排序";
+        readonly en: "Drag to reorder";
+    };
     readonly "edge.archived": {
         readonly zh: "已归档「{name}」";
         readonly en: "Filed “{name}”";
@@ -3127,26 +3219,6 @@ export declare const S: {
     readonly "galx.quotaCritical": {
         readonly zh: "本地存储 {pct}% 已满——立即去书库卸载不常用的稿";
         readonly en: "Local storage is {pct}% full — unload rarely used documents from the library now";
-    };
-    readonly "edge.setTime": {
-        readonly zh: "改时间…";
-        readonly en: "Set time…";
-    };
-    readonly "edge.setTimeTitle": {
-        readonly zh: "「{name}」的修改时间";
-        readonly en: "Modified time of “{name}”";
-    };
-    readonly "edge.setTimeHint": {
-        readonly zh: "整理旧书用：写成 2026-09-26 14:30，或只写日期 2026-09-26 / 20260926（当天中午）。侧栏小字和检索排序用的就是它。";
-        readonly en: "For tidying old books: 2026-09-26 14:30, or just a date like 2026-09-26 / 20260926 (noon). The sidebar's small print and search order use it.";
-    };
-    readonly "edge.setTimeBad": {
-        readonly zh: "看不懂这个时间；写成 2026-09-26 14:30 或 20260926";
-        readonly en: "Couldn't read that time; use 2026-09-26 14:30 or 20260926";
-    };
-    readonly "edge.setTimeDone": {
-        readonly zh: "「{name}」的修改时间 → {time}";
-        readonly en: "“{name}” modified time → {time}";
     };
     readonly "edge.orphans": {
         readonly zh: "孤儿页 · {n}";

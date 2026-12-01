@@ -129,6 +129,8 @@ export const S = {
   "ui.reading.advSplitHint": { zh: "一个换行就分段（默认）：回车 = 下一段；整页里的空行在逐段里跳过，连按两下回车 = 加一个空行。空一行才分段：回车 = 段内换行，连按两下回车 = 下一段。跟账号走。", en: "Every line break (default): Enter starts the next paragraph; blank lines stay in the page but are skipped here, and pressing Enter twice adds one. A blank line: Enter breaks the line inside the paragraph, pressing Enter twice starts the next. Saved with your account." },
   "ui.sec.adv":           { zh: "逐段", en: "Paragraph mode" },   // v3.0.5：逐段的选项收成一节（框几行高 / 怎么分段 / 说话人识别）
   "ui.adv.context":       { zh: "框上方淡淡显示前文", en: "Show the preceding text faintly above the box" },   // v3.0.8；缺 = 开
+  "ui.reading.hideDate":  { zh: "侧栏和目录里收起页名开头的日期", en: "Hide the date at the front of page names in the sidebar and contents" },   // v3.1.1；缺 = 开
+  "ui.reading.hideDateHint": { zh: "页名「20260102 夏祭」在侧栏和子节目录里显示成「夏祭」，日期在右边那一格。只是显示，页名和文件不变。跟账号走。", en: "A page named “20260102 Festival” shows as “Festival” in the sidebar and contents, with the date on the right. Display only; the name and the file are unchanged. Follows your account." },
   "ui.adv.speaker":       { zh: "认出说话人和动作：名字显示在框的左上角（像 galgame 的名字栏），整行动作的字变灰", en: "Recognise speakers and actions: the name shows at the box's top-left (like a visual novel's name box); whole-line actions turn grey" },
   "ui.adv.speakerRules":  { zh: "识别规则", en: "Rules" },
   "ui.adv.rule.colon":    { zh: "小月：明天再去拿吧。（剧本）", en: "Tsuki：Let's get it tomorrow. (script)" },
@@ -690,6 +692,22 @@ export const S = {
   "edge.sortNaturalTip":    { zh: "这一层按名字自然排序（2 在 10 前面，二在十前面）", en: "Sort this level by name, numbers by value (2 before 10)" },
   "edge.sorted":            { zh: "已按名字排好 {n} 页", en: "Sorted {n} pages by name" },
   "edge.sortNoop":          { zh: "已经是按名字排的，没动", en: "Already sorted by name; nothing moved" },
+  "edge.sortDate":          { zh: "按日期排", en: "Sort by date" },   // v3.1.1
+  "edge.sortDateTip":       { zh: "这一层按立项日期排（页名开头的日期）；没有立项日期的页按修改时间那天", en: "Sort this level by start date (the date at the front of the page name); pages without one use the day they were last modified" },
+  "edge.sortedDate":        { zh: "已按日期排好 {n} 页", en: "Sorted {n} pages by date" },
+  "edge.sortDateNoop":      { zh: "已经是按日期排的，没动", en: "Already sorted by date; nothing moved" },
+  "edge.dateSet":           { zh: "设日期", en: "Set date" },
+  "edge.dateTitle":         { zh: "「{name}」的立项日期", en: "Start date of “{name}”" },
+  "edge.datePh":            { zh: "20260102 或 1/2", en: "20260102 or 1/2" },
+  "edge.datePick":          { zh: "从日历里选", en: "Pick from a calendar" },
+  "edge.dateBad":           { zh: "看不懂这个日期；写成 20260102、2026-1-2 或 1/2（今年）", en: "Couldn't read that date; use 20260102, 2026-1-2 or 1/2 (this year)" },
+  "edge.dateFromModified":  { zh: "修改那天", en: "Last modified" },
+  "edge.dateFromCreated":   { zh: "创建那天", en: "Created" },
+  "edge.dateToday":         { zh: "今天", en: "Today" },
+  "edge.dateClear":         { zh: "去掉日期", en: "Remove date" },
+  "edge.dateDone":          { zh: "立项日期 → {date}（写在页名开头）", en: "Start date → {date} (written at the front of the page name)" },
+  "edge.dateCleared":       { zh: "页名开头的日期去掉了", en: "Removed the date from the page name" },
+  "edge.dateCannotClear":   { zh: "这一页的名字只有日期，去掉就没有名字了；先在章节名框里起个名字", en: "This page's name is only a date; give it a name in the title box first" },
   "edge.dragTip":           { zh: "按住拖动可以排序", en: "Drag to reorder" },
   "edge.archived":          { zh: "已归档「{name}」", en: "Filed “{name}”" },
   "edge.alreadyInTree":     { zh: "「{name}」已在书的主干里，位置没动", en: "“{name}” is already in the trunk; its place was kept" },
@@ -840,11 +858,6 @@ export const S = {
   "galx.folderNeedSignin":  { zh: "书库离线（未登录或权限失效），无法新建文件夹", en: "Library is offline (not signed in or access expired); cannot create a folder" },
   "galx.quotaCritical":     { zh: "本地存储 {pct}% 已满——立即去书库卸载不常用的稿", en: "Local storage is {pct}% full — unload rarely used documents from the library now" },
 
-  "edge.setTime":           { zh: "改时间…", en: "Set time…" },
-  "edge.setTimeTitle":      { zh: "「{name}」的修改时间", en: "Modified time of “{name}”" },
-  "edge.setTimeHint":       { zh: "整理旧书用：写成 2026-09-26 14:30，或只写日期 2026-09-26 / 20260926（当天中午）。侧栏小字和检索排序用的就是它。", en: "For tidying old books: 2026-09-26 14:30, or just a date like 2026-09-26 / 20260926 (noon). The sidebar's small print and search order use it." },
-  "edge.setTimeBad":        { zh: "看不懂这个时间；写成 2026-09-26 14:30 或 20260926", en: "Couldn't read that time; use 2026-09-26 14:30 or 20260926" },
-  "edge.setTimeDone":       { zh: "「{name}」的修改时间 → {time}", en: "“{name}” modified time → {time}" },
   "edge.orphans":           { zh: "孤儿页 · {n}", en: "Orphans · {n}" },
   "edge.orphansTitle":      { zh: "孤儿页", en: "Orphan pages" },
   "edge.orphansHint":       { zh: "废弃的页，和没有任何页指向、也不在主干里的散页。选一页：打开、归入主干、废弃或彻底删除。", en: "Discarded pages, and loose pages nothing points to. Pick one to open, move into the trunk, discard, or delete for good." },

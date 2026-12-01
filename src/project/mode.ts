@@ -20,6 +20,7 @@ import { reportError } from "../error-badge.ts";
 import { parseDocName, hex4 } from "../doc-model.ts";
 import { isValidNodeName, nameKey, nodeKind, nodeExt, IMAGE_MIME, type NodeKind } from "./format.ts";
 import { nodeDisplayName, naturalCompare } from "./naming.ts";
+import { withPageDate, dateSortKey } from "./page-date.ts";
 import type { SyncKind } from "../editor.ts";
 import { t } from "../i18n/index.ts";
 import { S } from "../i18n/strings.ts";
@@ -606,8 +607,32 @@ export function createProjectMode(d: ProjectModeDeps) {
   /** 带废弃前缀（任一界面语言的前缀都认——书可能在别的语言下废弃过）。 */
   const discardPrefixes = (): string[] => Object.values(S["edge.discardPrefix"]);
   const isDiscarded = (target: string): boolean => discardPrefixes().some((pre) => target.startsWith(pre));
-  /** 改这一页的时间戳（user 2026-09-30「加一个修改页的 timestamp 的功能，这样方便整理旧书」）：modified 直接写；created 不能晚于 modified，晚了一起拉回。 */
-  const setPageTime = guardEdit((name: string, ms: number) => { session!.setTimes(name, ms); });
+  /** 立项日期（v3.1.1，user 2026-12-01「真相只有书名日期和修改时间」）：出处只有页名开头的八位日期（page-date.ts）；改它 = 改页名的前缀，走改名那一条路（链接 / 树 / 回退栈 / 参考窗跟着）。
+   *  date = `yyyymmdd`；null = 去掉。没变 = false（不算错）。修改时间人不能改：原来的「改时间…」（setPageTime）这一版退役。 */
+  function setPageDate(target: string, date: string | null): boolean {
+    if (!canEdit()) { if (active() && !locked && userReadOnly()) d.setStatus(t("edge.lockedHint"), { error: true }); return false; }
+    commitEditor();
+    const s = session!; if (!s.exists(target)) { d.setStatus(t("edge.noSuchPage"), { error: true }); return false; }
+    const nn = withPageDate(target, date);
+    if (!nn || !isValidNodeName(nn)) { d.setStatus(t("edge.dateCannotClear"), { error: true }); return false; }
+    if (nn === target) return false;
+    if (nameKey(nn) !== nameKey(target) && s.exists(nn)) { d.setStatus(t("edge.nameTaken"), { error: true }); return false; }
+    try { s.rename(target, nn); } catch (e) { d.setStatus(errMsg(e), { error: true }); return false; }
+    renameInBack(target, nn); d.references?.pageRenamed(target, nn);
+    syncTitle(); scheduleLocalSave(); d.onChanged();
+    return true;
+  }
+  /** 一键按日期排：有立项日期的按它，没有的按修改时间那天；同一天保持原先后（稳定）。 */
+  function sortChildrenByDate(parent: string | null): boolean {
+    const s = session; if (!s) return false;
+    const cur = s.treeChildrenOf(parent);
+    if (cur.length < 2) { d.setStatus(t("edge.sortDateNoop")); return false; }
+    const key = (n: string) => dateSortKey(n, s.project.nodes.get(n)?.modified ?? 0);
+    const sorted = cur.map((n, i) => ({ n, i, k: key(n) })).sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : a.i - b.i)).map((x) => x.n);
+    const ok = reorderChildren(parent, sorted);
+    if (ok) d.setStatus(t("edge.sortedDate", { n: cur.length })); else if (canEdit()) d.setStatus(t("edge.sortDateNoop"));
+    return ok;
+  }
   /** 废弃（用户面 = 删除）：改名 `_废-`（前缀按界面语言）+ 在树里连同子树出树、子节各自改名；不删字节。回退 / 前进栈跟着改名。lastDiscarded = 改名表（toast 用）。 */
   let lastDiscarded: { from: string; to: string }[] = [];
   const discardPage = guardEdit((target: string) => { commitEditor(); const r = session!.discard(target, t("edge.discardPrefix"), discardPrefixes()); lastDiscarded = r.renamed; for (const x of r.renamed) if (x.from !== x.to) { renameInBack(x.from, x.to); d.references?.pageRenamed(x.from, x.to); } syncTitle(); });   // 废弃 = 改名（ADR-0014 §8）→ 链接卡跟着改名，不断；syncTitle：废弃的是当前页时章节名框必须立刻回显 `_废-` 名——否则 200 ms 后的落盘 commitEditor 会把旧名字当改名落回去、静默撤销废弃（2026-09-29 参考窗 e2e 抓到）
@@ -699,8 +724,8 @@ export function createProjectMode(d: ProjectModeDeps) {
     active, canEdit, name, displayName, syncKind, stateText, home: () => home, session: () => session,
     encrypted: () => encrypted, locked: () => locked, unlock, toggleEncryption, readOnly: () => userReadOnly(), toggleReadOnly,
     openStore, openLocal, createInStore, abandonOpen, adoptName, close, flushLocal, pushNow, refreshIfClean, noteExternalEdit, pendingLocalSave: () => !!localTimer, lastPersistMs: () => lastPersistMs, forceWouldWrite,
-    jump, goBack, goForward, canGoBack: () => back.length > 0, canGoForward: () => forward.length > 0, prevPage, nextPage, neighborhood, spawnFromSelection, newNode, newSibling, newChild, treeMove, reorderChildren, sortChildrenNatural, detachFromTree, archiveAfterCurrent, archiveUnderCurrent, movePage, moveTargets, exportBranchText, commitEditor,
-    addLink, removeLink, moveLink, lastDetached: () => lastDetached, setPageTime, pageTime: (n: string) => session?.project.nodes.get(n)?.modified ?? 0, discardPage, lastDiscarded: () => lastDiscarded, subtreeCount, isDiscarded, purgePage, isInTree: (n: string) => session?.isInTree(n) ?? false, commitTitle, focusTitle, nodeNames: () => [...(session?.project.contents.keys() ?? [])],
+    jump, goBack, goForward, canGoBack: () => back.length > 0, canGoForward: () => forward.length > 0, prevPage, nextPage, neighborhood, spawnFromSelection, newNode, newSibling, newChild, treeMove, reorderChildren, sortChildrenNatural, sortChildrenByDate, detachFromTree, archiveAfterCurrent, archiveUnderCurrent, movePage, moveTargets, exportBranchText, commitEditor,
+    addLink, removeLink, moveLink, lastDetached: () => lastDetached, setPageDate, discardPage, lastDiscarded: () => lastDiscarded, subtreeCount, isDiscarded, purgePage, isInTree: (n: string) => session?.isInTree(n) ?? false, commitTitle, focusTitle, nodeNames: () => [...(session?.project.contents.keys() ?? [])],
     current: () => session?.current() ?? null, currentKind,
     cutIncoming, backlinksOfCurrent, backlinksOfPage, addImagePages, lastAdded: () => lastAdded, lastPlaced: () => lastPlaced, pageBytes, replaceImage, setThumbnail, thumbnail, coverPage, setHidden, isHidden, isHiddenInTree, hiddenAncestor,
     noteReferencesChanged, setBookPrefs,

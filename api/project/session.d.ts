@@ -60,7 +60,6 @@ export declare function createProjectSession(d: ProjectSessionDeps): {
     removeLink: (to: string) => boolean;
     setLinksOrder: (list: string[]) => void;
     rename: (from: string, to: string) => void;
-    setTimes: (name: string, ms: number) => void;
     remove: (target: string) => boolean;
     discard: (target: string, prefix: string, prefixes?: readonly string[] | undefined) => {
         renamed: {
@@ -81,6 +80,7 @@ export declare function createProjectSession(d: ProjectSessionDeps): {
     coverPage: () => string | null;
     treeUp: (target: string) => boolean;
     treeDown: (target: string) => boolean;
+    treeReorder: (parent: string | null, order: readonly string[]) => boolean;
     treeOutdent: (target: string) => boolean;
     treeIndent: (target: string) => boolean;
     treeDetach: (target: string) => number | null;
@@ -116,6 +116,7 @@ export declare function createProjectSession(d: ProjectSessionDeps): {
     exists: (target: string) => boolean;
     pathOf: (target: string) => string[];
     isInTree: (target: string) => boolean;
+    treeChildrenOf: (parent: string | null) => string[];
     order: () => string[];
     branchOrder: (target: string) => string[];
     exportOrder: (target: string | null) => string[];

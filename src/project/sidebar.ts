@@ -8,6 +8,8 @@
 import type { ProjectMode } from "./mode.ts";
 import { nodeDisplayName } from "./naming.ts";
 import { nodeKind } from "./format.ts";
+import { pageDate, fmtPageDate, dayOf } from "./page-date.ts";
+import { toggleDatePanel, closeDatePanel } from "../ui/date-panel.ts";
 import { t } from "../i18n/index.ts";
 import { togglePopupMenu, closePopupMenu, type PopupMenuItem } from "../ui/popup-menu.ts";
 import { openConfirmSheet } from "../sheets.ts";
@@ -49,6 +51,15 @@ export interface EdgeSidebarDeps {
   /** 孤儿页入口（user 2026-09-30「一个系统的列举所有孤儿的入口」，翻案 ADR-0014「不做孤儿面板」）：导航底部一行「孤儿页 · n」。 */
   orphanCount: () => number;
   onOrphans: () => void;
+  /** 视图开关：侧栏 / 目录里收起页名开头的日期（v3.1.1；日期只在右边那格出现）。 */
+  hideDatePrefix: () => boolean;
+}
+/** 列表里显示的页名：开着「收起页名开头的日期」且页名里有立项日期、去掉之后还有名字 → 只显示其余；否则原样。只管显示。 */
+export function listName(name: string, hide: boolean): string {
+  const shown = nodeDisplayName(name);
+  if (!hide) return shown;
+  const pd = pageDate(name);
+  return pd && pd.rest ? pd.rest : shown;
 }
 type Block = "parent" | "siblings" | "children" | "links" | "incoming" | "results";
 const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
@@ -104,13 +115,24 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
     const li = document.createElement("li"); li.className = "edge-row" + (name === d.mode.current() ? " current" : "") + (hiddenSelf ? " hidden-self" : hiddenUp ? " hidden-inherited" : ""); li.dataset.block = block; li.dataset.name = name;
     if (block === "siblings" || block === "children") li.dataset.dragGroup = block;   // 拖拽排序（v3.1.0）：兄弟、子节各自一组
     const main = document.createElement("button"); main.type = "button"; main.className = "edge-main";
-    const shown = nodeDisplayName(name);
+    const shown = listName(name, d.hideDatePrefix());
     const meta = d.mode.session()?.project.nodes.get(name);
-    main.title = (meta ? t("edge.times", { created: fmtTime(meta.created), modified: fmtTime(meta.modified) }) : shown) + (hiddenSelf ? " · " + t("edge.hiddenTip") : hiddenUp ? " · " + t("edge.hiddenBy", { name: nodeDisplayName(d.mode.hiddenAncestor(name) ?? "") }) : "");
+    main.title = nodeDisplayName(name) + " · " + (meta ? t("edge.times", { created: fmtTime(meta.created), modified: fmtTime(meta.modified) }) : shown) + (hiddenSelf ? " · " + t("edge.hiddenTip") : hiddenUp ? " · " + t("edge.hiddenBy", { name: nodeDisplayName(d.mode.hiddenAncestor(name) ?? "") }) : "");
     const kindIcon = nodeKind(name) === "image" ? `<svg class="ico edge-kind" aria-hidden="true"><use href="#image"/></svg>` : "";   // 图片页行首图标（2.1）
-    main.innerHTML = kindIcon + `<span class="edge-name">${esc(shown)}</span>` + (meta && meta.modified ? `<span class="edge-sub">${esc(fmtTime(meta.modified))}</span>` : "");   // 同一行小字 = 修改时间（user 2026-09-10）
+    main.innerHTML = kindIcon + `<span class="edge-name">${esc(shown)}</span>`;
     main.addEventListener("click", () => { d.mode.jump(name); clearQuery(); d.focusEditor(); });   // 不自动收（user 2026-09-10「进节点的时候也不要自动弹回」）
     li.appendChild(main);
+    // 右边那格 = 立项日期（v3.1.1，user 2026-12-01「统一显示立项日期…修改日期别的地方显示或者不显示」）：页名开头有日期就显示它，没有 = 淡的「设日期」；点 = 面板。
+    // 修改时间在悬停提示和面板底下。检索结果 / 废弃页行不放（那里不是整理的地方）。
+    if (block !== "results" && !d.mode.isDiscarded(name)) {
+      const pd = pageDate(name); const ro = !d.mode.canEdit();
+      if (pd || !ro) {
+        const db = document.createElement("button"); db.type = "button"; db.className = "edge-date" + (pd ? "" : " unset");
+        db.textContent = pd ? fmtPageDate(pd.date) : t("edge.dateSet"); db.title = t("edge.dateTitle", { name: nodeDisplayName(name) });
+        db.addEventListener("click", (e) => { e.stopPropagation(); openDate(db, name); });
+        li.appendChild(db);
+      }
+    }
     const items = menuItems(name, block);
     if (items.length) {
       const more = document.createElement("button"); more.type = "button"; more.className = "row-icon-button edge-more"; more.title = t("edge.more"); more.setAttribute("aria-label", t("edge.more")); more.innerHTML = icon("more");
@@ -183,9 +205,22 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
     }
     render();
   }
+  function openDate(anchor: HTMLElement, name: string): void {
+    const m = d.mode; const meta = m.session()?.project.nodes.get(name); const pd = pageDate(name);
+    toggleDatePanel({
+      anchor, current: pd?.date ?? null, canClear: !!pd?.rest, readOnly: !m.canEdit(),
+      quick: [{ label: t("edge.dateFromModified"), date: dayOf(meta?.modified ?? 0) }, { label: t("edge.dateFromCreated"), date: dayOf(meta?.created ?? 0) }, { label: t("edge.dateToday"), date: dayOf(Date.now()) }],
+      footer: meta ? t("edge.times", { created: fmtTime(meta.created), modified: fmtTime(meta.modified) }) : "",
+      labels: { title: t("edge.dateTitle", { name: nodeDisplayName(name) }), placeholder: t("edge.datePh"), ok: t("common.ok"), clear: t("edge.dateClear"), bad: t("edge.dateBad"), pick: t("edge.datePick") },
+      onPick: (date) => {
+        if (m.setPageDate(name, date)) d.setStatus(date ? t("edge.dateDone", { date: fmtPageDate(date) }) : t("edge.dateCleared"));
+        render();
+      },
+    });
+  }
   function clearQuery(): void { query = ""; search.value = ""; }
   function render(): void {
-    closePopupMenu();
+    closePopupMenu(); closeDatePanel();
     const m = d.mode;
     pane.hidden = !m.active();
     $("edgeTxtPane").hidden = m.active() || !d.canLift();
@@ -232,7 +267,7 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
   function parentRow(parent: string | null): HTMLLIElement {
     const li = document.createElement("li"); li.className = "edge-row parent" + (parent ? "" : " root"); li.dataset.block = "parent"; if (parent) li.dataset.name = parent;
     const main = document.createElement("button"); main.type = "button"; main.className = "edge-main"; main.id = "edgeParent";
-    const shown = parent ? nodeDisplayName(parent) : (d.mode.displayName() ?? t("edge.root"));
+    const shown = parent ? listName(parent, d.hideDatePrefix()) : (d.mode.displayName() ?? t("edge.root"));
     main.title = parent ? t("edge.parentTitle", { name: shown }) : t("edge.rootTitle");
     main.innerHTML = `<span class="edge-dots" aria-hidden="true">..</span><span class="edge-name">${esc(shown)}</span>`;
     if (parent) main.addEventListener("click", () => { d.mode.jump(parent); clearQuery(); d.focusEditor(); });
@@ -254,13 +289,17 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
       b.disabled = !d.mode.canEdit();
       b.addEventListener("click", () => { d.mode.sortChildrenNatural(sortParent); render(); });
       li.appendChild(b);
+      const bd = document.createElement("button"); bd.type = "button"; bd.className = "edge-sort"; bd.textContent = t("edge.sortDate"); bd.title = t("edge.sortDateTip");   // 按日期排（v3.1.1）
+      bd.disabled = !d.mode.canEdit();
+      bd.addEventListener("click", () => { d.mode.sortChildrenByDate(sortParent); render(); });
+      li.appendChild(bd);
     }
     return li;
   };
   const emptyRow = (text: string) => { const li = document.createElement("li"); li.className = "edge-row empty"; li.textContent = text; return li; };
 
   // 兄弟 / 子节拖拽排序（v3.1.0，user 2026-12-01「拖拽排序子页」）：兄弟 = 父页那一层（顶层 = null），子节 = 当前页那一层
-  enableDragReorder({ container: list, rowSelector: "li[data-drag-group]", ignoreSelector: ".edge-more", canDrag: () => d.mode.canEdit() && !query, onDrop: (g, names) => {
+  enableDragReorder({ container: list, rowSelector: "li[data-drag-group]", ignoreSelector: ".edge-more, .edge-date", canDrag: () => d.mode.canEdit() && !query, onDrop: (g, names) => {
     const nb = d.mode.session()?.neighborhood(); if (!nb?.current) return;
     d.mode.reorderChildren(g === "siblings" ? nb.parent : nb.current, names); render();
   } });

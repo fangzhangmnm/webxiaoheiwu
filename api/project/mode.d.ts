@@ -103,7 +103,6 @@ export declare function createProjectMode(d: ProjectModeDeps): {
         removeLink: (to: string) => boolean;
         setLinksOrder: (list: string[]) => void;
         rename: (from: string, to: string) => void;
-        setTimes: (name: string, ms: number) => void;
         remove: (target: string) => boolean;
         discard: (target: string, prefix: string, prefixes?: readonly string[] | undefined) => {
             renamed: {
@@ -124,6 +123,7 @@ export declare function createProjectMode(d: ProjectModeDeps): {
         coverPage: () => string | null;
         treeUp: (target: string) => boolean;
         treeDown: (target: string) => boolean;
+        treeReorder: (parent: string | null, order: readonly string[]) => boolean;
         treeOutdent: (target: string) => boolean;
         treeIndent: (target: string) => boolean;
         treeDetach: (target: string) => number | null;
@@ -159,6 +159,7 @@ export declare function createProjectMode(d: ProjectModeDeps): {
         exists: (target: string) => boolean;
         pathOf: (target: string) => string[];
         isInTree: (target: string) => boolean;
+        treeChildrenOf: (parent: string | null) => string[];
         order: () => string[];
         branchOrder: (target: string) => string[];
         exportOrder: (target: string | null) => string[];
@@ -227,6 +228,9 @@ export declare function createProjectMode(d: ProjectModeDeps): {
     newSibling: (rawName: string) => boolean;
     newChild: (rawName: string) => boolean;
     treeMove: (target: string, op: "up" | "down" | "outdent" | "indent") => boolean;
+    reorderChildren: (parent: string | null, order: readonly string[]) => boolean;
+    sortChildrenNatural: (parent: string | null) => boolean;
+    sortChildrenByDate: (parent: string | null) => boolean;
     detachFromTree: (target: string) => boolean;
     archiveAfterCurrent: (target: string) => boolean;
     archiveUnderCurrent: (target: string) => boolean;
@@ -238,8 +242,7 @@ export declare function createProjectMode(d: ProjectModeDeps): {
     removeLink: (to: string) => boolean;
     moveLink: (to: string, dir: 1 | -1) => boolean;
     lastDetached: () => number;
-    setPageTime: (name: string, ms: number) => boolean;
-    pageTime: (n: string) => number;
+    setPageDate: (target: string, date: string | null) => boolean;
     discardPage: (target: string) => boolean;
     lastDiscarded: () => {
         from: string;
