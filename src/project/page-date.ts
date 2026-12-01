@@ -33,6 +33,8 @@ export function withPageDate(name: string, date: string | null): string | null {
   if (has) return date + stem.slice(8) + dot;
   return `${date} ${stem}${dot}`;
 }
+/** 短显示（v3.1.2，user 12-01「标题太窄，日期太宽」）：今年 = `1/2`，别的年 = `2025/1/2`。侧栏那格和日期面板的快捷钮用。 */
+export function shortPageDate(date: string): string { return Number(date.slice(0, 4)) === new Date().getFullYear() ? `${Number(date.slice(4, 6))}/${Number(date.slice(6, 8))}` : fmtPageDate(date); }
 /** 显示：`20260102` → `2026/1/2`。 */
 export function fmtPageDate(date: string): string { return `${Number(date.slice(0, 4))}/${Number(date.slice(4, 6))}/${Number(date.slice(6, 8))}`; }
 /** 时间戳 → 那一天的 `yyyymmdd`（本地时区）；0 = ""。 */

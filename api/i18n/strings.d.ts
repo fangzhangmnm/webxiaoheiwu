@@ -2620,10 +2620,6 @@ export declare const S: {
         readonly zh: "「{name}」的立项日期";
         readonly en: "Start date of “{name}”";
     };
-    readonly "edge.datePh": {
-        readonly zh: "20260102 或 1/2";
-        readonly en: "20260102 or 1/2";
-    };
     readonly "edge.datePick": {
         readonly zh: "从日历里选";
         readonly en: "Pick from a calendar";
@@ -2644,17 +2640,9 @@ export declare const S: {
         readonly zh: "今天";
         readonly en: "Today";
     };
-    readonly "edge.dateClear": {
-        readonly zh: "去掉日期";
-        readonly en: "Remove date";
-    };
     readonly "edge.dateDone": {
         readonly zh: "立项日期 → {date}（写在页名开头）";
         readonly en: "Start date → {date} (written at the front of the page name)";
-    };
-    readonly "edge.dateCleared": {
-        readonly zh: "页名开头的日期去掉了";
-        readonly en: "Removed the date from the page name";
     };
     readonly "edge.dateCannotClear": {
         readonly zh: "这一页的名字只有日期，去掉就没有名字了；先在章节名框里起个名字";

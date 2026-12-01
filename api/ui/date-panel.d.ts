@@ -7,21 +7,15 @@ export interface DatePanelOpts {
         label: string;
         date: string;
     }[];
-    /** 能不能去掉（整个页名就是日期时不能）。 */
-    canClear: boolean;
     /** 锁着：只看，输入和钮全灰。 */
     readOnly: boolean;
-    /** 底下灰字（修改 / 创建时间）。 */
-    footer: string;
     labels: {
         title: string;
-        placeholder: string;
         ok: string;
-        clear: string;
         bad: string;
         pick: string;
     };
-    onPick: (date: string | null) => void;
+    onPick: (date: string) => void;
 }
 export declare function closeDatePanel(): void;
 export declare function toggleDatePanel(o: DatePanelOpts): void;

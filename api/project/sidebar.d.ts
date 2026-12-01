@@ -41,6 +41,8 @@ export interface EdgeSidebarDeps {
 }
 /** 列表里显示的页名：开着「收起页名开头的日期」且页名里有立项日期、去掉之后还有名字 → 只显示其余；否则原样。只管显示。 */
 export declare function listName(name: string, hide: boolean): string;
+/** 同一条规则，吃的是已经去掉 .txt 的名字（章节名框用，v3.1.2）。 */
+export declare function foldDatePrefix(shown: string, hide: boolean): string;
 /** 页时间戳的短显示：今年 → M/D HH:mm；别的年 → YYYY/M/D。0 = 不知道 → 空。 */
 export declare function fmtTime(ms: number): string;
 export declare function createEdgeSidebar(d: EdgeSidebarDeps): {

@@ -31,6 +31,9 @@ export interface ProjectModeDeps {
     };
     /** 章节名框（纸面顶部；工程模式才显示）：显示当前节点名（不带 .txt），改了 = 改名。图片页显示 stem，扩展名锁死。 */
     titleEl: HTMLInputElement | HTMLTextAreaElement;
+    /** 章节名框不在编辑时显示什么（v3.1.2，user 2026-12-01「现在折叠日期的话，章节名是不是也可以换个地方显示，只是编辑的时候回到原来的格式」）：
+     *  传进来的是完整页名（不带 .txt；图片页 = stem），返回框里平时显示的字（app 给「收起页名开头的日期」那条规则）。点进框 = 换回完整页名再改。不给 = 照原样。 */
+    foldTitle?: (full: string) => string;
     /** 章节名框内容变了（打字 / 程序回写）→ 宿主让框随内容长高并重算纸面（v2.1.30 自动加行，user 2026-09-30「也自动加行？」「自动加行同意」）。 */
     onTitleResize?: () => void;
     /** 图片页视图（2.1）：#pageImage 容器 / <img> / 元信息行。当前页是图片时 textarea 让位。 */
@@ -254,6 +257,7 @@ export declare function createProjectMode(d: ProjectModeDeps): {
     isInTree: (n: string) => boolean;
     commitTitle: () => boolean;
     focusTitle: () => void;
+    syncTitle: () => void;
     nodeNames: () => string[];
     current: () => string | null;
     currentKind: () => NodeKind | null;

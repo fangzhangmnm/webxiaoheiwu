@@ -1673,7 +1673,7 @@ button, .top-bar, .drawer, .menu-panel, .mic-button, .lock-card, .candidates { -
 /* ═══ 2.0 侧栏（☰ 唯一入口；user 2026-09-10「只有一个三条杠」「侧栏不应默认开」「侧栏不平衡，放在右边试试看」）：顶部 书库/设置 两入口 + 工程内导航（当前节点的出边，ADR-0008）。
    开关 = body[data-edges]（默认 0）。永远是纸面之上的一层浮层、不推纸面（user 2026-09-10「windows 上面弹侧栏的时候写作区不应该位移，而是侧栏在上面一个图层里」）；窄屏（≤900px）加遮罩。零全图、零计数。 ═══ */
 .edge-sidebar {
-  position: fixed; top: 52px; bottom: 12px; right: 12px; width: 240px;
+  position: fixed; top: 52px; bottom: 12px; right: 12px; width: 280px;   /* 240 → 280（v3.1.2，user 12-01「目录自己也可以稍微宽一点」） */
   display: none; flex-direction: column; gap: 8px; padding: 10px;
   border: 1px solid var(--line-strong); border-radius: 12px; background: var(--bg-1); color: var(--ink);
   font-family: var(--font-ui); font-size: 13px; z-index: var(--z-chrome); box-sizing: border-box; box-shadow: var(--shadow);
@@ -1713,23 +1713,21 @@ body[data-edges="1"] .edge-sidebar { display: flex; }
 .edge-main:hover, .edge-main:focus-visible { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .edge-row.current .edge-main { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .edge-name { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.edge-date { flex: none; background: transparent; border: none; border-radius: 4px; padding: 4px 4px; color: var(--ink-soft); font: inherit; font-size: 11px; font-variant-numeric: tabular-nums; cursor: pointer; }   /* 右边那格 = 立项日期（v3.1.1）；点 = 面板 */
+.edge-date { flex: none; background: transparent; border: none; border-radius: 4px; padding: 4px 2px; color: var(--ink-soft); font: inherit; font-size: 11px; font-variant-numeric: tabular-nums; cursor: pointer; }   /* 右边那格 = 立项日期（v3.1.1）；点 = 面板 */
 .edge-date:hover, .edge-date:focus-visible { color: var(--accent-strong); background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .edge-date.unset { opacity: 0.45; }
 .date-panel { padding: 10px; width: min(300px, calc(100vw - 16px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; }
 .date-panel-title { font-size: 12px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .date-panel-row { display: flex; gap: 6px; align-items: stretch; }
-.date-panel-text { flex: 1 1 auto; min-width: 0; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-0); color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; }
-.date-panel-native { flex: none; width: 34px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-0); color: transparent; font: inherit; }   /* 只露日历钮那一格；值写在左边的框里 */
+.date-panel-native { flex: 1 1 auto; min-width: 0; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-0); color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; }   /* v3.1.2：手打框撤了，选择器本身露出来 */
 .date-panel-ok { flex: none; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-0); color: var(--ink); font: inherit; cursor: pointer; }
 .date-panel-bad { font-size: 12px; color: var(--danger, #c0392b); }
 .date-panel-bad[hidden] { display: none; }
-.date-panel-quick { display: flex; flex-wrap: wrap; gap: 6px; }
-.date-panel-chip { padding: 5px 8px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); font: inherit; font-size: 12px; cursor: pointer; }
+.date-panel-quick { display: flex; flex-wrap: nowrap; gap: 6px; }   /* 三个快捷钮一行（v3.1.2） */
+.date-panel-chip { padding: 5px 8px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
 .date-panel-chip span { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .date-panel-chip:hover:not(:disabled), .date-panel-ok:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .date-panel-chip:disabled, .date-panel-ok:disabled { opacity: 0.4; cursor: default; }
-.date-panel-foot { font-size: 11px; color: var(--ink-soft); }
 .edge-row.add .edge-main { color: var(--ink-soft); border: 1px dashed var(--line); justify-content: center; margin-top: 4px; }   /* 列表末尾的「+」 */
 .edge-row.add .edge-main .ico { width: 14px; height: 14px; }
 .edge-more { flex: none; }
@@ -1750,7 +1748,7 @@ body[data-edges="1"] .edge-sidebar { display: flex; }
 .page-nav-btn:hover:not(:disabled), .page-nav-btn:focus-visible:not(:disabled) { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
 .page-nav-btn:disabled { opacity: .3; cursor: default; }
 @media (max-width: 900px) {
-  .edge-sidebar { width: min(82vw, 320px); }
+  .edge-sidebar { width: min(86vw, 340px); }
   body[data-edges="1"] .edge-backdrop { display: block; }
 }
 

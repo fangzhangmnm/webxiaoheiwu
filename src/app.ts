@@ -21,7 +21,7 @@ import { humanSize, readPngText, withPngText, PNG_BLURB_KEYWORD, type GalleryVie
 import { createProjectMode } from "./project/mode.ts";
 import { createReferenceHost } from "./reference-host.ts";
 import type { WpReferenceWindow } from "@internal/reference-window";
-import { createEdgeSidebar, fmtTime, listName } from "./project/sidebar.ts";
+import { createEdgeSidebar, fmtTime, listName, foldDatePrefix } from "./project/sidebar.ts";
 import { pageDate, fmtPageDate } from "./project/page-date.ts";
 import { pickLocalProject, triggerDownload, type LocalHome } from "./project/local-home.ts";
 import { nodeDisplayName } from "./project/naming.ts";
@@ -340,7 +340,7 @@ const refHost = createReferenceHost({
 // ── 2.0 工程模式（ADR-0008）：同一个 textarea 两种稿；txt 编辑器在工程期 park。门面 = 谁活着问谁。──
 const project = createProjectMode({
   references: refHost.hooks,
-  editorEl, sheet: paperScroll, titleEl: $<HTMLTextAreaElement>("nodeTitle"), setStatus, setState,
+  editorEl, sheet: paperScroll, titleEl: $<HTMLTextAreaElement>("nodeTitle"), foldTitle: (full) => foldDatePrefix(full, hideDatePrefixOn()), setStatus, setState,
   onTitleResize: () => fitTitle(),
   imageBox: $("pageImage"), imageEl: $<HTMLImageElement>("pageImageImg"), imageMeta: $("pageImageMeta"),
   imageMetaText: (o) => t("img.meta", { name: o.name, w: o.w, h: o.h, size: humanSize(o.bytes) }),
@@ -2203,7 +2203,7 @@ prefs.onChange("advSpeaker", () => renderSpeakerSettings());
 // 设置「框上方淡淡显示前文」（v3.0.8）
 // 收起页名开头的日期（v3.1.1，user 2026-12-01「内部的yyyymmdd能不能隐藏显示」）：只管侧栏和正文底下子节目录的显示，页名一个字不动；跟人走（synced prefs hideDatePrefix，缺 = 开）
 const hideDateToggle = $<HTMLInputElement>("hideDatePrefixToggle");
-function renderHideDate(): void { hideDateToggle.checked = hideDatePrefixOn(); edgeSidebar.render(); renderPageKin(); }
+function renderHideDate(): void { hideDateToggle.checked = hideDatePrefixOn(); edgeSidebar.render(); renderPageKin(); project.syncTitle(); }
 hideDateToggle.addEventListener("change", () => { prefs.setItem("hideDatePrefix", hideDateToggle.checked); renderHideDate(); });
 prefs.onChange("hideDatePrefix", () => renderHideDate());
 hideDateToggle.checked = hideDatePrefixOn();

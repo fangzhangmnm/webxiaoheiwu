@@ -8,7 +8,7 @@
 import type { ProjectMode } from "./mode.ts";
 import { nodeDisplayName } from "./naming.ts";
 import { nodeKind } from "./format.ts";
-import { pageDate, fmtPageDate, dayOf } from "./page-date.ts";
+import { pageDate, fmtPageDate, shortPageDate, dayOf } from "./page-date.ts";
 import { toggleDatePanel, closeDatePanel } from "../ui/date-panel.ts";
 import { t } from "../i18n/index.ts";
 import { togglePopupMenu, closePopupMenu, type PopupMenuItem } from "../ui/popup-menu.ts";
@@ -55,10 +55,11 @@ export interface EdgeSidebarDeps {
   hideDatePrefix: () => boolean;
 }
 /** 列表里显示的页名：开着「收起页名开头的日期」且页名里有立项日期、去掉之后还有名字 → 只显示其余；否则原样。只管显示。 */
-export function listName(name: string, hide: boolean): string {
-  const shown = nodeDisplayName(name);
+export function listName(name: string, hide: boolean): string { return foldDatePrefix(nodeDisplayName(name), hide); }
+/** 同一条规则，吃的是已经去掉 .txt 的名字（章节名框用，v3.1.2）。 */
+export function foldDatePrefix(shown: string, hide: boolean): string {
   if (!hide) return shown;
-  const pd = pageDate(name);
+  const pd = pageDate(shown);
   return pd && pd.rest ? pd.rest : shown;
 }
 type Block = "parent" | "siblings" | "children" | "links" | "incoming" | "results";
@@ -128,7 +129,7 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
       const pd = pageDate(name); const ro = !d.mode.canEdit();
       if (pd || !ro) {
         const db = document.createElement("button"); db.type = "button"; db.className = "edge-date" + (pd ? "" : " unset");
-        db.textContent = pd ? fmtPageDate(pd.date) : t("edge.dateSet"); db.title = t("edge.dateTitle", { name: nodeDisplayName(name) });
+        db.textContent = pd ? shortPageDate(pd.date) : t("edge.dateSet"); db.title = t("edge.dateTitle", { name: nodeDisplayName(name) });
         db.addEventListener("click", (e) => { e.stopPropagation(); openDate(db, name); });
         li.appendChild(db);
       }
@@ -208,12 +209,11 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
   function openDate(anchor: HTMLElement, name: string): void {
     const m = d.mode; const meta = m.session()?.project.nodes.get(name); const pd = pageDate(name);
     toggleDatePanel({
-      anchor, current: pd?.date ?? null, canClear: !!pd?.rest, readOnly: !m.canEdit(),
+      anchor, current: pd?.date ?? null, readOnly: !m.canEdit(),
       quick: [{ label: t("edge.dateFromModified"), date: dayOf(meta?.modified ?? 0) }, { label: t("edge.dateFromCreated"), date: dayOf(meta?.created ?? 0) }, { label: t("edge.dateToday"), date: dayOf(Date.now()) }],
-      footer: meta ? t("edge.times", { created: fmtTime(meta.created), modified: fmtTime(meta.modified) }) : "",
-      labels: { title: t("edge.dateTitle", { name: nodeDisplayName(name) }), placeholder: t("edge.datePh"), ok: t("common.ok"), clear: t("edge.dateClear"), bad: t("edge.dateBad"), pick: t("edge.datePick") },
+      labels: { title: t("edge.dateTitle", { name: nodeDisplayName(name) }), ok: t("common.ok"), bad: t("edge.dateBad"), pick: t("edge.datePick") },
       onPick: (date) => {
-        if (m.setPageDate(name, date)) d.setStatus(date ? t("edge.dateDone", { date: fmtPageDate(date) }) : t("edge.dateCleared"));
+        if (m.setPageDate(name, date)) d.setStatus(t("edge.dateDone", { date: fmtPageDate(date) }));
         render();
       },
     });
@@ -228,7 +228,7 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
     if (!m.active()) return;
     { const n = d.orphanCount(); const b = $("edgeOrphans"); b.hidden = n === 0; b.textContent = t("edge.orphans", { n }); }
     const cur = m.current();
-    nodeEl.textContent = cur ? nodeDisplayName(cur) : "";
+    nodeEl.textContent = cur ? listName(cur, d.hideDatePrefix()) : "";   // 当前页名也照收起日期那条规则（v3.1.2）
     projEl.textContent = m.displayName() ?? "";
     $("edgeBack").toggleAttribute("disabled", !m.canGoBack());
     $("edgeForward").toggleAttribute("disabled", !m.canGoForward());

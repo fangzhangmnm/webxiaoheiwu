@@ -6,6 +6,8 @@ export declare function pageDate(name: string): {
 /** 换 / 加 / 去掉页名开头的日期，返回新的完整页名。已有日期 = 只换那八位（分隔照旧）；没有 = `日期 + 空格 + 原名`；date = null = 去掉日期和分隔。
  *  去掉之后名字是空的（整个名字就是日期）→ null（没法去）。 */
 export declare function withPageDate(name: string, date: string | null): string | null;
+/** 短显示（v3.1.2，user 12-01「标题太窄，日期太宽」）：今年 = `1/2`，别的年 = `2025/1/2`。侧栏那格和日期面板的快捷钮用。 */
+export declare function shortPageDate(date: string): string;
 /** 显示：`20260102` → `2026/1/2`。 */
 export declare function fmtPageDate(date: string): string;
 /** 时间戳 → 那一天的 `yyyymmdd`（本地时区）；0 = ""。 */

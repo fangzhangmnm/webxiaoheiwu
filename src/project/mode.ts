@@ -46,6 +46,9 @@ export interface ProjectModeDeps {
   sheet: { scrollTop: number };
   /** 章节名框（纸面顶部；工程模式才显示）：显示当前节点名（不带 .txt），改了 = 改名。图片页显示 stem，扩展名锁死。 */
   titleEl: HTMLInputElement | HTMLTextAreaElement;
+  /** 章节名框不在编辑时显示什么（v3.1.2，user 2026-12-01「现在折叠日期的话，章节名是不是也可以换个地方显示，只是编辑的时候回到原来的格式」）：
+   *  传进来的是完整页名（不带 .txt；图片页 = stem），返回框里平时显示的字（app 给「收起页名开头的日期」那条规则）。点进框 = 换回完整页名再改。不给 = 照原样。 */
+  foldTitle?: (full: string) => string;
   /** 章节名框内容变了（打字 / 程序回写）→ 宿主让框随内容长高并重算纸面（v2.1.30 自动加行，user 2026-09-30「也自动加行？」「自动加行同意」）。 */
   onTitleResize?: () => void;
   /** 图片页视图（2.1）：#pageImage 容器 / <img> / 元信息行。当前页是图片时 textarea 让位。 */
@@ -121,7 +124,16 @@ export function createProjectMode(d: ProjectModeDeps) {
     onEscape: () => { syncTitle(); d.editorEl.focus(); },
     onBlur: () => { if (!commitTitle()) syncTitle(); },   // 离开框 = 提交；没落成（撞名 / 非法）→ 回显真名，别留个假名字在屏上
   });
-  function syncTitle(): void { const cur = session?.current() ?? null; titleField.setValue(cur ? (nodeKind(cur) === "image" ? stemOf(cur) : nodeDisplayName(cur)) : ""); d.onTitleResize?.(); }
+  // 收起显示（v3.1.2）：不在编辑时框里可以是收起日期的名字；titleFolded = 框里现在不是完整页名 → commitTitle 绝不拿它当改名（落盘 / 换页的 commitEditor 在框外也会调）。
+  let titleFolded = false;
+  const fullTitle = (cur: string): string => (nodeKind(cur) === "image" ? stemOf(cur) : nodeDisplayName(cur));
+  function syncTitle(): void {
+    const cur = session?.current() ?? null; const full = cur ? fullTitle(cur) : "";
+    const shown = cur && d.foldTitle && document.activeElement !== d.titleEl ? d.foldTitle(full) : full;
+    titleFolded = shown !== full;
+    titleField.setValue(shown); d.onTitleResize?.();
+  }
+  d.titleEl.addEventListener("focus", () => { if (titleFolded) syncTitle(); });   // 点进框 = 换回完整页名（focus 在 .focus() 里同步触发，focusTitle 的全选在它之后）
   /** 把章节名框里的字落成改名。返回 true = 名字已与框一致（含「没改」/ 合成中先不动）；false = 没落成（撞名/非法），框保留用户打的字让人改。 */
   /** 参考窗（ADR-0016）：换书 / 关书时把参考目录交出去；打不开的书 / 关书 = 空表。 */
   function applyReferences(): void { d.references?.apply(session?.project.references ?? new Map()); }
@@ -142,6 +154,7 @@ export function createProjectMode(d: ProjectModeDeps) {
   }
   function commitTitle(): boolean {
     if (titleField.composing()) return true;   // 系统输入法正在组字：半截拼音不是名字，等它上屏（blur / Enter 再来）
+    if (titleFolded) return true;   // 框里是收起显示的名字，不是人打的（v3.1.2）
     if (!canEdit()) return true;
     const cur = session!.current(); if (!cur) return true;
     const raw = d.titleEl.value.replace(/[\r\n]+/g, " ");
@@ -725,7 +738,7 @@ export function createProjectMode(d: ProjectModeDeps) {
     encrypted: () => encrypted, locked: () => locked, unlock, toggleEncryption, readOnly: () => userReadOnly(), toggleReadOnly,
     openStore, openLocal, createInStore, abandonOpen, adoptName, close, flushLocal, pushNow, refreshIfClean, noteExternalEdit, pendingLocalSave: () => !!localTimer, lastPersistMs: () => lastPersistMs, forceWouldWrite,
     jump, goBack, goForward, canGoBack: () => back.length > 0, canGoForward: () => forward.length > 0, prevPage, nextPage, neighborhood, spawnFromSelection, newNode, newSibling, newChild, treeMove, reorderChildren, sortChildrenNatural, sortChildrenByDate, detachFromTree, archiveAfterCurrent, archiveUnderCurrent, movePage, moveTargets, exportBranchText, commitEditor,
-    addLink, removeLink, moveLink, lastDetached: () => lastDetached, setPageDate, discardPage, lastDiscarded: () => lastDiscarded, subtreeCount, isDiscarded, purgePage, isInTree: (n: string) => session?.isInTree(n) ?? false, commitTitle, focusTitle, nodeNames: () => [...(session?.project.contents.keys() ?? [])],
+    addLink, removeLink, moveLink, lastDetached: () => lastDetached, setPageDate, discardPage, lastDiscarded: () => lastDiscarded, subtreeCount, isDiscarded, purgePage, isInTree: (n: string) => session?.isInTree(n) ?? false, commitTitle, focusTitle, syncTitle, nodeNames: () => [...(session?.project.contents.keys() ?? [])],
     current: () => session?.current() ?? null, currentKind,
     cutIncoming, backlinksOfCurrent, backlinksOfPage, addImagePages, lastAdded: () => lastAdded, lastPlaced: () => lastPlaced, pageBytes, replaceImage, setThumbnail, thumbnail, coverPage, setHidden, isHidden, isHiddenInTree, hiddenAncestor,
     noteReferencesChanged, setBookPrefs,
