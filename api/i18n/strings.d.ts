@@ -2580,22 +2580,6 @@ export declare const S: {
         readonly zh: "已经到头了，没动";
         readonly en: "Already at the edge; nothing moved";
     };
-    readonly "edge.sortNatural": {
-        readonly zh: "按名字排";
-        readonly en: "Sort by name";
-    };
-    readonly "edge.sortNaturalTip": {
-        readonly zh: "这一层按名字自然排序（2 在 10 前面，二在十前面）";
-        readonly en: "Sort this level by name, numbers by value (2 before 10)";
-    };
-    readonly "edge.sorted": {
-        readonly zh: "已按名字排好 {n} 页";
-        readonly en: "Sorted {n} pages by name";
-    };
-    readonly "edge.sortNoop": {
-        readonly zh: "已经是按名字排的，没动";
-        readonly en: "Already sorted by name; nothing moved";
-    };
     readonly "edge.sortDate": {
         readonly zh: "按日期排";
         readonly en: "Sort by date";

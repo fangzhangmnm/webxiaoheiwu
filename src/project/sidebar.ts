@@ -280,16 +280,12 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
     }
     return li;
   }
-  /** 组标题。sortParent 给了（null = 顶层）= 右边一个「按名字排」：这一层一键自然排序（v3.1.0，user 2026-12-01「可以再加一个一键自然排序按钮」）。 */
+  /** 组标题。sortParent 给了（null = 顶层）= 右边一个「按日期排」（v3.1.1）。v3.1.0 的「按名字排」v3.1.2 撤（user 12-01「现在应该只有按日期排一个排序选项吧」：立项日期就在页名开头）。 */
   const headerRow = (text: string, sortParent?: string | null) => {
     const li = document.createElement("li"); li.className = "edge-row header";
     const label = document.createElement("span"); label.textContent = text; li.appendChild(label);
     if (sortParent !== undefined) {
-      const b = document.createElement("button"); b.type = "button"; b.className = "edge-sort"; b.textContent = t("edge.sortNatural"); b.title = t("edge.sortNaturalTip");
-      b.disabled = !d.mode.canEdit();
-      b.addEventListener("click", () => { d.mode.sortChildrenNatural(sortParent); render(); });
-      li.appendChild(b);
-      const bd = document.createElement("button"); bd.type = "button"; bd.className = "edge-sort"; bd.textContent = t("edge.sortDate"); bd.title = t("edge.sortDateTip");   // 按日期排（v3.1.1）
+      const bd = document.createElement("button"); bd.type = "button"; bd.className = "edge-sort"; bd.textContent = t("edge.sortDate"); bd.title = t("edge.sortDateTip");
       bd.disabled = !d.mode.canEdit();
       bd.addEventListener("click", () => { d.mode.sortChildrenByDate(sortParent); render(); });
       li.appendChild(bd);
