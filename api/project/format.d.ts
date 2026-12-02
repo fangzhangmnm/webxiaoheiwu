@@ -1,4 +1,5 @@
 import { type RawEntry } from "../zip.ts";
+import { nameKey, isValidNodeName, nodeExt } from "./page-path.ts";
 import { type BookComponent, type Component, type Stamp } from "./migrate/index.ts";
 export declare const PROJECT_FORMAT = "webxiaoheiwu";
 export declare const PROJECT_FORMAT_VERSION: number;
@@ -25,7 +26,7 @@ export interface NodeMeta {
     hidden?: boolean; /** 本版不认识的键，原样带回（格式版本纪律）。 */
     extra?: Record<string, unknown>;
 }
-/** 主干树节点：名字字符串（叶）或 { name, children }（组 = 有孩子的页）。`{ name, children: [] }` 与字符串同义，写出时折成字符串。 */
+/** 树节点（只在内存里；文件里是文件夹 + trunk / order）：路径字符串（叶）或 { name: 路径, children }（有孩子的页）。`{ name, children: [] }` 与字符串同义。 */
 export type TreeNode = string | {
     name: string;
     children: TreeNode[];
@@ -37,8 +38,9 @@ export interface ProjectGraphJson {
     patch?: number;
     wroteWith: string;
     readOnly?: boolean;
-    cover?: string;
-    tree: TreeNode[];
+    cover?: string; /** 主干上的根，按顺序（值 = pages/ 根下的文件名）。 */
+    trunk: string[]; /** 每个文件夹里的手排顺序：键 = 文件夹路径，值 = 那一层的文件名。 */
+    order: Record<string, string[]>;
     pages: Record<string, NodeMeta>;
 }
 /** 参考窗的窗口状态（ADR-0016）：开没开、在哪、多大。随 editor-state 走，不标脏（同 last / back）。 */
@@ -72,8 +74,23 @@ export declare const BACK_STACK_MAX = 50;
 export interface Project {
     nodes: Map<string, NodeMeta>;
     contents: Map<string, Uint8Array>;
-    /** 主干树（ADR-0014）。只经 graph.ts 的树操作改；散页 = 有文件但不在这里。 */
+    /** 主干（ADR-0014）：主干上的根连同它们的子树，节点名 = 路径。只经 graph.ts 的树操作改。不变量：孩子的路径 = childDir(父亲的路径) + "/" + 自己的文件名。 */
     tree: TreeNode[];
+    /** 不在主干上、但有孩子的根（森林里别的树；契约 §1 第 5 / 6 条）。没孩子的散页不列在这里（有文件、在根下、不在 tree 里 = 散页）。 */
+    loose: TreeNode[];
+    /** 这一次是从旧的平铺书（graph 2.x）读进来的：paths = 旧页名 → 现在的路径；renamed = 同一层不带扩展名同名、读进来时改了名的页（宿主要问人，没同意 = 只读）。不是旧书 = null。 */
+    upgrade: {
+        paths: Map<string, string>;
+        renamed: {
+            from: string;
+            to: string;
+        }[];
+    } | null;
+    /** 树操作记下的「谁的路径变了」（改名 / 搬家 / 废弃，子树里每页一条）。宿主取走（回退栈、参考窗跟着改）后清空；不进文件。 */
+    moved: {
+        from: string;
+        to: string;
+    }[];
     editorState: EditorState;
     /** 格式版本纪律：graph.json 顶层 / editor-state.json 顶层里本版不认识的键，原样带回（写时先铺它们、再铺已知键，已知键永远赢）。 */
     graphExtra: Record<string, unknown>;
@@ -114,12 +131,7 @@ export type UnpackResult = {
     kind: "corrupt";
     reason: string;
 };
-/** 撞名口径（ADR-0009 §5）：完整文件名，大小写不敏感 + NFC。 */
-export declare const nameKey: (name: string) => string;
-/** pages/ 下合法的页名：扁平（无 /）、非空、不以点开头、无路径字符。 */
-export declare function isValidNodeName(name: string): boolean;
-/** 渲染用扩展名（最后一个点之后；没有 → ""）。身份不看它（ADR-0009 §5）。 */
-export declare const nodeExt: (name: string) => string;
+export { nameKey, isValidNodeName, nodeExt };
 /** 图片页扩展名 → MIME（页上显示 / 对话框背景做 blob URL 用）。 */
 export declare const IMAGE_MIME: Readonly<Record<string, string>>;
 /** 页的种类（只看扩展名）：txt 正文 / image 图片页 / other（合法但不打开）。 */
@@ -127,15 +139,16 @@ export declare const nodeKind: (name: string) => NodeKind;
 export declare function emptyProject(): Project;
 export declare const treeNodeName: (n: TreeNode) => string;
 export declare const treeNodeChildren: (n: TreeNode) => TreeNode[];
-/** 规范形：`{ name, children: [] }` 折成字符串；递归。 */
-export declare function normalizeTree(nodes: TreeNode[]): TreeNode[];
-/** 打包（整包重写；ADR-0008 §4）。严格写：pages 只写有文件的页、links 只留有文件的目标、tree 只留有文件的名字（写出绝不产生悬空，ADR-0014 §3）。
+/** 打包（整包重写；ADR-0008 §4）。页写在 pages/ + 路径；graph.json 的 trunk / order 从内存里的树照抄（文件夹结构 = 树结构）。严格写：links / cover 只留有文件的目标。
  *  增量重打（ADR-0015 a）：字节对象在 rawCache 里的页 / 封面 → passThrough 原样塞回（字节 = 上次的确定性输出，同内容同字节不变量不动）；只有新 / 改过的对象才 deflate，打完收割进 rawCache。
  *  graph.json / editor-state 小且每次都变（时间戳 / 位置），永远重压。 */
 export declare function packProject(p: Project, opts?: {
     stats?: PackStats;
 }): Promise<Blob>;
-/** 解包。宽容读、严格写：pages/ 里的文件没进 graph.json 也是页（一包 txt 的 zip 也是合法的书，全是散页）；graph.json 里指向不存在文件的条目 / 悬空 link / 悬空 tree 名字丢弃 + warning；tree 重名 → corrupt。 */
+/** 解包。文件夹是真相（契约 §1）：pages/ 下每个文件 = 一页，路径 = 身份，文件夹结构 = 树结构；graph.json 只补顺序、哪些根在主干上、每页的时间和旗子。
+ *  宽容读：没进 graph.json 的文件也是页（一包 txt 的 zip 也是合法的书，根下的全是散页）；没记顺序的页排到那一层末尾（按名字自然排）；只有文件夹没有同名页 → 补一张空页（user 12-01「可以」）；
+ *  graph.json 里指向不存在文件的条目 / 悬空 link / cover → 丢 + warning。同一层不带扩展名同名 → corrupt。
+ *  旧的平铺书（graph 2.x）：先按它的 tree 把每页的路径算出来（migrate/graph-2-to-3.ts），再走同一条读法；project.upgrade 记下这件事。 */
 export declare function unpackProject(blob: Blob): Promise<UnpackResult>;
 /** 文本页的解码（txt 走 doc-model 的编码链；写回永远 UTF-8）。 */
 export declare const readNodeText: (p: Project, name: string) => string | null;

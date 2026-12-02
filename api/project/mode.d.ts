@@ -61,6 +61,11 @@ export interface ProjectModeDeps {
     onBeforeLoad?: () => void;
     /** 新节点 / 分裂的名字框（app 注入 in-app sheet）。返回 null = 取消。 */
     askName: (title: string, def: string, hint: string) => Promise<string | null>;
+    /** 旧的平铺书读进来时，同一层有不带扩展名同名的页、要改名才能按新格式存（家规：改人写的名字必须弹框说明白）。列出 旧页名 → 新名字，问人：true = 改名并照常打开；false = 这一次只读打开、文件不动。不给 = 当没同意。 */
+    confirmUpgradeRenames?: (renamed: {
+        from: string;
+        to: string;
+    }[]) => Promise<boolean>;
     /** 加密：解锁循环（手势里才调）；锁态查询；锁态变化订阅（crypto-state）。 */
     isUnlocked: () => boolean;
     ensureUnlocked: () => Promise<boolean>;
@@ -105,7 +110,7 @@ export declare function createProjectMode(d: ProjectModeDeps): {
         addLink: (to: string, at?: "top" | "bottom" | undefined) => boolean;
         removeLink: (to: string) => boolean;
         setLinksOrder: (list: string[]) => void;
-        rename: (from: string, to: string) => void;
+        rename: (from: string, to: string) => string;
         remove: (target: string) => boolean;
         discard: (target: string, prefix: string, prefixes?: readonly string[] | undefined) => {
             renamed: {
@@ -117,7 +122,7 @@ export declare function createProjectMode(d: ProjectModeDeps): {
         purge: (target: string, prefixes: readonly string[]) => string[];
         setReadOnly: (v: boolean) => void;
         cutIncoming: (from: string) => boolean;
-        addBytesPage: (pageName: string, bytes: Uint8Array<ArrayBufferLike>) => string;
+        addBytesPage: (pageName: string, bytes: Uint8Array<ArrayBufferLike>, place?: import("./graph.ts").BytesPlace | undefined) => string;
         replaceBytes: (target: string, bytes: Uint8Array<ArrayBufferLike>) => void;
         currentBytes: () => Uint8Array | null;
         bytesOf: (target: string) => Uint8Array | null;
@@ -160,6 +165,22 @@ export declare function createProjectMode(d: ProjectModeDeps): {
         backlinksOf: (target: string) => string[];
         find: (q: string, limit?: number) => string[];
         exists: (target: string) => boolean;
+        siblingTaken: (target: string, newName: string) => boolean;
+        childTaken: (parent: string, newName: string) => boolean;
+        isDiscarded: (target: string, prefixes: readonly string[]) => boolean;
+        drainMoved: () => {
+            from: string;
+            to: string;
+        }[];
+        upgrade: () => {
+            paths: Map<string, string>;
+            renamed: {
+                from: string;
+                to: string;
+            }[];
+        } | null;
+        refuseUpgrade: () => void;
+        acceptUpgrade: () => void;
         pathOf: (target: string) => string[];
         isInTree: (target: string) => boolean;
         treeChildrenOf: (parent: string | null) => string[];

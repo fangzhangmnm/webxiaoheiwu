@@ -1,24 +1,26 @@
-// 书的容器格式 v2（ADR-0008 / ADR-0009 / ADR-0010 / ADR-0014）：`<名字>.webxiaoheiwu.zip` = graph.json + pages/ + .webxiaoheiwu/editor-state.json (+ Thumbnails/thumbnail.png)。
-// created 2026-09-10 by Claude Fable 5.1；v2（主干树 + links）同日由树 session 落地。硬规则：zip 内 entry 增删改名必须给 user 完整目录清单（ADR-0008 §3 是 as-of 清单）。
+// 书的容器格式（ADR-0008 / ADR-0010 / ADR-0019）：`<名字>.webxiaoheiwu.zip` = graph.json + pages/（文件夹树）+ .webxiaoheiwu/editor-state.json (+ Thumbnails/thumbnail.png)。
+// created 2026-09-10 by Claude Fable 5.1；2026-12-02 Claude Fable 5.2 改成 graph 3.0（页的身份 = 路径；契约 ai-docs/20261201-path-identity-contract.md，决定 ADR-0019）。
+// 硬规则：zip 内 entry 增删改名必须给 user 完整目录清单。
 //   作品.webxiaoheiwu.zip
-//   ├─ graph.json                 清单：format / version=2 / wroteWith / readOnly?（修改锁跟着作品）/ cover?（封面来源页的完整文件名，2026-09-30 user「加 cover 字段」；ADR-0012 修订）/ tree[]（主干树）/ pages{ <完整文件名>: { links[], created, modified, hidden? } }
-//   │                             · hidden（2026-09-30 user「和 unity 一样，parent hidden -> all child hidden」「不帮 user 发明语义，只用最 generic 机械的，所以就 hidden」）= 这页自己的旗子（Unity activeSelf）；
-//   │                               「出不出门」看有效值 = 自己 ∨ 树上任一祖先（activeInHierarchy）：导出 / 长图 / 字数统计跳过整支；导航 / 侧栏 / 检索照走（workbench 什么都看得见，只画灰）。只写 true。
-//   │                             · tree = 整理：嵌套数组，节点 = 名字字符串 或 { name, children }；一页至多一个父亲、兄弟有序、成员资格可选（散页合法）。
-//   │                               没有 folder 类型、没有节点类型、没有 compile 标记：组 = 有孩子的页（ADR-0014 §2）。
-//   │                             · links = 指向：多对多，房间的边 / wiki 关系。一句话：兄弟 = 顺序，孩子 = 归属，link = 指向。
-//   │                             · 不变量（§3）：一个名字在 tree 中至多一次（重复 → corrupt）；tree / links / cover 里的每个名字必有 pages/ 文件（读到悬空 → 丢 + warning；写出绝不产生）。
-//   │                             · cover = 「设为封面」时的来源图片页（Thumbnails/thumbnail.png 仍是快照本体；这个字段只记出处，给导出取高清图）。改名跟着改、彻底删除即清；没有 = 封面无出处（老书 / 来源页已删）。
-//   │                             · version !== 2 一律拒开：>2 = too-new（只读不覆盖）、<2 = not-project。legacy 零分支（user 2026-09-10「legacy 不用分支代码」）。
-//   ├─ pages/                     abandonware 时唯一的东西。扁平，不许子目录（user 2026-09-10「zip/pages，是吃这个书」）
-//   │   ├─ *.txt                  正文页
-//   │   └─ *.jpg|png|webp|gif      图片页（2.1，ADR-0013）：同一张 pages 表，STORE；别的扩展名合法但不打开
+//   ├─ graph.json                 清单：format / version=3 / minor / patch / wroteWith / readOnly?（修改锁跟着作品）/ cover?（封面来源页的路径）/ trunk[] / order{} / pages{ <路径>: { created, modified, hidden?, links? } }
+//   │                             · trunk = 主干上的根，按顺序（值 = pages/ 根下的文件名）。根下别的页不在主干上：有同名文件夹的 = 另一棵树的根，没有的 = 散页。
+//   │                             · order = 每个文件夹里的手排顺序：键 = 文件夹路径，值 = 那一层的文件名。没记的页排到那一层末尾（按名字自然排）。
+//   │                             · hidden = 这页自己的「不出门」旗子（Unity activeSelf）；有效值 = 自己 ∨ 任一祖先：导出 / 长图 / 字数统计跳过整支；导航 / 侧栏 / 检索照走。只写 true。
+//   │                             · links = 指向（多对多）。界面 2026-12-02 起下线，文件里有的原样留着；没有就不写这个键。
+//   │                             · cover = 「设为封面」时的来源图片页（Thumbnails/thumbnail.png 仍是快照本体；这个字段只记出处，给导出取高清图）。
+//   │                             · version > 3 = too-new（整本只读不覆盖）；version 2 = 旧的平铺书，读进来按它的 tree 排进文件夹（migrate/graph-2-to-3.ts）；< 2 = not-project。
+//   ├─ pages/                     abandonware 时唯一的东西。文件夹树：页的身份 = 从这里起的路径；文件夹结构 = 树结构
+//   │   ├─ 第三章.txt              一页（*.txt 正文页；*.jpg|png|webp|gif 图片页，STORE；别的扩展名合法但不打开）
+//   │   ├─ 第三章/                 它的孩子住的文件夹（名字 = 不带扩展名的页名）；同一个文件夹下不带扩展名不许同名
+//   │   │   ├─ 1.jpg
+//   │   │   └─ 插图.jpg
+//   │   └─ 20261201 随手记.txt     散页也在根下
 //   ├─ .webxiaoheiwu/
-//   │   ├─ editor-state.json      { last, back }：上次所在页 + 回退栈（≤50，旧在前）。随保存写，导航不标脏（ADR-0010）
-//   │   └─ references/            参考窗（2026-09-29，ADR-0016；契约归 @internal/reference-window，本模块零知识：整个目录原样进出）
-//   │       ├─ manifest.json       清单（库的目录制契约；卡可以 target: "page:<页名>" 指向书里的页 = 立绘只存一次）
+//   │   ├─ editor-state.json      { last, back, … }：上次所在页 + 回退栈（≤50，旧在前）+ 书级偏好。指页的值 = 路径。随保存写，导航不标脏（ADR-0010）
+//   │   └─ references/            参考窗（ADR-0016；契约归 @internal/reference-window，本模块零知识：整个目录原样进出）
+//   │       ├─ manifest.json       清单（卡可以 target: "page:<路径>" 指向书里的页 = 立绘只存一次）
 //   │       └─ r<i>.<ext>          有字节的卡（外来的图 / 文字）；链接卡零字节
-//   └─ Thumbnails/thumbnail.png   封面（2.1，ADR-0012；ORA 同款路径）：**永远最后一个 entry**、STORE、≤256²、≤70 KB，可带 iTXt Description = 腰封。
+//   └─ Thumbnails/thumbnail.png   封面（ADR-0012；ORA 同款路径）：**永远最后一个 entry**、STORE、≤256²、≤70 KB，可带 iTXt Description = 腰封。
 import { zipPack, zipUnpackRaw, zipReadRaw, levelForPath, type RawEntry, type ZipEntryIn } from "../zip.ts";
 import { encodeText, decodeTextBytes } from "../doc-model.ts";
 import { APP_VERSION } from "../version.ts";
@@ -62,7 +64,7 @@ function extraOf(o: unknown, known: readonly string[]): Record<string, unknown> 
 }
 
 export interface NodeMeta { links: string[]; created: number; modified: number; /** 这页自己的「不出门」旗子（Unity activeSelf；有效值看树上祖先，graph.ts isHiddenInTree）。缺 = 出门。 */ hidden?: boolean; /** 本版不认识的键，原样带回（格式版本纪律）。 */ extra?: Record<string, unknown> }
-/** 主干树节点：名字字符串（叶）或 { name, children }（组 = 有孩子的页）。`{ name, children: [] }` 与字符串同义，写出时折成字符串。 */
+/** 树节点（只在内存里；文件里是文件夹 + trunk / order）：路径字符串（叶）或 { name: 路径, children }（有孩子的页）。`{ name, children: [] }` 与字符串同义。 */
 export type TreeNode = string | { name: string; children: TreeNode[] };
 export interface ProjectGraphJson { format: typeof PROJECT_FORMAT; version: number; minor?: number; patch?: number; wroteWith: string; readOnly?: boolean; cover?: string; /** 主干上的根，按顺序（值 = pages/ 根下的文件名）。 */ trunk: string[]; /** 每个文件夹里的手排顺序：键 = 文件夹路径，值 = 那一层的文件名。 */ order: Record<string, string[]>; pages: Record<string, NodeMeta> }
 /** 参考窗的窗口状态（ADR-0016）：开没开、在哪、多大。随 editor-state 走，不标脏（同 last / back）。 */
@@ -121,10 +123,6 @@ export function emptyProject(): Project { return { nodes: new Map(), contents: n
 // ── 树的形状工具（纯函数，graph.ts 的树操作也用）──
 export const treeNodeName = (n: TreeNode): string => (typeof n === "string" ? n : n.name);
 export const treeNodeChildren = (n: TreeNode): TreeNode[] => (typeof n === "string" ? [] : n.children);
-/** 规范形：`{ name, children: [] }` 折成字符串；递归。 */
-export function normalizeTree(nodes: TreeNode[]): TreeNode[] {
-  return nodes.map((n) => (typeof n === "string" ? n : n.children.length ? { name: n.name, children: normalizeTree(n.children) } : n.name));
-}
 /** 打包（整包重写；ADR-0008 §4）。页写在 pages/ + 路径；graph.json 的 trunk / order 从内存里的树照抄（文件夹结构 = 树结构）。严格写：links / cover 只留有文件的目标。
  *  增量重打（ADR-0015 a）：字节对象在 rawCache 里的页 / 封面 → passThrough 原样塞回（字节 = 上次的确定性输出，同内容同字节不变量不动）；只有新 / 改过的对象才 deflate，打完收割进 rawCache。
  *  graph.json / editor-state 小且每次都变（时间戳 / 位置），永远重压。 */

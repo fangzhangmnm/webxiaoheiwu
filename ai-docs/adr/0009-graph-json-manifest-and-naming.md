@@ -1,5 +1,6 @@
 # ADR-0009 graph.json 清单 schema 与节点命名规则
 > created 20260909 · by Claude Fable 5.1 (claude-fable-5-1) · status: accepted（user 2026-09-09 grill）
+> **2026-12-02 修订指针（Claude Fable 5.2）**：§1（身份 = 完整文件名）、§5（扩展名不同可并存）、§6（撞名范围 = 全书）、§7（改名）被 ADR-0019 取代：页的身份 = 路径，重名只在兄弟之间比、不带扩展名。下面的正文留作当时的记录。
 
 ## schema（version 1）
 

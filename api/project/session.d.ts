@@ -2,7 +2,7 @@ import { type Project, type UnpackResult, type EditorState } from "./format.ts";
 import type { Component } from "./migrate/index.ts";
 /** 书级偏好（editor-state 里跟着书走、算正经改动的那几个键）；值 undefined = 删掉这个键（回到「跟默认走」）。 */
 export type EditorPrefsPatch = Partial<Pick<EditorState, "lineWidth" | "exportLineWidth" | "exportFont" | "font" | "exportCovers" | "exportEmbedText" | "exportBodyHeadings" | "advLines" | "advBackdrop">>;
-import { type NowFn } from "./graph.ts";
+import { type NowFn, type BytesPlace } from "./graph.ts";
 /** 参考窗目录的进出口（ADR-0016）：session 对目录零知识——保存前向宿主要一份，读到的整份由 mode 交出去。 */
 export interface ReferenceHooks {
     /** 保存前：交出参考目录（路径 → 字节，路径在 REFERENCES_DIR 下）。 */
@@ -59,7 +59,7 @@ export declare function createProjectSession(d: ProjectSessionDeps): {
     addLink: (to: string, at?: "top" | "bottom" | undefined) => boolean;
     removeLink: (to: string) => boolean;
     setLinksOrder: (list: string[]) => void;
-    rename: (from: string, to: string) => void;
+    rename: (from: string, to: string) => string;
     remove: (target: string) => boolean;
     discard: (target: string, prefix: string, prefixes?: readonly string[] | undefined) => {
         renamed: {
@@ -71,7 +71,7 @@ export declare function createProjectSession(d: ProjectSessionDeps): {
     purge: (target: string, prefixes: readonly string[]) => string[];
     setReadOnly: (v: boolean) => void;
     cutIncoming: (from: string) => boolean;
-    addBytesPage: (pageName: string, bytes: Uint8Array<ArrayBufferLike>) => string;
+    addBytesPage: (pageName: string, bytes: Uint8Array<ArrayBufferLike>, place?: BytesPlace | undefined) => string;
     replaceBytes: (target: string, bytes: Uint8Array<ArrayBufferLike>) => void;
     currentBytes: () => Uint8Array | null;
     bytesOf: (target: string) => Uint8Array | null;
@@ -114,6 +114,22 @@ export declare function createProjectSession(d: ProjectSessionDeps): {
     backlinksOf: (target: string) => string[];
     find: (q: string, limit?: number) => string[];
     exists: (target: string) => boolean;
+    siblingTaken: (target: string, newName: string) => boolean;
+    childTaken: (parent: string, newName: string) => boolean;
+    isDiscarded: (target: string, prefixes: readonly string[]) => boolean;
+    drainMoved: () => {
+        from: string;
+        to: string;
+    }[];
+    upgrade: () => {
+        paths: Map<string, string>;
+        renamed: {
+            from: string;
+            to: string;
+        }[];
+    } | null;
+    refuseUpgrade: () => void;
+    acceptUpgrade: () => void;
     pathOf: (target: string) => string[];
     isInTree: (target: string) => boolean;
     treeChildrenOf: (parent: string | null) => string[];

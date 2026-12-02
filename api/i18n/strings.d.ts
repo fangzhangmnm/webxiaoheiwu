@@ -2184,6 +2184,26 @@ export declare const S: {
         readonly zh: "这本书是更新版本的小黑屋写的；这版没有的设置保存时不会丢，只是看不到";
         readonly en: "This book was written by a newer WebXiaoHeiWu; settings this version lacks are kept on save, just not shown";
     };
+    readonly "project.upgradeTitle": {
+        readonly zh: "这本书是旧格式，有 {n} 页要改名才能按新格式存";
+        readonly en: "This book is in the old format; {n} page(s) must be renamed to save it in the new one";
+    };
+    readonly "project.upgradeMsg": {
+        readonly zh: "新格式里，同一层不能有只差扩展名的同名页。这几页会改名：\n{list}\n不改名 = 这一次只读打开，文件不动。";
+        readonly en: "In the new format, pages on the same level cannot share a name that differs only by extension. These pages will be renamed:\n{list}\nWithout renaming, the book opens read-only this time and the file is left as it is.";
+    };
+    readonly "project.upgradeOk": {
+        readonly zh: "改名并打开";
+        readonly en: "Rename and open";
+    };
+    readonly "project.upgradeCancel": {
+        readonly zh: "只读打开";
+        readonly en: "Open read-only";
+    };
+    readonly "project.upgradeReadOnly": {
+        readonly zh: "这一次只读打开：没有改名，文件不动";
+        readonly en: "Opened read-only this time: nothing was renamed, the file is unchanged";
+    };
     readonly "project.corrupt": {
         readonly zh: "这本书的文件坏了，打不开（zip 或 graph.json 不对）";
         readonly en: "The book file is damaged (bad zip or graph.json)";
@@ -2377,36 +2397,36 @@ export declare const S: {
         readonly en: "Renamed “{prefix}…” and sunk to the bottom; text is kept, search still finds it, and it can be deleted for good later.";
     };
     readonly "edge.discardMsgTree": {
-        readonly zh: "这一支从主干拿掉，{n} 个子节各自也改名「{prefix}…」（删容器 = 删内容）；正文都不删，之后可逐页彻底删除。";
-        readonly en: "This branch leaves the trunk and each of its {n} child page(s) is renamed “{prefix}…” too (deleting the container deletes the contents); no text is removed, and each can be deleted for good later.";
+        readonly zh: "这一支从主干拿掉：这一页改名「{prefix}…」，下面 {n} 个子节跟着它走、名字不动；正文都不删，之后可以彻底删除。";
+        readonly en: "This branch leaves the trunk: this page is renamed “{prefix}…” and its {n} child page(s) go with it, names unchanged. No text is deleted; you can delete it for good later.";
     };
     readonly "edge.discarded": {
         readonly zh: "已废弃：「{from}」→「{to}」";
         readonly en: "Discarded: “{from}” → “{to}”";
     };
     readonly "edge.discardedTree": {
-        readonly zh: "已废弃「{name}」及其 {n} 个子节（都改名「{prefix}…」）";
-        readonly en: "Discarded “{name}” and its {n} child page(s) (all renamed “{prefix}…”)";
+        readonly zh: "已废弃「{name}」（改名「{prefix}…」），{n} 个子节跟着它";
+        readonly en: "Discarded “{name}” (renamed “{prefix}…”); {n} child page(s) went with it";
     };
     readonly "edge.purgeTitle": {
         readonly zh: "彻底删除「{name}」？";
         readonly en: "Delete “{name}” for good?";
     };
     readonly "edge.purgeMsg": {
-        readonly zh: "{n} 页链接到它，那些链接会被移除。正文就没了，书里没有回收站。";
-        readonly en: "{n} page(s) link to it; those links will be removed. Its text will be gone; there is no trash inside a book.";
+        readonly zh: "它下面的 {n} 页会一起删掉。正文就没了，书里没有回收站。";
+        readonly en: "The {n} page(s) under it are deleted with it. The text will be gone; there is no trash inside a book.";
     };
     readonly "edge.purgeMsgNoLinks": {
-        readonly zh: "没有页链接到它。正文就没了，书里没有回收站。";
-        readonly en: "No page links to it. Its text will be gone; there is no trash inside a book.";
+        readonly zh: "正文就没了，书里没有回收站。";
+        readonly en: "Its text will be gone; there is no trash inside a book.";
     };
     readonly "edge.notDiscarded": {
         readonly zh: "只有「{prefix}」开头的页能彻底删除——先废弃";
         readonly en: "Only pages starting with “{prefix}” can be deleted for good — discard it first";
     };
     readonly "edge.detached": {
-        readonly zh: "已移出树：「{name}」成了散页，{n} 页改为链接";
-        readonly en: "Out of the tree: “{name}” is loose now; {n} page(s) turned into links";
+        readonly zh: "已移出主干：「{name}」连同 {n} 个子节成了另一棵树";
+        readonly en: "Off the trunk: “{name}” and its {n} child page(s) are a separate tree now";
     };
     readonly "edge.detachedLeaf": {
         readonly zh: "已移出树：「{name}」成了散页";

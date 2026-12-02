@@ -8,6 +8,7 @@ export interface Stamp {
 }
 /** 本版写出的拍子（SSoT）。
  *  graph 2.0 = 2026-09-10 v2（主干树 + links，ADR-0014）；2.1 = 09-30～10-01 加的可选键 hidden / cover（2026-10-21 追认为 minor 1）。
+ *    3.0 = 2026-12-01 页的身份改成路径（pages/ 是文件夹树；tree → trunk + order；pages 表的键 = 路径；user 12-01「大版本是为了拒开对吧。那么可能确实应该升」）。升级 = ./graph-2-to-3.ts。
  *  editorState 1.0 = 2026-10-21 的形状（last / back / refPanel / lineWidth / exportLineWidth / exportFont / font / exportCovers / exportEmbedText）；
  *    以前从没写过 version，缺 = 1.0.0。1.1 = 2026-10-23 加可选键 exportBodyHeadings（TXT 正文标题：转义 / 原样；缺 = 加级）——老读者原样带回、提示一次。
  *    1.2 = 2026-10-25 加可选键 advLines（对话框几行高）/ advBackdrop（对话框模式的背景图片页）——同上。 */
@@ -17,7 +18,7 @@ export declare const MISSING_MAJOR: Readonly<Record<Component, number | null>>;
 /** 本版能读的最老 major。graph v1 = 链表格式，不迁（user 2026-09-10「legacy 不用分支代码」）→ 比它老 = 不是本版的书。 */
 export declare const MIN_MAJOR: Readonly<Record<Component, number>>;
 export type Step = (json: Record<string, unknown>) => Record<string, unknown>;
-/** STEPS[子结构][major] = 把 major 升到 major+1 的纯函数（必须把 version 写成 major+1）。今天空表：graph v1 不迁，editor-state 只有 1。 */
+/** STEPS[子结构][major] = 把 major 升到 major+1 的纯函数（必须把 version 写成 major+1）。graph 2 → 3 = 平铺的书排进文件夹（./graph-2-to-3.ts；format.ts 读旧书时自己调 upgradeGraph2 拿路径表，这里登记的是同一个函数）；graph v1 不迁，editor-state 只有 1。 */
 export declare const STEPS: Readonly<Partial<Record<Component, Readonly<Record<number, Step>>>>>;
 export declare class FormatTooNewError extends Error {
     readonly component: Component;

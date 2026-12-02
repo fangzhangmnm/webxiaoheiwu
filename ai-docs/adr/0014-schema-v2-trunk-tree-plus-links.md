@@ -1,5 +1,6 @@
 # ADR-0014 schema v2：主干树 + link（户口本 + 汤）；链表结构、占位符、link 属性三者废止
 > created 20260910 · by Claude Fable 5.1 (claude-fable-5-1) · status: accepted（user 2026-09-10 深夜 grill 逐条拍板；出处 = 本日「wxhw 2.0 data archaeology」session；引文已 sanitize，只留工程语境）
+> **2026-12-02 修订指针（Claude Fable 5.2）**：树不再住 graph.json 的 `tree`（文件夹结构 = 树结构，graph 3.0 用 `trunk` + `order`）；§8 的「移出树 = 子树边降级成 links」「废弃 = 子节各自改名」被 ADR-0019 取代；链接界面下线。下面的正文留作当时的记录。
 
 ## 背景
 - 迁移轮用 AI 机翻做了一本 41 页的链表狗粮书，user 一上手就证伪链表：「ai狗粮证明了链表模型不是个wise choise。因为没法章节速览」。根因不是图模型，是**把结构编码成边的约定**（「第一条出边 = 下一章」）——而 09-10 已拍「新边加末尾」，在 app 里先链一条笔记再加下一章，下一章就是第二条边，静默错。

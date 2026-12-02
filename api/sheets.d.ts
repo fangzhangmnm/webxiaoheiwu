@@ -111,7 +111,8 @@ export declare function openScopedChoiceSheet<S, T>(title: string, opts: ScopedC
 export interface PickRow<T> {
     value: T;
     label: string;
-    icon?: string;
+    icon?: string; /** 名字后面的小字（书里的页 = 它的路径）。 */
+    hint?: string;
 }
 export interface PickAction<A extends string> {
     id: A;
