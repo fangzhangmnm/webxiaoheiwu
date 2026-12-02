@@ -404,7 +404,7 @@ async function orphansFlow(): Promise<void> {
     const r = await openPickSheet<string, "open" | "move" | "discard" | "purge">(t("edge.orphansTitle"), {
       message: t("edge.orphansHint"), placeholder: t("edge.orphansPh"), emptyText: t("edge.noResults"),
       search: (q) => rows.filter((o) => !q.trim() || o.name.toLowerCase().includes(q.trim().toLowerCase()))
-        .map((o) => ({ value: o.name, label: `${nodeDisplayName(o.name)} · ${t(o.discarded ? "edge.orphanDiscarded" : "edge.orphanLoose")}${o.links ? ` · ${o.links}` : ""}`, icon: project.isInTree(o.name) ? undefined : "file" })),
+        .map((o) => ({ value: o.name, hint: o.name, label: `${nodeDisplayName(o.name)} · ${t(o.discarded ? "edge.orphanDiscarded" : "edge.orphanLoose")}`, icon: project.isInTree(o.name) ? undefined : "file" })),
       actions: (row) => project.isDiscarded(row.value)
         ? [{ id: "open", label: t("edge.orphanOpen"), primary: true }, { id: "purge", label: t("edge.purge") }]
         : [{ id: "open", label: t("edge.orphanOpen"), primary: true }, { id: "move", label: t("edge.moveTo") }, { id: "discard", label: t("edge.discard") }],
@@ -433,7 +433,7 @@ async function movePageFlow(name: string): Promise<boolean> {
   const n = project.subtreeCount(name);
   const r = await openPickSheet<string, "under" | "after" | "end">(t("edge.moveTitle", { name: nodeDisplayName(name) }), {
     ...(n ? { message: t("edge.moveHintTree", { n }) } : {}), placeholder: t("edge.movePh"), emptyText: t("edge.noResults"),
-    search: (q) => [{ value: MOVE_END, label: t("edge.moveRootEnd"), icon: "book" }, ...project.moveTargets(name, q).map((x) => ({ value: x, label: nodeDisplayName(x) }))],
+    search: (q) => [{ value: MOVE_END, label: t("edge.moveRootEnd"), icon: "book" }, ...project.moveTargets(name, q).map((x) => ({ value: x, label: nodeDisplayName(x), hint: x }))],
     actions: (row) => row.value === MOVE_END ? [{ id: "end", label: t("edge.movePutHere"), primary: true }] : [{ id: "under", label: t("edge.moveUnder"), primary: true }, { id: "after", label: t("edge.moveAfter") }],
   });
   if (!r) return false;

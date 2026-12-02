@@ -360,9 +360,9 @@ export function insertSibling(p: Project, after: string, newName: string, now: N
   const al = locateAny(p, a)!; al.arr.splice(al.index + 1, 0, node);
   return { name: r.name, created: r.created, placed: true };
 }
-/** 「+ 子节」：在 parent 下面打一个名字。新名 = 建空文件、排在孩子末尾；已有这个名字的孩子 = 不新建、位置不动。 */
+/** 「+ 子节」（parent 在不在主干上都行：根下每一页都是一棵树的根）：在 parent 下面打一个名字。新名 = 建空文件、排在孩子末尾；已有这个名字的孩子 = 不新建、位置不动。 */
 export function insertChild(p: Project, parent: string, newName: string, now: NowFn = DEFAULT_NOW): InsertResult {
-  const pa = resolveName(p, parent); if (!pa || !inTree(p, pa)) throw new Error(`parent not in tree: ${parent}`);
+  const pa = resolveName(p, parent); if (!pa) throw new Error(`no such page: ${parent}`);
   const r = createNode(p, joinPath(childDir(pa), pathName(newName)), "", now);
   return { name: r.name, created: r.created, placed: r.created };
 }

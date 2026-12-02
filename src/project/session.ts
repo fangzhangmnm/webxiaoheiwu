@@ -11,7 +11,7 @@ import type { Component } from "./migrate/index.ts";
 export type EditorPrefsPatch = Partial<Pick<EditorState, "lineWidth" | "exportLineWidth" | "exportFont" | "font" | "exportCovers" | "exportEmbedText" | "exportBodyHeadings" | "advLines" | "advBackdrop">>;
 import { createNode, seedBook, setNodeText, link, unlink, setLinks, links as linksOf, renameNode, deleteNode, search, backlinks, resolveName, discard as discardNode, purge as purgeNode, createBytesNode, replaceNodeBytes, subtreeOrder, visibleOrder, visibleSubtreeOrder, isHidden as isHiddenNode, isHiddenInTree as isHiddenInTreeNode, hiddenAncestor as hiddenAncestorOf, setHidden as setHiddenNode,
   inTree, treeParent, treeSiblings, treeChildren, treePath, dfsOrder, dfsPrev, dfsNext, moveUp, moveDown, reorderChildren, outdent, indent, detachSubtree, attachAfter, attachUnder, attachAtEnd, insertSibling, insertChild, exportSubtree, isDiscardedPath, type NowFn, type BytesPlace } from "./graph.ts";
-import { pathDir, pathName, joinPath, pathKey } from "./page-path.ts";
+import { pathDir, pathName, joinPath, pathKey, childDir } from "./page-path.ts";
 
 /** 参考窗目录的进出口（ADR-0016）：session 对目录零知识——保存前向宿主要一份，读到的整份由 mode 交出去。 */
 export interface ReferenceHooks {
@@ -83,12 +83,11 @@ export function createProjectSession(d: ProjectSessionDeps) {
     project.editorState.last = existing;
     return existing;
   }
-  /** spawn：新页带正文、边自动从当前页指向它（末尾）、光标跳过去。撞名 → 链接已有页并跳（正文不覆盖）。不进树（散页上的「+ 子节」= 链出去的新散页）。 */
+  /** spawn（分裂 / 拖进来的 txt）：新页带正文，成为当前页的孩子（末尾），光标跳过去。当前页下面已有这个名字 → 跳到已有的那一页（正文不覆盖）。2026-12-01 以前 = 根下的散页 + 当前页一条链接；链接界面下线后改成孩子。 */
   function spawn(newName: string, selectedText: string): string {
     assertMutable();
     const from = requireCurrent();
-    const r = createNode(project, newName, selectedText, now);
-    link(project, from, r.name, { at: "bottom", now });
+    const r = createNode(project, joinPath(childDir(from), pathName(newName)), selectedText, now);
     touch();
     project.editorState.last = r.name;
     return r.name;
@@ -158,6 +157,8 @@ export function createProjectSession(d: ProjectSessionDeps) {
   const exists = (target: string) => resolveName(project, target) != null;
   /** target 所在的那一层里，newName 这个名字是不是被别的页占着（不带扩展名比；target 自己不算）。改名前问。 */
   const siblingTaken = (target: string, newName: string): boolean => { const hit = resolveName(project, joinPath(pathDir(target), pathName(newName))); return hit != null && pathKey(hit) !== pathKey(target); };
+  /** parent 下面有没有叫 newName 的孩子（不带扩展名比）。 */
+  const childTaken = (parent: string, newName: string): boolean => resolveName(project, joinPath(childDir(parent), pathName(newName))) != null;
   /** 路径里任一段带废弃前缀 = 废弃的。 */
   const isDiscarded = (target: string, prefixes: readonly string[]) => isDiscardedPath(target, prefixes);
   /** 树操作记下的「谁的路径变了」：取走并清空（宿主的回退栈 / 参考窗跟着改）。 */
@@ -217,7 +218,7 @@ export function createProjectSession(d: ProjectSessionDeps) {
     current, currentText, setCurrentText, jump, spawn, addLink, removeLink, setLinksOrder, rename, remove, discard, purge, setReadOnly,
     cutIncoming, addBytesPage, replaceBytes, currentBytes, bytesOf, setThumbnail, thumbnail, coverPage,
     treeUp, treeDown, treeReorder, treeOutdent, treeIndent, treeDetach, archiveAfter, archiveUnder, archiveAtEnd, newSibling, newChild,
-    neighborhood, sidebar, backlinksOf, find, exists, siblingTaken, isDiscarded, drainMoved, upgrade, refuseUpgrade, acceptUpgrade, pathOf, isInTree, treeChildrenOf, order, branchOrder, exportOrder, exportBranch, canMutate, setHidden, isHidden, isHiddenInTree, hiddenAncestor,
+    neighborhood, sidebar, backlinksOf, find, exists, siblingTaken, childTaken, isDiscarded, drainMoved, upgrade, refuseUpgrade, acceptUpgrade, pathOf, isInTree, treeChildrenOf, order, branchOrder, exportOrder, exportBranch, canMutate, setHidden, isHidden, isHiddenInTree, hiddenAncestor,
   };
 }
 export type ProjectSession = ReturnType<typeof createProjectSession>;

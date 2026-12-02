@@ -1460,6 +1460,8 @@ body.adv:has(.offline-bar:not(.hidden)) .toast { bottom: calc(var(--sheet-bottom
 .sheet-pick li:last-child > button { border-bottom: 0; }
 .sheet-pick li > button .ico { width: 16px; height: 16px; flex: 0 0 auto; color: var(--ink-muted); }
 .sheet-pick li > button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-pick li > button .pick-hint { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-muted); font-size: 11px; font-weight: 400; }
+.edge-path { flex: 0 1 auto; min-width: 0; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-muted); font-size: 11px; }
 .sheet-pick li[aria-selected="true"] > button { background: var(--paper, #f1e6cf); font-weight: 600; }
 .sheet-choice { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line-strong, #c9b89a); background: var(--paper, #f1e6cf); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .sheet-choice.primary { background: var(--accent, #a05826); color: #fff; border-color: transparent; }

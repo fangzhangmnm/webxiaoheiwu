@@ -288,7 +288,7 @@ export function openScopedChoiceSheet<S, T>(title: string, opts: ScopedChoiceOpt
  *  首用 = 挪到…（app.ts movePageFlow）；「链接到已有页」「移到夹」之类以后同一个件。列表自绘（iOS 原生 select 是滚轮、Quest 更糟）。
  *  rows 由 search(q) **同步**给（q 空 = 默认列表，调用方决定给什么）；点行 = 选中 → 列表下方出现该行的动作钮（actions(row)，按行算：固定行可以只有一个动作）。
  *  键盘：Enter 没选中 = 选第一行、已选中 = 主动作（primary，没有就第一个）；↑↓ 换行；Esc / 取消 / 点空白 = null。 */
-export interface PickRow<T> { value: T; label: string; icon?: string }
+export interface PickRow<T> { value: T; label: string; icon?: string; /** 名字后面的小字（书里的页 = 它的路径）。 */ hint?: string }
 export interface PickAction<A extends string> { id: A; label: string; primary?: boolean }
 export interface PickOpts<T, A extends string> {
   message?: string; placeholder?: string; emptyText: string;
@@ -331,6 +331,7 @@ export function openPickSheet<T, A extends string>(title: string, opts: PickOpts
         const btn = document.createElement("button"); btn.type = "button";
         if (r.icon) btn.innerHTML = `<svg class="ico" aria-hidden="true"><use href="#${r.icon}"/></svg>`;
         const span = document.createElement("span"); span.textContent = r.label; btn.appendChild(span);
+        if (r.hint) { const h = document.createElement("small"); h.className = "pick-hint"; h.textContent = r.hint; btn.appendChild(h); }
         btn.addEventListener("click", () => select(i));
         li.appendChild(btn); list.appendChild(li);
       });

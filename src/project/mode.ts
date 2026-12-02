@@ -571,7 +571,7 @@ export function createProjectMode(d: ProjectModeDeps) {
     if (raw == null || !raw.trim() || !canEdit()) return false;
     const nn = normalizeNodeName(raw);
     if (!nn) { d.setStatus(t("edge.badName"), { error: true }); return false; }
-    if (session!.exists(nn)) { d.setStatus(t("edge.nameTaken"), { error: true }); return false; }
+    if (session!.childTaken(session!.current()!, nn)) { d.setStatus(t("edge.nameTaken"), { error: true }); return false; }
     replaceRange(el, start, end, "");   // 源稿分裂：这段字移走（input 事件 → 本地节律）
     commitTextarea();
     const from = session!.current();
@@ -585,7 +585,7 @@ export function createProjectMode(d: ProjectModeDeps) {
   function newTreePage(rawName: string, where: "sibling" | "child"): boolean {
     if (!canEdit()) return false;
     const cur = session!.current(); if (!cur) return false;
-    if (!session!.isInTree(cur)) return where === "child" ? newNode(rawName) : false;
+    if (where === "sibling" && !session!.isInTree(cur)) return false;   // 不在主干上的页没有「+ 兄弟」；「+ 子节」哪一页都行
     const nn = normalizeNodeName(rawName);
     if (!nn) { d.setStatus(t("edge.badName"), { error: true }); return false; }
     commitEditor();
@@ -713,10 +713,10 @@ export function createProjectMode(d: ProjectModeDeps) {
   let lastAdded: string[] = []; let lastPlaced: "sibling" | "child" | "link" = "link";
   const addImagePages = guardEdit((items: { name: string; bytes: Uint8Array }[], opts: { as?: "sibling" | "child" | "link" } = {}) => {
     commitEditor(); const from = session!.current(); if (!from) throw new Error("no current page");
-    const as = opts.as && opts.as !== "link" && session!.isInTree(from) ? opts.as : "link"; lastPlaced = as;
+    const as: "sibling" | "child" = opts.as === "sibling" && session!.isInTree(from) ? "sibling" : "child"; lastPlaced = as;   // 链接界面下线：不在主干上的页 / 没指定 = 当前页的孩子
     let anchor = from; lastAdded = [];
     for (const it of items) {
-      const n = session!.addBytesPage(it.name, it.bytes, as === "sibling" ? { after: anchor } : as === "child" ? { under: from } : undefined);   // 落点先定、再在那一层里查重名（撞了加 hex4）
+      const n = session!.addBytesPage(it.name, it.bytes, as === "sibling" ? { after: anchor } : { under: from });   // 落点先定、再在那一层里查重名（撞了加 hex4）
       if (as === "sibling") anchor = n;
       lastAdded.push(n);
     }

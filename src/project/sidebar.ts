@@ -120,7 +120,7 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
     const meta = d.mode.session()?.project.nodes.get(name);
     main.title = nodeDisplayName(name) + " · " + (meta ? t("edge.times", { created: fmtTime(meta.created), modified: fmtTime(meta.modified) }) : shown) + (hiddenSelf ? " · " + t("edge.hiddenTip") : hiddenUp ? " · " + t("edge.hiddenBy", { name: nodeDisplayName(d.mode.hiddenAncestor(name) ?? "") }) : "");
     const kindIcon = nodeKind(name) === "image" ? `<svg class="ico edge-kind" aria-hidden="true"><use href="#image"/></svg>` : "";   // 图片页行首图标（2.1）
-    main.innerHTML = kindIcon + `<span class="edge-name">${esc(shown)}</span>`;
+    main.innerHTML = kindIcon + `<span class="edge-name">${esc(shown)}</span>` + (block === "results" ? `<small class="edge-path">${esc(name)}</small>` : "");   // 检索结果：名字后面小字写路径（不重名的也写；user 12-01）
     main.addEventListener("click", () => { d.mode.jump(name); clearQuery(); d.focusEditor(); });   // 不自动收（user 2026-09-10「进节点的时候也不要自动弹回」）
     li.appendChild(main);
     // 右边那格 = 立项日期（v3.1.1，user 2026-12-01「统一显示立项日期…修改日期别的地方显示或者不显示」）：页名开头有日期就显示它，没有 = 淡的「设日期」；点 = 面板。
@@ -254,14 +254,14 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
       list.appendChild(headerRow(t("edge.children"), nb.children.length > 1 ? nb.current : undefined));
       for (const n of nb.children) list.appendChild(row(n, "children"));
       list.appendChild(addRow("edgeAddChild", t("edge.addChild"), d.onAddChild));
-    } else {   // 散页：不画 ../兄弟/子节，也不画说明（user 2026-09-10「散页：不在书的主干里…这种说明也不要」）；首行「归入主干」+ 链接 + 「+ 子节」+ 谁指向这里
-      list.appendChild(addRow("edgeMoveTo", t("edge.moveTo"), () => d.onMove(cur!), "move-to-file"));   // 散页的入口 = 挪到…（书的末尾 = 空树唯一的入口；v2.1.6 归入主干并入，user 2026-09-10「点之后弹一个对话框，搜索，下拉，选中」）
+    } else {   // 不在主干上：首行「挪到…」（收进主干）；它在别的树里（移出主干 / 废弃的那一支）有父亲、兄弟、孩子的照样画，能走进去
+      list.appendChild(addRow("edgeMoveTo", t("edge.moveTo"), () => d.onMove(cur!), "move-to-file"));
+      if (nb.parent) { list.appendChild(parentRow(nb.parent)); list.appendChild(headerRow(t("edge.siblings"), nb.siblings.length > 1 ? nb.parent : undefined)); for (const n of nb.siblings) list.appendChild(row(n, "siblings")); }
+      list.appendChild(headerRow(t("edge.children"), nb.children.length > 1 ? nb.current : undefined));
+      for (const n of nb.children) list.appendChild(row(n, "children"));
+      list.appendChild(addRow("edgeAddChild", t("edge.addChild"), d.onAddChild));
     }
-    list.appendChild(headerRow(t("edge.links")));
-    if (!nb.links.length) list.appendChild(emptyRow(t("edge.noLinks")));
-    for (const n of nb.links) list.appendChild(row(n, "links"));
-    if (!nb.inTree) list.appendChild(addRow("edgeAddChild", t("edge.addChild"), d.onAddChild));   // 散页上只有「+ 子节」= 链出去的新散页（引用层，保持现状语义）
-    if (nb.incoming.length) { list.appendChild(headerRow(t("edge.backlinks"))); for (const n of nb.incoming) list.appendChild(row(n, "incoming")); }   // 入度：谁指向这里（有才显示，零态度）
+    // 链接 / 谁指向这里：这一版下线（契约 ai-docs/20261201-path-identity-contract.md §1 第 8 条；文件里已有的 links 数据不动、不显示）
   }
   /** `..` 行：父页可点跳上去；顶层 = 书名不可点。 */
   function parentRow(parent: string | null): HTMLLIElement {

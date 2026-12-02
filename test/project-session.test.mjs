@@ -28,13 +28,14 @@ describe("project/session · 新建 / 跳转不标脏 / 正文改了才脏 / 整
     eq(ps.setCurrentText("A"), false); assert(!ps.dirty);
     let threw = false; try { ps.jump("祭祀线.txt"); } catch { threw = true; } assert(threw, "没有这页 → 抛"); eq(ps.current(), "a.txt"); assert(!ps.dirty); eq(ps.exists("祭祀线.txt"), false);
   });
-  it("spawn：新页带选中文字、边从当前页指向它在末尾、光标跳过去、不进树；撞名 = 链接已有", async () => {
+  it("spawn（分裂）：新页带选中文字、成为当前页的孩子（末尾）、光标跳过去；当前页下面已有这个名字 = 跳到已有的、正文不覆盖；不加链接", async () => {
     const s = fakeStore(); const ps = createProjectSession(s.deps);
     ps.create("p.webxiaoheiwu.zip", "场景.txt"); ps.setCurrentText("她推开门。他在窗边。");
-    eq(ps.spawn("夏音.txt", "她推开门。"), "夏音.txt"); eq(ps.current(), "夏音.txt"); eq(ps.currentText(), "她推开门。"); assert(!ps.isInTree("夏音.txt"));
+    eq(ps.spawn("夏音.txt", "她推开门。"), "场景/夏音.txt"); eq(ps.current(), "场景/夏音.txt"); eq(ps.currentText(), "她推开门。"); assert(ps.isInTree("场景/夏音.txt"));
     ps.jump("场景.txt"); ps.spawn("路人.txt", "他在窗边。"); ps.jump("场景.txt");
-    eq(ps.sidebar().join("|"), "夏音.txt|路人.txt", "最新在末尾");
-    ps.spawn("夏音.TXT", "again"); eq(ps.current(), "夏音.txt"); eq(ps.currentText(), "她推开门。", "撞名不覆盖正文");
+    eq(ps.neighborhood().children.join("|"), "场景/夏音.txt|场景/路人.txt", "最新在末尾"); eq(ps.sidebar().length, 0, "不加链接");
+    eq(ps.childTaken("场景.txt", "夏音.jpg"), true); eq(ps.childTaken("场景.txt", "别人.txt"), false);
+    ps.spawn("夏音.TXT", "again"); eq(ps.current(), "场景/夏音.txt"); eq(ps.currentText(), "她推开门。", "撞名不覆盖正文");
   });
   it("addLink 只准已有页 / removeLink / setLinksOrder / rename 文件夹跟着改、引用跟着换 / remove 连子树 / find / backlinksOf / siblingTaken / drainMoved", async () => {
     const s = fakeStore(); const ps = createProjectSession(s.deps);
@@ -98,7 +99,7 @@ describe("project/session · 主干树动词（ADR-0014）+ 邻域查询", () =>
     ps.create("p.webxiaoheiwu.zip", "正文.txt");
     let r = ps.newChild("第一幕.txt"); eq(r.created, true); eq(r.placed, true); eq(ps.current(), "正文/第一幕.txt"); eq(ps.currentText(), "");
     r = ps.newChild("一话.txt"); ps.jump("正文/第一幕.txt"); r = ps.newSibling("第二幕.txt"); eq(ps.current(), "正文/第二幕.txt");
-    ps.spawn("散.txt", "loose"); assert(!ps.isInTree("散.txt")); ps.jump("正文/第二幕.txt");
+    ps.jump("正文.txt"); ps.spawn("散.txt", "loose"); ps.treeDetach("正文/散.txt"); assert(!ps.isInTree("散.txt")); ps.jump("正文/第二幕.txt"); ps.addLink("散.txt");
     eq(ps.order().join("|"), "正文.txt|正文/第一幕.txt|正文/第一幕/一话.txt|正文/第二幕.txt");
     let n = ps.neighborhood(); eq(n.current, "正文/第二幕.txt"); eq(n.inTree, true); eq(n.parent, "正文.txt"); eq(n.siblings.join("|"), "正文/第一幕.txt|正文/第二幕.txt"); eq(n.children.length, 0); eq(n.links.join(), "散.txt"); eq(n.incoming.length, 0); eq(n.prev, "正文/第一幕/一话.txt"); eq(n.next, null);
     r = ps.newChild("一话.txt"); eq(r.created, true, "第一幕下有一话，第二幕下照样能叫一话"); eq(ps.current(), "正文/第二幕/一话.txt");
@@ -129,7 +130,7 @@ describe("project/session · 主干树动词（ADR-0014）+ 邻域查询", () =>
 describe("project/session · 修改锁在工件层：锁住 = 所有改动动词一律拒绝（user 2026-09-10「不要 ad hoc add hooks」）", () => {
   it("setReadOnly(true) 后：正文/spawn/兄弟/子节/连边/断边/排序/改名/删/废弃/彻底删/树移动六件/归档/图片/封面/断入边 全部不动；解锁本身仍可；解锁后恢复", async () => {
     const s = fakeStore(); const ps = createProjectSession(s.deps);
-    ps.create("p.webxiaoheiwu.zip", "作品.txt"); ps.setCurrentText("A"); ps.newChild("b.txt"); ps.setCurrentText("B"); ps.jump("作品.txt"); ps.spawn("c.txt", "C"); ps.jump("作品.txt"); await ps.flush(false);
+    ps.create("p.webxiaoheiwu.zip", "作品.txt"); ps.setCurrentText("A"); ps.newChild("b.txt"); ps.setCurrentText("B"); ps.jump("作品.txt"); ps.spawn("c.txt", "C"); ps.treeDetach("作品/c.txt"); ps.jump("作品.txt"); ps.addLink("c.txt"); await ps.flush(false);
     ps.setReadOnly(true); assert(ps.dirty, "上锁 = 正经改动"); await ps.flush(false); assert(!ps.canMutate());
     const snap = () => JSON.stringify([[...ps.project.contents.keys()].sort(), [...ps.project.nodes].map(([k, v]) => [k, v.links]), ps.project.tree, ps.project.loose, ps.project.thumbnail]);
     const before = snap();
@@ -166,9 +167,9 @@ describe("project/session · 2.1 图片页 / 封面 / 断入边（ADR-0012/0013 
   it("cutIncoming：断掉 from → 当前页 的入边（纯断边，不改名）；来源不存在 → false", async () => {
     const s = fakeStore(); const ps = createProjectSession(s.deps);
     ps.create("书.webxiaoheiwu.zip", "作品.txt"); ps.spawn("b.txt", ""); ps.addLink("作品.txt"); ps.jump("作品.txt");
-    eq(ps.backlinksOf("作品.txt").join(), "b.txt");
-    assert(ps.cutIncoming("b.txt")); eq(ps.backlinksOf("作品.txt").length, 0); eq(ps.exists("作品.txt"), true); eq(ps.current(), "作品.txt");
-    eq(ps.cutIncoming("nope.txt"), false); eq(ps.cutIncoming("b.txt"), false);
+    eq(ps.backlinksOf("作品.txt").join(), "作品/b.txt");
+    assert(ps.cutIncoming("作品/b.txt")); eq(ps.backlinksOf("作品.txt").length, 0); eq(ps.exists("作品.txt"), true); eq(ps.current(), "作品.txt");
+    eq(ps.cutIncoming("nope.txt"), false); eq(ps.cutIncoming("作品/b.txt"), false);
   });
 });
 
@@ -176,7 +177,7 @@ describe("project/session · 2.1 图片页 / 封面 / 断入边（ADR-0012/0013 
 describe("project/session · 删除模型三动词（ADR-0014 §8 改写）", () => {
   it("discard：最上面那一页加前缀、子树跟着走、名字不动，外部 links 跟着换；purge 连子树、非废弃的拒；removeLink 永不改名", async () => {
     const s = fakeStore(); const ps = createProjectSession(s.deps);
-    ps.create("p.webxiaoheiwu.zip", "正文.txt"); ps.newChild("第一幕.txt"); ps.newChild("一话.txt"); ps.jump("正文.txt"); ps.spawn("笔记.txt", ""); ps.addLink("正文/第一幕/一话.txt"); ps.jump("正文.txt");
+    ps.create("p.webxiaoheiwu.zip", "正文.txt"); ps.newChild("第一幕.txt"); ps.newChild("一话.txt"); ps.jump("正文.txt"); ps.spawn("笔记.txt", ""); ps.treeDetach("正文/笔记.txt"); ps.addLink("正文/第一幕/一话.txt"); ps.jump("正文.txt"); ps.addLink("笔记.txt");
     const r = ps.discard("正文/第一幕.txt", "_废-"); eq(r.detached, 1); eq(r.renamed.map((x) => x.to).join("|"), "_废-第一幕.txt|_废-第一幕/一话.txt");
     eq(ps.isDiscarded("_废-第一幕/一话.txt", ["_废-"]), true, "住在废弃页里 = 废弃的");
     eq(ps.order().join("|"), "正文.txt"); ps.jump("笔记.txt"); eq(ps.sidebar().join(), "_废-第一幕/一话.txt", "外部 link 跟着换");
