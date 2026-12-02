@@ -99,6 +99,7 @@ export function createProjectSession(d: ProjectSessionDeps) {
   const addLink = guard((to: string, at: "top" | "bottom" = "bottom") => link(project, requireCurrent(), to, { at, now }));
   const removeLink = guard((to: string) => unlink(project, requireCurrent(), to, now));
   const setLinksOrder = guard((list: string[]) => setLinks(project, requireCurrent(), list, now));
+  /** 改名：只换最后一段（to = 新的文件名），文件夹和子树里的路径跟着换。返回新路径。 */
   const rename = guard((from: string, to: string) => renameNode(project, from, to, now));
   const remove = guard((target: string) => deleteNode(project, target));
   /** 修改锁（跟着作品进 graph.json）：切换 = 正经改动（标脏；调用方随即落盘/推云）。唯一不受锁挡的改动（解锁本身）；格式太新仍不许。 */
@@ -148,7 +149,8 @@ export function createProjectSession(d: ProjectSessionDeps) {
     const c = current();
     if (!c) return { current: null, inTree: false, parent: null, siblings: [] as string[], children: [] as string[], links: [] as string[], incoming: [] as string[], prev: null, next: null };
     const tin = inTree(project, c);
-    return { current: c, inTree: tin, parent: tin ? treeParent(project, c) : null, siblings: tin ? treeSiblings(project, c) : [], children: tin ? treeChildren(project, c) : [], links: linksOf(project, c), incoming: backlinks(project, c), prev: tin ? dfsPrev(project, c) : null, next: tin ? dfsNext(project, c) : null };
+    return { current: c, inTree: tin, parent: treeParent(project, c), siblings: treeSiblings(project, c), children: treeChildren(project, c),   // 不在主干上的树（移出主干 / 废弃的那一支）里照样有父亲、兄弟、孩子：侧栏能走进去
+       links: linksOf(project, c), incoming: backlinks(project, c), prev: tin ? dfsPrev(project, c) : null, next: tin ? dfsNext(project, c) : null };
   };
   const sidebar = (): string[] => { const c = current(); return c ? linksOf(project, c) : []; };
   const backlinksOf = (target: string) => backlinks(project, target);

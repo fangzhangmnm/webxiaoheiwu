@@ -9,23 +9,26 @@
   "废稿.txt",
   "插图.png",
   "正文.txt",
-  "第一话.txt",
-  "第二话.txt",
+  "正文/第一话.txt",
+  "正文/第二话.txt",
   "设定.txt"
  ],
  "tree": [
   {
    "name": "正文.txt",
    "children": [
-    "第一话.txt",
-    "第二话.txt"
+    "正文/第一话.txt",
+    "正文/第二话.txt"
    ]
   },
   "设定.txt",
   "废稿.txt"
  ],
+ "loose": [],
+ "upgraded": true,
+ "renamedOnUpgrade": [],
  "editorState": {
-  "last": "第一话.txt",
+  "last": "正文/第一话.txt",
   "back": [
    "正文.txt"
   ],

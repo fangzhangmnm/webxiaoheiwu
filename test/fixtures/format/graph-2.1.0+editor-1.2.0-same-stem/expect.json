@@ -1,0 +1,46 @@
+{
+ "stamps": {
+  "graph": "2.1.0",
+  "editorState": "1.2.0"
+ },
+ "newerThanApp": [],
+ "warnings": [],
+ "pages": [
+  "人物-8259.png",
+  "人物.txt",
+  "人物/夏音-460a.jpg",
+  "人物/夏音.txt"
+ ],
+ "tree": [
+  {
+   "name": "人物.txt",
+   "children": [
+    "人物/夏音.txt",
+    "人物/夏音-460a.jpg"
+   ]
+  }
+ ],
+ "loose": [],
+ "upgraded": true,
+ "renamedOnUpgrade": [
+  {
+   "from": "人物.png",
+   "to": "人物-8259.png"
+  },
+  {
+   "from": "夏音.jpg",
+   "to": "人物/夏音-460a.jpg"
+  }
+ ],
+ "editorState": {
+  "last": "人物/夏音-460a.jpg",
+  "back": [
+   "人物/夏音.txt"
+  ]
+ },
+ "graphExtra": {},
+ "editorStateExtra": {},
+ "pageExtra": {},
+ "hidden": [],
+ "cover": "人物/夏音-460a.jpg"
+}

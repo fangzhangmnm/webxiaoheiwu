@@ -8,20 +8,23 @@
  "pages": [
   "插图.png",
   "正文.txt",
-  "第一话.txt",
+  "正文/第一话.txt",
   "设定.txt"
  ],
  "tree": [
   {
    "name": "正文.txt",
    "children": [
-    "第一话.txt"
+    "正文/第一话.txt"
    ]
   },
   "设定.txt"
  ],
+ "loose": [],
+ "upgraded": true,
+ "renamedOnUpgrade": [],
  "editorState": {
-  "last": "第一话.txt",
+  "last": "正文/第一话.txt",
   "back": [
    "正文.txt"
   ],
@@ -34,7 +37,7 @@
  "editorStateExtra": {},
  "pageExtra": {},
  "hidden": [
-  "第一话.txt"
+  "正文/第一话.txt"
  ],
  "cover": "插图.png"
 }

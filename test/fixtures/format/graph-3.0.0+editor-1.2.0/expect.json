@@ -1,0 +1,84 @@
+{
+ "stamps": {
+  "graph": "3.0.0",
+  "editorState": "1.2.0"
+ },
+ "newerThanApp": [],
+ "warnings": [],
+ "pages": [
+  "废稿.txt",
+  "废稿/旧开头.txt",
+  "正文.txt",
+  "正文/第一话.txt",
+  "正文/第一话/插图.png",
+  "正文/第二话.txt",
+  "正文/第二话/插图.png",
+  "设定.txt",
+  "随手记.txt"
+ ],
+ "tree": [
+  {
+   "name": "正文.txt",
+   "children": [
+    {
+     "name": "正文/第一话.txt",
+     "children": [
+      "正文/第一话/插图.png"
+     ]
+    },
+    {
+     "name": "正文/第二话.txt",
+     "children": [
+      "正文/第二话/插图.png"
+     ]
+    }
+   ]
+  },
+  "设定.txt"
+ ],
+ "loose": [
+  {
+   "name": "废稿.txt",
+   "children": [
+    "废稿/旧开头.txt"
+   ]
+  }
+ ],
+ "upgraded": false,
+ "renamedOnUpgrade": [],
+ "editorState": {
+  "last": "正文/第一话.txt",
+  "back": [
+   "正文.txt"
+  ],
+  "refPanel": {
+   "open": false,
+   "left": 10,
+   "top": 20,
+   "width": 300,
+   "height": 200
+  },
+  "lineWidth": {
+   "charsPerLine": 20
+  },
+  "exportLineWidth": {
+   "charsPerLine": 14
+  },
+  "exportFont": "pinyin",
+  "font": "sans",
+  "exportEmbedText": false,
+  "exportBodyHeadings": "escape",
+  "advLines": 4,
+  "advBackdrop": "正文/第一话/插图.png",
+  "exportCovers": {
+   "正文.txt": "正文/第二话/插图.png"
+  }
+ },
+ "graphExtra": {},
+ "editorStateExtra": {},
+ "pageExtra": {},
+ "hidden": [
+  "正文/第二话.txt"
+ ],
+ "cover": "正文/第一话/插图.png"
+}

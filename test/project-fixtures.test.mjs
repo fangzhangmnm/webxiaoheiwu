@@ -6,7 +6,7 @@ import { listFixtures, readFixture } from "./fixtures/format/fixtures.mjs";
 const { packProject, unpackProject } = await import("../src/project/format.ts");
 const { FORMAT, fmt } = await import("../src/project/migrate/index.ts");
 const td = new TextDecoder();
-const pick = (p) => ({ pages: [...p.contents.keys()].sort(), text: Object.fromEntries([...p.contents.keys()].sort().map((n) => [n, td.decode(p.contents.get(n))])), tree: p.tree, editorState: p.editorState, graphExtra: p.graphExtra, editorStateExtra: p.editorStateExtra, pageExtra: Object.fromEntries([...p.nodes].filter(([, m]) => m.extra).map(([n, m]) => [n, m.extra])), hidden: [...p.nodes].filter(([, m]) => m.hidden).map(([n]) => n), cover: p.cover, readOnly: p.readOnly, thumb: p.thumbnail?.length ?? 0 });
+const pick = (p) => ({ pages: [...p.contents.keys()].sort(), text: Object.fromEntries([...p.contents.keys()].sort().map((n) => [n, td.decode(p.contents.get(n))])), tree: p.tree, loose: p.loose, editorState: p.editorState, graphExtra: p.graphExtra, editorStateExtra: p.editorStateExtra, pageExtra: Object.fromEntries([...p.nodes].filter(([, m]) => m.extra).map(([n, m]) => [n, m.extra])), hidden: [...p.nodes].filter(([, m]) => m.hidden).map(([n]) => n), cover: p.cover, readOnly: p.readOnly, thumb: p.thumbnail?.length ?? 0 });
 
 describe("project/fixtures · 冻结样本（改 FORMAT 必须重跑 tools/freeze-format-sample.mjs）", () => {
   it(`本版拍的样本目录存在：graph-${fmt(FORMAT.graph)}+editor-${fmt(FORMAT.editorState)}`, () => {
@@ -19,7 +19,7 @@ describe("project/fixtures · 冻结样本（改 FORMAT 必须重跑 tools/freez
       const p = r.project;
       eq(fmt(p.readStamps.graph), expect.stamps.graph); eq(fmt(p.readStamps.editorState), expect.stamps.editorState);
       eq(p.newerThanApp.join("|"), expect.newerThanApp.join("|"));
-      eq(JSON.stringify(p.tree), JSON.stringify(expect.tree)); eq(JSON.stringify([...p.contents.keys()].sort()), JSON.stringify(expect.pages));
+      eq(JSON.stringify(p.tree), JSON.stringify(expect.tree)); eq(JSON.stringify(p.loose), JSON.stringify(expect.loose)); eq(!!p.upgrade, expect.upgraded, "旧的平铺书 = 升级过"); eq(JSON.stringify(p.upgrade?.renamed ?? []), JSON.stringify(expect.renamedOnUpgrade), "读进来时改名的页"); eq(JSON.stringify([...p.contents.keys()].sort()), JSON.stringify(expect.pages));
       eq(JSON.stringify(p.editorState), JSON.stringify(expect.editorState)); eq(JSON.stringify(p.graphExtra), JSON.stringify(expect.graphExtra)); eq(JSON.stringify(p.editorStateExtra), JSON.stringify(expect.editorStateExtra));
       eq(JSON.stringify(p.cover), JSON.stringify(expect.cover));
       const before = pick(p);

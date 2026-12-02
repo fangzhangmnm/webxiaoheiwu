@@ -268,8 +268,8 @@ export function search(p: Project, q: string, opts: { minChars?: number; limit?:
 export const inTree = (p: Project, name: string): boolean => !!locate(p.tree, name);
 /** 父页；根（主干上的或别的）/ 找不到 → null。 */
 export function treeParent(p: Project, name: string): string | null { return locateAny(p, name)?.parent ?? null; }
-/** 同一层的兄弟（含自己，数组顺序）；不在主干上 → []。 */
-export function treeSiblings(p: Project, name: string): string[] { const l = locate(p.tree, name); return l ? l.arr.map(treeNodeName) : []; }
+/** 同一层的兄弟（含自己，数组顺序）。主干上的页、别的树里有父亲的页都有；不在主干上的根（散页 / 别的树的根）→ []。 */
+export function treeSiblings(p: Project, name: string): string[] { const l = locateAny(p, name); return l && l.arr !== p.loose ? l.arr.map(treeNodeName) : []; }
 /** 孩子（数组顺序）；没孩子 → []。 */
 export function treeChildren(p: Project, name: string): string[] { const l = locateAny(p, name); return l ? treeNodeChildren(l.arr[l.index]!).map(treeNodeName) : []; }
 /** 祖先链：根 → … → 自己；不在主干上 → []。 */

@@ -3,45 +3,57 @@ import { describe, it, eq, assert } from "./runner.mjs";
 import { ensureZipLoaded } from "./zip-node.mjs";
 ensureZipLoaded();
 const { packProject, unpackProject, emptyProject, nameKey, isValidNodeName, nodeExt, nodeKind, PROJECT_FORMAT_VERSION, THUMBNAIL_ENTRY, REFERENCES_DIR } = await import("../src/project/format.ts");
-const { createNode, link, insertChild, insertSibling } = await import("../src/project/graph.ts");
+const { createNode, seedBook, link, insertChild, insertSibling, createBytesNode } = await import("../src/project/graph.ts");
 const { zipUnpack, zipPack, zipReadRaw } = await import("../src/zip.ts");
 const td = new TextDecoder();
 const zipOf = (entries) => zipPack(entries);
+/** 旧的平铺书（graph 2.x）的 graph.json：下面用它的用例读的都是「旧书读进来」这条路。 */
 const graphOf = (extra) => JSON.stringify({ format: "webxiaoheiwu", version: 2, wroteWith: "t", tree: [], pages: {}, ...extra });
 
 describe("project/format · 目录清单（ADR-0008 §3）与往返", () => {
-  it("pack → 三类 entry 恰好：graph.json / pages/<名> / .webxiaoheiwu/editor-state.json；graph.json version 2 带 tree", async () => {
+  it("pack → entry 恰好：graph.json / pages/<路径>（有孩子的页 = 文件 + 同名文件夹）/ .webxiaoheiwu/editor-state.json；graph.json version 3 带 trunk + order，没有 tree", async () => {
     const p = emptyProject();
-    createNode(p, "夏音.txt", "设定", () => 1000); createNode(p, "夏音-第三次见面.txt", "正文", () => 2000); createNode(p, "_废-第一版开场.txt", "", () => 2500);
-    link(p, "夏音-第三次见面.txt", "夏音.txt", { now: () => 3000 }); link(p, "夏音-第三次见面.txt", "_废-第一版开场.txt", { at: "bottom", now: () => 3000 });
-    p.tree = ["夏音-第三次见面.txt"]; p.editorState.last = "夏音-第三次见面.txt";
+    seedBook(p, "第三章.txt", "正文", () => 1000); insertChild(p, "第三章.txt", "1.txt", () => 2000); createNode(p, "随手记.txt", "记", () => 2500);
+    link(p, "第三章.txt", "随手记.txt", { now: () => 3000 });
     const blob = await packProject(p);
     const entries = await zipUnpack(blob);
-    eq(Object.keys(entries).sort().join("|"), ".webxiaoheiwu/editor-state.json|graph.json|pages/_废-第一版开场.txt|pages/夏音-第三次见面.txt|pages/夏音.txt");
+    eq(Object.keys(entries).sort().join("|"), ".webxiaoheiwu/editor-state.json|graph.json|pages/第三章.txt|pages/第三章/1.txt|pages/随手记.txt");
     const g = JSON.parse(td.decode(entries["graph.json"]));
-    eq(g.format, "webxiaoheiwu"); eq(g.version, 2); eq(PROJECT_FORMAT_VERSION, 2); assert(typeof g.wroteWith === "string");
-    eq(JSON.stringify(g.tree), JSON.stringify(["夏音-第三次见面.txt"]));
-    eq(g.pages["夏音-第三次见面.txt"].links.join("|"), "夏音.txt|_废-第一版开场.txt", "links 顺序照写");
-    eq(g.pages["夏音.txt"].created, 1000);
-    eq(JSON.parse(td.decode(entries[".webxiaoheiwu/editor-state.json"])).last, "夏音-第三次见面.txt");
+    eq(g.format, "webxiaoheiwu"); eq(g.version, 3); eq(PROJECT_FORMAT_VERSION, 3); assert(typeof g.wroteWith === "string");
+    eq(JSON.stringify(g.trunk), JSON.stringify(["第三章.txt"]), "主干上的根（散页不在里面）"); eq(JSON.stringify(g.order), JSON.stringify({ "第三章": ["1.txt"] }), "每个文件夹里的顺序"); eq(g.tree, undefined);
+    eq(Object.keys(g.pages).sort().join("|"), "第三章.txt|第三章/1.txt|随手记.txt", "pages 表的键 = 路径");
+    eq(g.pages["第三章.txt"].links.join("|"), "随手记.txt", "已有的 links 照写"); eq(g.pages["随手记.txt"].links, undefined, "没有 links 的页不写这个键");
+    eq(g.pages["第三章.txt"].created, 1000);
+    eq(JSON.parse(td.decode(entries[".webxiaoheiwu/editor-state.json"])).last, "第三章.txt");
     eq(JSON.stringify(JSON.parse(td.decode(entries[".webxiaoheiwu/editor-state.json"])).back), "[]", "back 随保存写（ADR-0010 口径）");
   });
-  it("v2 往返无损（tree 嵌套 + links + 时间戳）；同内容同字节（钉 1980 时间戳 + JS deflate）", async () => {
+  it("往返无损（主干 + 不在主干上的树 + 散页 + links + 时间戳；不同父亲下同名）；同内容同字节（钉 1980 时间戳 + JS deflate）", async () => {
     const p = emptyProject(); const now = (() => { let t = 0; return () => ++t; })();
-    createNode(p, "正文.txt", "", now); createNode(p, "第一幕.txt", "", now); createNode(p, "第一话.txt", "一", now); createNode(p, "第二话.txt", "二", now); createNode(p, "设定.txt", "s", now); createNode(p, "散.txt", "loose", now);
-    p.tree = [{ name: "正文.txt", children: [{ name: "第一幕.txt", children: ["第一话.txt", "第二话.txt"] }] }, "设定.txt"];
-    link(p, "第一话.txt", "设定.txt", { now }); link(p, "第二话.txt", "散.txt", { now });
-    p.editorState.last = "第一话.txt";
+    seedBook(p, "正文.txt", "", now); insertChild(p, "正文.txt", "第一幕.txt", now); insertChild(p, "正文/第一幕.txt", "第二话.txt", now); insertChild(p, "正文/第一幕.txt", "第一话.txt", now);
+    insertSibling(p, "正文.txt", "设定.txt", now); insertChild(p, "设定.txt", "第一话.txt", now); createNode(p, "散.txt", "loose", now);
+    createNode(p, "草稿.txt", "", now); createNode(p, "草稿/旧开头.txt", "旧", now);
+    link(p, "正文/第一幕/第一话.txt", "设定.txt", { now }); link(p, "正文/第一幕/第二话.txt", "散.txt", { now });
+    p.editorState.last = "正文/第一幕/第一话.txt";
     const b1 = await packProject(p), b2 = await packProject(p);
     eq(b1.size, b2.size);
     const u1 = new Uint8Array(await b1.arrayBuffer()), u2 = new Uint8Array(await b2.arrayBuffer());
     assert(u1.every((x, i) => x === u2[i]), "两次打包字节相同");
-    const r = await unpackProject(b1); eq(r.kind, "ok"); eq(r.warnings.length, 0);
-    eq(JSON.stringify(r.project.tree), JSON.stringify(p.tree), "tree 原样回来");
-    eq([...r.project.contents.keys()].sort().join("|"), "散.txt|正文.txt|第一幕.txt|第一话.txt|第二话.txt|设定.txt");
-    eq(r.project.nodes.get("第一话.txt").links.join("|"), "设定.txt"); eq(r.project.nodes.get("第二话.txt").links.join("|"), "散.txt");
-    eq(r.project.nodes.get("第一话.txt").created, 3); eq(r.project.editorState.last, "第一话.txt");
-    eq(r.project.readStamps.graph.major, 2);
+    const r = await unpackProject(b1); eq(r.kind, "ok"); eq(r.warnings.length, 0); eq(r.project.upgrade, null);
+    eq(JSON.stringify(r.project.tree), JSON.stringify(p.tree), "主干原样回来（第二话排在第一话前面 = 手排顺序，不是名字序）");
+    eq(JSON.stringify(r.project.loose), JSON.stringify([{ name: "草稿.txt", children: ["草稿/旧开头.txt"] }]), "不在主干上的树原样回来");
+    eq([...r.project.contents.keys()].sort().join("|"), "散.txt|正文.txt|正文/第一幕.txt|正文/第一幕/第一话.txt|正文/第一幕/第二话.txt|草稿.txt|草稿/旧开头.txt|设定.txt|设定/第一话.txt");
+    eq(r.project.nodes.get("正文/第一幕/第一话.txt").links.join("|"), "设定.txt"); eq(r.project.nodes.get("正文/第一幕/第二话.txt").links.join("|"), "散.txt");
+    eq(r.project.nodes.get("正文/第一幕/第二话.txt").created, 3); eq(r.project.editorState.last, "正文/第一幕/第一话.txt");
+    eq(r.project.readStamps.graph.major, 3);
+  });
+  it("文件夹是真相：graph.json 没记顺序的页排到那一层末尾（按名字自然排）；只有文件夹没有同名页 → 补一张空页 + warning；文件夹的写法对齐到父页的名字", async () => {
+    const g = JSON.stringify({ format: "webxiaoheiwu", version: 3, wroteWith: "t", trunk: ["Ch.txt", "没有这页.txt"], order: { ch: ["2.txt", "没有.txt"] }, pages: {} });
+    const r = await unpackProject(await zipOf([{ path: "graph.json", data: g }, { path: "pages/Ch.txt", data: "" }, { path: "pages/ch/10.txt", data: "" }, { path: "pages/ch/2.txt", data: "" }, { path: "pages/ch/1.txt", data: "" }, { path: "pages/孤/子.txt", data: "x" }, { path: "pages/散.txt", data: "" }]));
+    eq(r.kind, "ok");
+    eq(JSON.stringify(r.project.tree), JSON.stringify([{ name: "Ch.txt", children: ["Ch/2.txt", "Ch/1.txt", "Ch/10.txt"] }]), "记了的在前，没记的按名字自然排（1 < 10）在后；文件夹 ch → Ch");
+    eq(JSON.stringify(r.project.loose), JSON.stringify([{ name: "孤.txt", children: ["孤/子.txt"] }])); eq(r.project.contents.get("孤.txt").length, 0);
+    eq(r.warnings.length, 2, r.warnings.join("\n")); assert(r.warnings.some((w) => /empty page added: 孤\.txt/.test(w))); assert(r.warnings.some((w) => /trunk name without/.test(w)));
+    const back = await zipUnpack(await packProject(r.project)); assert("pages/孤.txt" in back && "pages/Ch/2.txt" in back, "存的时候按现在的样子写");
   });
   it("txt DEFLATE、jpg STORE：压得动的才压", async () => {
     const p = emptyProject();
@@ -51,16 +63,16 @@ describe("project/format · 目录清单（ADR-0008 §3）与往返", () => {
   });
 });
 
-describe("project/format · 拒开：version !== 2 一律拒（ADR-0014 §2，legacy 零分支）", () => {
-  it("v1（version 1 / nodes 键 / contents/）→ not-project；version 3 → too-new；既无 graph.json 也无 pages/ → not-project；坏 JSON / 非 zip → corrupt", async () => {
+describe("project/format · 拒开：比本版新的 major → too-new；v1 → not-project（graph 2 = 旧的平铺书，读进来升级）", () => {
+  it("v1（version 1 / nodes 键 / contents/）→ not-project；version 4 → too-new；既无 graph.json 也无 pages/ → not-project；坏 JSON / 非 zip → corrupt", async () => {
     const v1 = { format: "webxiaoheiwu", version: 1, wroteWith: "x", pages: { "a.txt": { links: [], created: 1, modified: 1 } } };
     let r = await unpackProject(await zipOf([{ path: "graph.json", data: JSON.stringify(v1) }, { path: "pages/a.txt", data: "A" }]));
     eq(r.kind, "not-project"); assert(/version 1/.test(r.reason), r.reason);
     r = await unpackProject(await zipOf([{ path: "graph.json", data: JSON.stringify({ format: "webxiaoheiwu", version: 1, wroteWith: "x", nodes: {} }) }, { path: "contents/a.txt", data: "A" }]));
     eq(r.kind, "not-project");
     eq((await unpackProject(await zipOf([{ path: "contents/a.txt", data: "A" }]))).kind, "not-project", "旧 contents/ 目录：没有 pages/ 就不是书（没有 legacy 分支）");
-    r = await unpackProject(await zipOf([{ path: "graph.json", data: graphOf({ version: 3 }) }]));
-    eq(r.kind, "too-new"); eq(r.version, 3);
+    r = await unpackProject(await zipOf([{ path: "graph.json", data: graphOf({ version: 4 }) }]));
+    eq(r.kind, "too-new"); eq(r.version, 4);
     eq((await unpackProject(await zipOf([{ path: "readme.txt", data: "hi" }]))).kind, "not-project");
     eq((await unpackProject(await zipOf([{ path: "graph.json", data: "{oops" }]))).kind, "corrupt");
     eq((await unpackProject(await zipOf([{ path: "graph.json", data: graphOf({ version: "2" }) }]))).kind, "corrupt", "version 不是数字");
@@ -101,22 +113,38 @@ describe("project/format · tree 校验：重名 corrupt、悬空丢 + warning�
     const r = await unpackProject(await zipOf([{ path: "graph.json", data: JSON.stringify({ format: "webxiaoheiwu", version: 2, wroteWith: "t", pages: {} }) }, { path: "pages/a.txt", data: "A" }]));
     eq(r.kind, "ok"); eq(r.project.tree.length, 0); eq(r.warnings.length, 1);
   });
-  it("写出绝不产生悬空：内存里塞悬空 link / 幽灵树名 / 空 children → pack → 再读零 warning、树折成规范形", async () => {
-    const p = emptyProject(); createNode(p, "a.txt", "A", () => 1); createNode(p, "b.txt", "B", () => 2); createNode(p, "c.txt", "C", () => 3);
-    p.nodes.get("a.txt").links.push("ghost.txt");
-    p.tree = [{ name: "a.txt", children: [] }, { name: "ghost.txt", children: ["b.txt"] }, { name: "c.txt", children: ["nope.txt"] }];
+  it("写出绝不产生悬空：内存里塞悬空 link / 主干上的幽灵名 → pack → 再读零 warning", async () => {
+    const p = emptyProject(); seedBook(p, "a.txt", "A", () => 1); insertSibling(p, "a.txt", "b.txt", () => 2); insertSibling(p, "b.txt", "c.txt", () => 3);
+    p.nodes.get("a.txt").links.push("ghost.txt"); p.tree.push("ghost.txt");
     const r = await unpackProject(await packProject(p));
     eq(r.kind, "ok"); eq(r.warnings.length, 0, r.warnings.join("\n"));
     eq(r.project.nodes.get("a.txt").links.length, 0);
     eq(JSON.stringify(r.project.tree), JSON.stringify(["a.txt", "b.txt", "c.txt"]));
   });
-  it("撞名口径：大小写 / NFC 不敏感 → corrupt；扩展名不特殊（a.txt 与 a.jpg 共存）；子目录 entry 忽略并警告；tree/links 里的名字按撞名口径对上文件", async () => {
+  it("撞名口径：同一个文件夹下，大小写 / NFC 不敏感、扩展名不算（a.txt 与 a.jpg 不能并存）→ corrupt；trunk / links 里的名字按同一口径对上文件", async () => {
     const nfd = "e\u0301.txt", nfc = "\u00e9.txt";
     eq((await unpackProject(await zipOf([{ path: "pages/" + nfd, data: "1" }, { path: "pages/" + nfc, data: "2" }]))).kind, "corrupt");
     eq((await unpackProject(await zipOf([{ path: "pages/A.txt", data: "1" }, { path: "pages/a.txt", data: "2" }]))).kind, "corrupt");
-    const r = await unpackProject(await zipOf([{ path: "graph.json", data: graphOf({ tree: ["A.TXT"], pages: { "a.jpg": { links: ["A.TXT"], created: 1, modified: 1 } } }) }, { path: "pages/a.txt", data: "1" }, { path: "pages/a.jpg", data: "2" }, { path: "pages/sub/z.txt", data: "3" }]));
-    eq(r.kind, "ok"); eq([...r.project.contents.keys()].sort().join("|"), "a.jpg|a.txt"); eq(r.warnings.length, 1);
-    eq(JSON.stringify(r.project.tree), JSON.stringify(["a.txt"]), "tree 名字对到文件的真名"); eq(r.project.nodes.get("a.jpg").links.join(), "a.txt");
+    const both = await unpackProject(await zipOf([{ path: "pages/a.txt", data: "1" }, { path: "pages/a.jpg", data: "2" }])); eq(both.kind, "corrupt"); assert(/extension not counted/.test(both.reason), both.reason);
+    eq((await unpackProject(await zipOf([{ path: "pages/a.txt", data: "1" }, { path: "pages/b.txt", data: "" }, { path: "pages/b/a.jpg", data: "2" }]))).kind, "ok", "不同文件夹下不算");
+    const g3 = JSON.stringify({ format: "webxiaoheiwu", version: 3, wroteWith: "t", trunk: ["A.TXT"], order: {}, pages: { "b.jpg": { links: ["A.TXT"], created: 1, modified: 1 } } });
+    const r = await unpackProject(await zipOf([{ path: "graph.json", data: g3 }, { path: "pages/a.txt", data: "1" }, { path: "pages/b.jpg", data: "2" }]));
+    eq(r.kind, "ok"); eq(r.warnings.length, 0); eq(JSON.stringify(r.project.tree), JSON.stringify(["a.txt"]), "trunk 名字对到文件的真名"); eq(r.project.nodes.get("b.jpg").links.join(), "a.txt");
+  });
+  it("旧的平铺书（graph 2.x）读进来：按 tree 把子页排进父页的文件夹；同一层不带扩展名同名 → 正文页留名、别的加四位后缀并记在 upgrade.renamed；子目录 entry 忽略并警告；不标脏的事由宿主管", async () => {
+    const r = await unpackProject(await zipOf([{ path: "graph.json", data: graphOf({ cover: "A.JPG", tree: [{ name: "卷.txt", children: ["A.TXT", "a.jpg"] }], pages: { "a.jpg": { links: ["A.TXT"], created: 1, modified: 1 } } }) },
+      { path: "pages/卷.txt", data: "" }, { path: "pages/a.txt", data: "1" }, { path: "pages/a.jpg", data: "2" }, { path: "pages/散.txt", data: "" }, { path: "pages/sub/z.txt", data: "3" },
+      { path: ".webxiaoheiwu/editor-state.json", data: JSON.stringify({ last: "a.jpg", back: ["a.txt", "没有.txt"] }) }]));
+    eq(r.kind, "ok"); eq(r.warnings.length, 1, r.warnings.join("\n")); assert(/subfolder entry ignored/.test(r.warnings[0]));
+    const jpg = [...r.project.contents.keys()].find((k) => k.endsWith(".jpg")); assert(/^卷\/a-[0-9a-f]{4}\.jpg$/.test(jpg), jpg);
+    eq([...r.project.contents.keys()].sort().join("|"), ["卷.txt", "卷/a.txt", jpg, "散.txt"].sort().join("|"));
+    eq(JSON.stringify(r.project.tree), JSON.stringify([{ name: "卷.txt", children: ["卷/a.txt", jpg] }]));
+    eq(JSON.stringify(r.project.upgrade.renamed), JSON.stringify([{ from: "a.jpg", to: jpg }])); eq(r.project.upgrade.paths.get("a.txt"), "卷/a.txt");
+    eq(r.project.nodes.get(jpg).links.join(), "卷/a.txt"); eq(r.project.cover, jpg); eq(r.project.editorState.last, jpg); eq(r.project.editorState.back.join(), "卷/a.txt");
+    eq(Array.from(r.project.contents.get(jpg)).join(), "50", "字节跟着页走");
+    const again = await unpackProject(await zipOf([{ path: "graph.json", data: graphOf({ tree: [{ name: "卷.txt", children: ["A.TXT", "a.jpg"] }] }) }, { path: "pages/卷.txt", data: "" }, { path: "pages/a.txt", data: "1" }, { path: "pages/a.jpg", data: "2" }]));
+    eq([...again.project.contents.keys()].find((k) => k.endsWith(".jpg")), jpg, "后缀从旧名字算，同一本书每次读出来都一样");
+    const out = await unpackProject(await packProject(r.project)); eq(out.kind, "ok"); eq(out.warnings.length, 0); eq(out.project.upgrade, null, "存出去就是本版格式"); eq(JSON.stringify(out.project.tree), JSON.stringify(r.project.tree));
   });
   it("nameKey / isValidNodeName / nodeExt", () => {
     eq(nameKey("É.TXT"), "é.txt"); assert(isValidNodeName("夏音.第三次.txt")); assert(!isValidNodeName(".hidden")); assert(!isValidNodeName("a/b.txt")); assert(!isValidNodeName(""));
@@ -210,12 +238,11 @@ describe("project/format · 2.1 增量：封面 entry / 图片页（ADR-0008/001
     eq("hidden" in g.pages["a.txt"], false); eq(g.pages["b.txt"].hidden, true);
     const r = await unpackProject(blob); eq(r.kind, "ok"); eq(r.project.nodes.get("b.txt").hidden, true); eq("hidden" in r.project.nodes.get("a.txt"), false);
   });
-  it("nodeKind：txt / image / other；图片页字节往返；图片页也能进树", async () => {
-    eq(nodeKind("a.txt"), "txt"); eq(nodeKind("夏音.JPG"), "image"); eq(nodeKind("x.webp"), "image"); eq(nodeKind("动.gif"), "image"); eq(nodeKind("a.md"), "other"); eq(nodeKind("noext"), "other");
-    const p = emptyProject(); createNode(p, "作品.txt", "", () => 1); p.contents.set("夏音.jpg", new Uint8Array([255, 216, 255, 1, 2, 3])); p.nodes.set("夏音.jpg", { links: [], created: 1, modified: 1 });
-    p.tree = ["作品.txt"]; insertChild(p, "作品.txt", "夏音.jpg"); insertSibling(p, "作品.txt", "设定.txt", () => 2);
-    const r = await unpackProject(await packProject(p)); eq(Array.from(r.project.contents.get("夏音.jpg")).join(), "255,216,255,1,2,3");
-    eq(JSON.stringify(r.project.tree), JSON.stringify([{ name: "作品.txt", children: ["夏音.jpg"] }, "设定.txt"]));
+  it("nodeKind：txt / image / other（只看路径最后一段）；图片页字节往返；图片页也能是孩子", async () => {
+    eq(nodeKind("a.txt"), "txt"); eq(nodeKind("夏音.JPG"), "image"); eq(nodeKind("x.webp"), "image"); eq(nodeKind("动.gif"), "image"); eq(nodeKind("a.md"), "other"); eq(nodeKind("noext"), "other"); eq(nodeKind("v1.2 笔记/noext"), "other"); eq(nodeKind("卷/图.png"), "image");
+    const p = emptyProject(); seedBook(p, "作品.txt", "", () => 1); createBytesNode(p, "夏音.jpg", new Uint8Array([255, 216, 255, 1, 2, 3]), () => 1, { under: "作品.txt" }); insertSibling(p, "作品.txt", "设定.txt", () => 2);
+    const r = await unpackProject(await packProject(p)); eq(Array.from(r.project.contents.get("作品/夏音.jpg")).join(), "255,216,255,1,2,3");
+    eq(JSON.stringify(r.project.tree), JSON.stringify([{ name: "作品.txt", children: ["作品/夏音.jpg"] }, "设定.txt"]));
   });
 });
 
@@ -311,12 +338,12 @@ describe("project/format · 参考目录 `.webxiaoheiwu/references/`（ADR-0016�
 const { KNOWN_GRAPH_FIELDS, KNOWN_PAGE_FIELDS, KNOWN_EDITOR_STATE_FIELDS } = await import("../src/project/format.ts");
 describe("project/format · 格式版本纪律：未知字段直通 + 已知键登记（F-23）", () => {
   it("已知键三张表钉死：加字段 = 改表 + format.ts 纪律段 + CLAUDE.md 记一笔（不改表 = 这里红）", () => {
-    eq(KNOWN_GRAPH_FIELDS.join("|"), "format|version|minor|patch|wroteWith|readOnly|cover|tree|pages");
+    eq(KNOWN_GRAPH_FIELDS.join("|"), "format|version|minor|patch|wroteWith|readOnly|cover|trunk|order|pages");
     eq(KNOWN_PAGE_FIELDS.join("|"), "links|created|modified|hidden");
     eq(KNOWN_EDITOR_STATE_FIELDS.join("|"), "version|minor|patch|last|back|refPanel|lineWidth|exportLineWidth|exportFont|font|exportCovers|exportEmbedText|exportBodyHeadings|advLines|advBackdrop");
   });
   it("更新客户端写的未知键（graph 顶层 / 页级 / editor-state 顶层）解包→打包原样带回；已知键永远由本版写", async () => {
-    const graph = { format: "webxiaoheiwu", version: 2, wroteWith: "v9.9.9-future", tree: ["a.txt"], futureTop: { x: 1 }, pages: { "a.txt": { links: [], created: 1, modified: 2, futurePage: "yes" } } };
+    const graph = { format: "webxiaoheiwu", version: 3, minor: 9, wroteWith: "v9.9.9-future", trunk: ["a.txt"], order: {}, futureTop: { x: 1 }, pages: { "a.txt": { links: [], created: 1, modified: 2, futurePage: "yes" } } };
     const es = { last: "a.txt", back: [], futureEs: [1, 2, 3], lineWidth: { charsPerLine: 20, futureNested: true } };
     const r = await unpackProject(await zipOf([{ path: "graph.json", data: JSON.stringify(graph) }, { path: "pages/a.txt", data: "A" }, { path: ".webxiaoheiwu/editor-state.json", data: JSON.stringify(es) }]));
     eq(r.kind, "ok"); eq(r.warnings.length, 0);
@@ -327,7 +354,7 @@ describe("project/format · 格式版本纪律：未知字段直通 + 已知键�
     const g = JSON.parse(td.decode(out["graph.json"]));
     eq(JSON.stringify(g.futureTop), JSON.stringify({ x: 1 }), "graph 顶层未知键带回");
     eq(g.pages["a.txt"].futurePage, "yes", "页级未知键带回");
-    eq(g.version, 2); assert(g.wroteWith !== "v9.9.9-future", "wroteWith 由本版写，不直通");
+    eq(g.version, 3); eq(g.minor, 0); assert(g.wroteWith !== "v9.9.9-future", "wroteWith 由本版写，不直通");
     const e2 = JSON.parse(td.decode(out[".webxiaoheiwu/editor-state.json"]));
     eq(JSON.stringify(e2.futureEs), JSON.stringify([1, 2, 3]), "editor-state 顶层未知键带回");
     eq(e2.lineWidth.charsPerLine, 20);

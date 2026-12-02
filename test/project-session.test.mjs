@@ -36,20 +36,25 @@ describe("project/session · 新建 / 跳转不标脏 / 正文改了才脏 / 整
     eq(ps.sidebar().join("|"), "夏音.txt|路人.txt", "最新在末尾");
     ps.spawn("夏音.TXT", "again"); eq(ps.current(), "夏音.txt"); eq(ps.currentText(), "她推开门。", "撞名不覆盖正文");
   });
-  it("addLink 只准已有页 / removeLink / setLinksOrder / rename 重写引用与树 / remove 不留悬空 / find / backlinksOf", async () => {
+  it("addLink 只准已有页 / removeLink / setLinksOrder / rename 文件夹跟着改、引用跟着换 / remove 连子树 / find / backlinksOf / siblingTaken / drainMoved", async () => {
     const s = fakeStore(); const ps = createProjectSession(s.deps);
     ps.create("p.webxiaoheiwu.zip", "大纲.txt");
-    let threw = false; try { ps.addLink("第一章.txt"); } catch { threw = true; } assert(threw, "占位符已废：连到没有的页 → 抛");
-    ps.newChild("第一章.txt"); ps.jump("大纲.txt"); ps.newChild("第二章.txt"); ps.jump("大纲.txt");
-    assert(ps.addLink("第一章.txt")); assert(ps.addLink("第二章.txt")); eq(ps.sidebar().join("|"), "第一章.txt|第二章.txt");
-    ps.setLinksOrder(["第二章.txt", "第一章.txt", "ghost.txt"]); eq(ps.sidebar().join("|"), "第二章.txt|第一章.txt", "重排；悬空丢");
-    ps.jump("第一章.txt"); ps.setCurrentText("山田妖精"); ps.jump("大纲.txt");
-    ps.rename("第一章.txt", "第一章-初稿.txt");
-    eq(ps.sidebar().join("|"), "第二章.txt|第一章-初稿.txt"); eq(ps.neighborhood().children.join("|"), "第一章-初稿.txt|第二章.txt", "树也重写");
-    eq(ps.backlinksOf("第一章-初稿.txt").join(), "大纲.txt");
-    eq(ps.find("妖精").join(), "第一章-初稿.txt");
-    assert(ps.removeLink("第二章.txt")); eq(ps.sidebar().length, 1);
-    ps.remove("第一章-初稿.txt"); eq(ps.sidebar().length, 0, "删了页，指向它的边也没了"); eq(ps.neighborhood().children.join(), "第二章.txt");
+    let threw = false; try { ps.addLink("大纲/第一章.txt"); } catch { threw = true; } assert(threw, "连到没有的页 → 抛");
+    ps.newChild("第一章.txt"); ps.newChild("1.txt"); ps.jump("大纲.txt"); ps.newChild("第二章.txt"); ps.jump("大纲.txt");
+    assert(ps.addLink("大纲/第一章.txt")); assert(ps.addLink("大纲/第二章.txt")); eq(ps.sidebar().join("|"), "大纲/第一章.txt|大纲/第二章.txt");
+    ps.setLinksOrder(["大纲/第二章.txt", "大纲/第一章.txt", "ghost.txt"]); eq(ps.sidebar().join("|"), "大纲/第二章.txt|大纲/第一章.txt", "重排；悬空丢");
+    ps.jump("大纲/第一章/1.txt"); ps.setCurrentText("山田妖精");
+    eq(ps.siblingTaken("大纲/第一章.txt", "第二章.txt"), true); eq(ps.siblingTaken("大纲/第一章.txt", "第二章.jpg"), true, "不带扩展名比"); eq(ps.siblingTaken("大纲/第一章.txt", "第一章.txt"), false, "自己不算"); eq(ps.siblingTaken("大纲/第一章/1.txt", "第二章.txt"), false, "别的层不管");
+    ps.drainMoved();
+    eq(ps.rename("大纲/第一章.txt", "第一章-初稿.txt"), "大纲/第一章-初稿.txt");
+    eq(ps.current(), "大纲/第一章-初稿/1.txt", "当前页在改名那一页的文件夹里：路径跟着换");
+    eq(ps.drainMoved().map((m) => m.to).sort().join("|"), "大纲/第一章-初稿.txt|大纲/第一章-初稿/1.txt"); eq(ps.drainMoved().length, 0, "取走就清空");
+    ps.jump("大纲.txt");
+    eq(ps.sidebar().join("|"), "大纲/第二章.txt|大纲/第一章-初稿.txt"); eq(ps.neighborhood().children.join("|"), "大纲/第一章-初稿.txt|大纲/第二章.txt");
+    eq(ps.backlinksOf("大纲/第一章-初稿.txt").join(), "大纲.txt");
+    eq(ps.find("妖精").join(), "大纲/第一章-初稿/1.txt");
+    assert(ps.removeLink("大纲/第二章.txt")); eq(ps.sidebar().length, 1);
+    ps.remove("大纲/第一章-初稿.txt"); eq(ps.sidebar().length, 0, "删了页，指向它的边也没了"); eq(ps.neighborhood().children.join(), "大纲/第二章.txt"); assert(!ps.exists("大纲/第一章-初稿/1.txt"), "文件夹里的一起没了");
   });
   it("flush(push, {force}) 不脏也写（推云节律：本地落盘清了 dirty 之后 15s 推云还得交字节）；adoptName 只换身份", async () => {
     const s = fakeStore(); const ps = createProjectSession(s.deps);
@@ -88,34 +93,35 @@ describe("project/session · 新建 / 跳转不标脏 / 正文改了才脏 / 整
 });
 
 describe("project/session · 主干树动词（ADR-0014）+ 邻域查询", () => {
-  it("newSibling / newChild 当场建空文件、入树、跳过去；打已有散页名 = 归档；打已在树里的名 = 只跳；neighborhood 给 ..（父）/ 兄弟 / 孩子 / links / 谁指向这里 / prev / next", async () => {
+  it("newSibling / newChild 当场建空文件、跳过去；这一层已有的名字 = 不新建（根下的散页 → 收进主干；已在主干上 → 只跳）；别的层同名照样新建；neighborhood", async () => {
     const s = fakeStore(); const ps = createProjectSession(s.deps);
     ps.create("p.webxiaoheiwu.zip", "正文.txt");
-    let r = ps.newChild("第一幕.txt"); eq(r.created, true); eq(r.placed, true); eq(ps.current(), "第一幕.txt"); eq(ps.currentText(), "");
-    r = ps.newChild("一话.txt"); ps.jump("第一幕.txt"); r = ps.newSibling("第二幕.txt"); eq(ps.current(), "第二幕.txt");
-    ps.spawn("散.txt", "loose"); assert(!ps.isInTree("散.txt")); ps.jump("第二幕.txt");
-    eq(ps.order().join("|"), "正文.txt|第一幕.txt|一话.txt|第二幕.txt");
-    let n = ps.neighborhood(); eq(n.current, "第二幕.txt"); eq(n.inTree, true); eq(n.parent, "正文.txt"); eq(n.siblings.join("|"), "第一幕.txt|第二幕.txt"); eq(n.children.length, 0); eq(n.links.join(), "散.txt"); eq(n.incoming.length, 0); eq(n.prev, "一话.txt"); eq(n.next, null);
-    r = ps.newChild("散.txt"); eq(r.created, false); eq(r.placed, true); assert(ps.isInTree("散.txt")); eq(ps.current(), "散.txt"); eq(ps.pathOf("散.txt").join("|"), "正文.txt|第二幕.txt|散.txt");
-    n = ps.neighborhood(); eq(n.parent, "第二幕.txt"); eq(n.incoming.join(), "第二幕.txt"); eq(n.prev, "第二幕.txt"); eq(n.next, null);
-    ps.jump("正文.txt"); r = ps.newSibling("一话.txt"); eq(r.placed, false); eq(ps.current(), "一话.txt"); eq(ps.neighborhood().parent, "第一幕.txt", "已在树里 → 位置不动，只跳");
-    eq(ps.treeDetach("散.txt"), 0); ps.jump("散.txt"); n = ps.neighborhood(); eq(n.inTree, false); eq(n.parent, null); eq(n.siblings.length, 0); eq(n.prev, null); eq(n.next, null); eq(n.incoming.join(), "第二幕.txt");
-    let threw = false; try { ps.newSibling("x.txt"); } catch { threw = true; } assert(threw, "散页上没有「+ 兄弟」");
+    let r = ps.newChild("第一幕.txt"); eq(r.created, true); eq(r.placed, true); eq(ps.current(), "正文/第一幕.txt"); eq(ps.currentText(), "");
+    r = ps.newChild("一话.txt"); ps.jump("正文/第一幕.txt"); r = ps.newSibling("第二幕.txt"); eq(ps.current(), "正文/第二幕.txt");
+    ps.spawn("散.txt", "loose"); assert(!ps.isInTree("散.txt")); ps.jump("正文/第二幕.txt");
+    eq(ps.order().join("|"), "正文.txt|正文/第一幕.txt|正文/第一幕/一话.txt|正文/第二幕.txt");
+    let n = ps.neighborhood(); eq(n.current, "正文/第二幕.txt"); eq(n.inTree, true); eq(n.parent, "正文.txt"); eq(n.siblings.join("|"), "正文/第一幕.txt|正文/第二幕.txt"); eq(n.children.length, 0); eq(n.links.join(), "散.txt"); eq(n.incoming.length, 0); eq(n.prev, "正文/第一幕/一话.txt"); eq(n.next, null);
+    r = ps.newChild("一话.txt"); eq(r.created, true, "第一幕下有一话，第二幕下照样能叫一话"); eq(ps.current(), "正文/第二幕/一话.txt");
+    ps.jump("正文/第一幕.txt"); r = ps.newChild("一话.txt"); eq(r.created, false); eq(r.placed, false); eq(ps.current(), "正文/第一幕/一话.txt", "这一层已有 → 只跳");
+    ps.jump("正文.txt"); r = ps.newSibling("散.txt"); eq(r.created, false); eq(r.placed, true); assert(ps.isInTree("散.txt")); eq(ps.order().slice(0, 2).join("|") + "|" + ps.order().at(-1), "正文.txt|正文/第一幕.txt|散.txt", "根下的散页收进主干、排到这里");
+    eq(ps.treeDetach("散.txt"), 0); ps.jump("散.txt"); n = ps.neighborhood(); eq(n.inTree, false); eq(n.parent, null); eq(n.siblings.length, 0); eq(n.prev, null); eq(n.next, null); eq(n.incoming.join(), "正文/第二幕.txt");
+    let threw = false; try { ps.newSibling("x.txt"); } catch { threw = true; } assert(threw, "不在主干上的页没有「+ 兄弟」");
     assert(ps.dirty);
   });
-  it("treeUp / treeDown / treeOutdent / treeIndent / treeDetach / archiveAfter / archiveUnder / archiveAtEnd 都标脏、往返落盘", async () => {
+  it("treeUp / treeDown / treeOutdent / treeIndent / treeDetach / archiveAfter / archiveUnder / archiveAtEnd 都标脏、文件夹跟着搬、往返落盘", async () => {
     const s = fakeStore(); const ps = createProjectSession(s.deps);
     ps.create("p.webxiaoheiwu.zip", "正文.txt"); ps.newChild("a.txt"); ps.jump("正文.txt"); ps.newChild("b.txt"); ps.jump("正文.txt"); ps.newSibling("设定.txt"); ps.jump("正文.txt"); await ps.flush(false); assert(!ps.dirty);
-    assert(ps.treeUp("b.txt")); assert(ps.dirty); eq(ps.neighborhood().children.join("|"), "b.txt|a.txt");
-    assert(ps.treeDown("b.txt")); eq(ps.neighborhood().children.join("|"), "a.txt|b.txt");
-    assert(ps.treeOutdent("b.txt")); eq(ps.order().join("|"), "正文.txt|a.txt|b.txt|设定.txt");
-    assert(ps.treeIndent("设定.txt")); eq(ps.neighborhood().siblings.join("|"), "正文.txt|b.txt"); eq(ps.pathOf("设定.txt").join("|"), "b.txt|设定.txt"); eq(ps.order().join("|"), "正文.txt|a.txt|b.txt|设定.txt");
-    eq(ps.treeDetach("b.txt"), 1, "移出树 = 带着子树（设定 也散了），子树边降级成 1 条 link"); eq(ps.order().join("|"), "正文.txt|a.txt"); assert(ps.exists("b.txt") && ps.exists("设定.txt")); assert(!ps.isInTree("设定.txt")); ps.jump("b.txt"); eq(ps.sidebar().join(), "设定.txt"); ps.jump("正文.txt");
-    ps.archiveAfter("b.txt", "正文.txt"); eq(ps.order().join("|"), "正文.txt|a.txt|b.txt");
-    ps.archiveUnder("b.txt", "a.txt"); eq(ps.order().join("|"), "正文.txt|a.txt|b.txt"); eq(ps.pathOf("b.txt").join("|"), "正文.txt|a.txt|b.txt");
-    ps.archiveAtEnd("设定.txt"); eq(ps.order().join("|"), "正文.txt|a.txt|b.txt|设定.txt"); eq(ps.pathOf("设定.txt").join(), "设定.txt");
+    assert(ps.treeUp("正文/b.txt")); assert(ps.dirty); eq(ps.neighborhood().children.join("|"), "正文/b.txt|正文/a.txt");
+    assert(ps.treeDown("正文/b.txt")); eq(ps.neighborhood().children.join("|"), "正文/a.txt|正文/b.txt");
+    assert(ps.treeOutdent("正文/b.txt")); eq(ps.order().join("|"), "正文.txt|正文/a.txt|b.txt|设定.txt");
+    assert(ps.treeIndent("设定.txt")); eq(ps.neighborhood().siblings.join("|"), "正文.txt|b.txt"); eq(ps.pathOf("b/设定.txt").join("|"), "b.txt|b/设定.txt"); eq(ps.order().join("|"), "正文.txt|正文/a.txt|b.txt|b/设定.txt");
+    eq(ps.treeDetach("b.txt"), 1, "移出主干 = 带着子树，原样成为另一棵树"); eq(ps.order().join("|"), "正文.txt|正文/a.txt"); assert(ps.exists("b.txt") && ps.exists("b/设定.txt")); assert(!ps.isInTree("b/设定.txt"));
+    ps.jump("b.txt"); eq(ps.sidebar().length, 0, "不再把父子关系降成链接"); eq(ps.neighborhood().children.join(), "b/设定.txt", "子树没拆"); ps.jump("正文.txt");
+    ps.archiveAfter("b.txt", "正文.txt"); eq(ps.order().join("|"), "正文.txt|正文/a.txt|b.txt|b/设定.txt");
+    ps.archiveUnder("b.txt", "正文/a.txt"); eq(ps.order().join("|"), "正文.txt|正文/a.txt|正文/a/b.txt|正文/a/b/设定.txt"); eq(ps.pathOf("正文/a/b.txt").join("|"), "正文.txt|正文/a.txt|正文/a/b.txt");
+    ps.archiveAtEnd("正文/a/b/设定.txt"); eq(ps.order().join("|"), "正文.txt|正文/a.txt|正文/a/b.txt|设定.txt"); eq(ps.pathOf("设定.txt").join(), "设定.txt");
     await ps.flush(false);
-    const ps2 = createProjectSession(s.deps); await ps2.open("p.webxiaoheiwu.zip"); eq(ps2.order().join("|"), "正文.txt|a.txt|b.txt|设定.txt"); eq(ps2.pathOf("b.txt").join("|"), "正文.txt|a.txt|b.txt");
+    const ps2 = createProjectSession(s.deps); await ps2.open("p.webxiaoheiwu.zip"); eq(ps2.order().join("|"), "正文.txt|正文/a.txt|正文/a/b.txt|设定.txt"); eq(ps2.upgrade(), null);
     eq(ps2.exportBranch("正文.txt"), "\n\n\n\n\n");
   });
 });
@@ -125,17 +131,17 @@ describe("project/session · 修改锁在工件层：锁住 = 所有改动动词
     const s = fakeStore(); const ps = createProjectSession(s.deps);
     ps.create("p.webxiaoheiwu.zip", "作品.txt"); ps.setCurrentText("A"); ps.newChild("b.txt"); ps.setCurrentText("B"); ps.jump("作品.txt"); ps.spawn("c.txt", "C"); ps.jump("作品.txt"); await ps.flush(false);
     ps.setReadOnly(true); assert(ps.dirty, "上锁 = 正经改动"); await ps.flush(false); assert(!ps.canMutate());
-    const snap = () => JSON.stringify([[...ps.project.contents.keys()].sort(), [...ps.project.nodes].map(([k, v]) => [k, v.links]), ps.project.tree, ps.project.thumbnail]);
+    const snap = () => JSON.stringify([[...ps.project.contents.keys()].sort(), [...ps.project.nodes].map(([k, v]) => [k, v.links]), ps.project.tree, ps.project.loose, ps.project.thumbnail]);
     const before = snap();
     eq(ps.setCurrentText("A2"), false);
-    const verbs = [() => ps.spawn("x.txt", "t"), () => ps.newSibling("x.txt"), () => ps.newChild("x.txt"), () => ps.addLink("b.txt"), () => ps.removeLink("c.txt"), () => ps.setLinksOrder([]), () => ps.rename("b.txt", "bb.txt"), () => ps.remove("b.txt"), () => ps.discard("c.txt", "_废-"), () => ps.purge("c.txt", ["_废-"]),
-      () => ps.treeUp("b.txt"), () => ps.treeDown("b.txt"), () => ps.treeOutdent("b.txt"), () => ps.treeIndent("b.txt"), () => ps.treeDetach("b.txt"), () => ps.archiveAfter("c.txt", "作品.txt"), () => ps.archiveUnder("c.txt", "作品.txt"), () => ps.archiveAtEnd("c.txt"),
-      () => ps.addBytesPage("a.png", new Uint8Array([1])), () => ps.replaceBytes("b.txt", new Uint8Array([1])), () => ps.setThumbnail(new Uint8Array([1])), () => ps.cutIncoming("作品.txt")];
+    const verbs = [() => ps.spawn("x.txt", "t"), () => ps.newSibling("x.txt"), () => ps.newChild("x.txt"), () => ps.addLink("作品/b.txt"), () => ps.removeLink("c.txt"), () => ps.setLinksOrder([]), () => ps.rename("作品/b.txt", "bb.txt"), () => ps.remove("作品/b.txt"), () => ps.discard("c.txt", "_废-"), () => ps.purge("c.txt", ["_废-"]),
+      () => ps.treeUp("作品/b.txt"), () => ps.treeDown("作品/b.txt"), () => ps.treeOutdent("作品/b.txt"), () => ps.treeIndent("作品/b.txt"), () => ps.treeDetach("作品/b.txt"), () => ps.archiveAfter("c.txt", "作品.txt"), () => ps.archiveUnder("c.txt", "作品.txt"), () => ps.archiveAtEnd("c.txt"),
+      () => ps.addBytesPage("a.png", new Uint8Array([1])), () => ps.replaceBytes("作品/b.txt", new Uint8Array([1])), () => ps.setThumbnail(new Uint8Array([1])), () => ps.cutIncoming("作品.txt")];
     eq(verbs.length, 22); for (const v of verbs) throwsName(v, "LockedBookError");
     eq(snap(), before, "图纹丝不动"); assert(!ps.dirty);
-    eq(ps.jump("b.txt"), "b.txt", "跳到已有页不算改动，锁着也能导航"); eq(ps.neighborhood().parent, "作品.txt", "查询不受锁挡"); eq(ps.exportBranch("作品.txt"), "A\n\nB\n");
+    eq(ps.jump("作品/b.txt"), "作品/b.txt", "跳到已有页不算改动，锁着也能导航"); eq(ps.neighborhood().parent, "作品.txt", "查询不受锁挡"); eq(ps.exportBranch("作品.txt"), "A\n\nB\n");
     ps.jump("作品.txt");
-    ps.setReadOnly(false); assert(ps.canMutate()); eq(ps.setCurrentText("B2"), true); assert(ps.treeIndent("b.txt") === false);
+    ps.setReadOnly(false); assert(ps.canMutate()); eq(ps.setCurrentText("B2"), true); assert(ps.treeIndent("作品/b.txt") === false);
   });
 });
 
@@ -168,13 +174,14 @@ describe("project/session · 2.1 图片页 / 封面 / 断入边（ADR-0012/0013 
 
 
 describe("project/session · 删除模型三动词（ADR-0014 §8 改写）", () => {
-  it("discard 子树全改名出树 + 外部 links 重写；purge 清入链、非 _废- 拒；removeLink 永不改名", async () => {
+  it("discard：最上面那一页加前缀、子树跟着走、名字不动，外部 links 跟着换；purge 连子树、非废弃的拒；removeLink 永不改名", async () => {
     const s = fakeStore(); const ps = createProjectSession(s.deps);
-    ps.create("p.webxiaoheiwu.zip", "正文.txt"); ps.newChild("第一幕.txt"); ps.newChild("一话.txt"); ps.jump("正文.txt"); ps.spawn("笔记.txt", ""); ps.addLink("一话.txt"); ps.jump("正文.txt");
-    const r = ps.discard("第一幕.txt", "_废-"); eq(r.detached, 1); eq(r.renamed.map((x) => x.to).join("|"), "_废-第一幕.txt|_废-一话.txt");
-    eq(ps.order().join("|"), "正文.txt"); ps.jump("笔记.txt"); eq(ps.sidebar().join(), "_废-一话.txt", "外部 link 重写");
+    ps.create("p.webxiaoheiwu.zip", "正文.txt"); ps.newChild("第一幕.txt"); ps.newChild("一话.txt"); ps.jump("正文.txt"); ps.spawn("笔记.txt", ""); ps.addLink("正文/第一幕/一话.txt"); ps.jump("正文.txt");
+    const r = ps.discard("正文/第一幕.txt", "_废-"); eq(r.detached, 1); eq(r.renamed.map((x) => x.to).join("|"), "_废-第一幕.txt|_废-第一幕/一话.txt");
+    eq(ps.isDiscarded("_废-第一幕/一话.txt", ["_废-"]), true, "住在废弃页里 = 废弃的");
+    eq(ps.order().join("|"), "正文.txt"); ps.jump("笔记.txt"); eq(ps.sidebar().join(), "_废-第一幕/一话.txt", "外部 link 跟着换");
     let threw = false; try { ps.purge("正文.txt", ["_废-"]); } catch { threw = true; } assert(threw);
-    eq(ps.purge("_废-一话.txt", ["_废-"]).join("|"), "_废-第一幕.txt|笔记.txt"); eq(ps.sidebar().length, 0); assert(!ps.exists("_废-一话.txt"));
+    eq(ps.purge("_废-第一幕.txt", ["_废-"]).sort().join("|"), "_废-第一幕.txt|_废-第一幕/一话.txt"); eq(ps.sidebar().length, 0); assert(!ps.exists("_废-第一幕/一话.txt"));
     assert(ps.removeLink("正文.txt") === false); ps.jump("正文.txt"); assert(ps.removeLink("笔记.txt")); assert(ps.exists("笔记.txt"), "断开链接不改名不删");
     await ps.flush(false); const ps2 = createProjectSession(s.deps); eq((await ps2.open("p.webxiaoheiwu.zip")).warnings.length, 0);
   });

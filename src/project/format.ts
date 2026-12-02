@@ -274,7 +274,9 @@ export async function unpackProject(blob: Blob): Promise<UnpackResult> {
   } else {
     for (const raw of contentNames) {
       if (!isValidPagePath(raw)) { warnings.push(`invalid page path ignored: ${raw}`); continue; }
-      fileOf.set(raw.normalize("NFC"), CONTENTS_DIR + raw);
+      const path = raw.normalize("NFC");
+      if (fileOf.has(path)) return { kind: "corrupt", reason: `two pages with the same name in one folder (NFC): ${path}` };
+      fileOf.set(path, CONTENTS_DIR + raw);
     }
     refToPath = (s) => byKey.get(pathKey(s)) ?? null;
   }
