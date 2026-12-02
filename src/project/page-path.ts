@@ -3,8 +3,16 @@
 //   · 路径 = 若干段用 "/" 连起来；最后一段 = 页的完整文件名（带扩展名），前面每一段 = 文件夹名。
 //   · 有孩子的页 = 一个文件 + 一个同名文件夹：`第三章.txt` 的孩子住 `第三章/`。文件夹名 = 不带扩展名的页名（pageStem）。
 //   · 重名只在兄弟之间禁，按不带扩展名的名字比（大小写不敏感 + NFC）：同一个父亲下 `夏音.txt` 和 `夏音.jpg` 算重名（user 12-01「最好不同后缀名的东西也不重名」）。
-//   · 扩展名的认法和 format.ts 的 nodeExt 是同一条（最后一个点之后；点在开头或结尾不算）。
-import { nameKey, nodeExt, isValidNodeName } from "./format.ts";
+//   · 本文件不 import 别的模块（format.ts / migrate/ 都用它）。
+
+/** 撞名口径的基本件：大小写不敏感 + NFC。 */
+export const nameKey = (name: string): string => name.normalize("NFC").toLowerCase();
+/** 合法的单段名字（页的文件名 / 文件夹名）：无 /、非空、不以点开头、无路径字符。 */
+export function isValidNodeName(name: string): boolean {
+  return name.length > 0 && !name.includes("/") && !name.startsWith(".") && !/[\\:*?"<>|\r\n]/.test(name);
+}
+/** 渲染用扩展名（只看最后一段；最后一个点之后；没有 → ""）。 */
+export const nodeExt = (path: string): string => { const name = path.slice(path.lastIndexOf("/") + 1); const i = name.lastIndexOf("."); return i > 0 && i < name.length - 1 ? name.slice(i + 1).toLowerCase() : ""; };
 
 /** 不带扩展名的页名（= 它的孩子住的文件夹名）。没有扩展名 → 原样。 */
 export function pageStem(name: string): string { const e = nodeExt(name); return e ? name.slice(0, name.length - e.length - 1) : name; }

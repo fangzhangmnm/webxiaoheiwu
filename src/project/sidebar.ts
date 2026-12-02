@@ -202,7 +202,7 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
     else if (id === "toRef") { d.onSendToReference(name); }
     else if (id === "purge") {
       if (!m.isDiscarded(name)) { d.setStatus(t("edge.notDiscarded", { prefix: t("edge.discardPrefix") }), { error: true }); }
-      else { const n = m.backlinksOfPage(name).length; if (await openConfirmSheet(t("edge.purgeTitle", { name: nodeDisplayName(name) }), n ? t("edge.purgeMsg", { n }) : t("edge.purgeMsgNoLinks"), { danger: true, okLabel: t("edge.purge") })) m.purgePage(name); }
+      else { const n = m.subtreeCount(name); if (await openConfirmSheet(t("edge.purgeTitle", { name: nodeDisplayName(name) }), n ? t("edge.purgeMsg", { n }) : t("edge.purgeMsgNoLinks"), { danger: true, okLabel: t("edge.purge") })) m.purgePage(name); }
     }
     render();
   }

@@ -17,6 +17,8 @@
 // 改格式 = ① FORMAT 里对应子结构 +1 ② major 变了就在 STEPS 登记一条 ③ `node tools/freeze-format-sample.mjs` 冻结样本进 test/fixtures/format/
 //   ④ format.ts 的 KNOWN_*_FIELDS 表 ⑤ CLAUDE.md 记一笔。少一样守卫红（test/project-migrate.test.mjs / project-fixtures.test.mjs）。
 
+import { upgradeGraph2 } from "./graph-2-to-3.ts";
+
 export type Component = "graph" | "editorState" | "encDict";
 /** 住在书里的那几份（encDict 不在书里）。 */
 export type BookComponent = Exclude<Component, "encDict">;
@@ -24,11 +26,12 @@ export interface Stamp { major: number; minor: number; patch: number }
 
 /** 本版写出的拍子（SSoT）。
  *  graph 2.0 = 2026-09-10 v2（主干树 + links，ADR-0014）；2.1 = 09-30～10-01 加的可选键 hidden / cover（2026-10-21 追认为 minor 1）。
+ *    3.0 = 2026-12-01 页的身份改成路径（pages/ 是文件夹树；tree → trunk + order；pages 表的键 = 路径；user 12-01「大版本是为了拒开对吧。那么可能确实应该升」）。升级 = ./graph-2-to-3.ts。
  *  editorState 1.0 = 2026-10-21 的形状（last / back / refPanel / lineWidth / exportLineWidth / exportFont / font / exportCovers / exportEmbedText）；
  *    以前从没写过 version，缺 = 1.0.0。1.1 = 2026-10-23 加可选键 exportBodyHeadings（TXT 正文标题：转义 / 原样；缺 = 加级）——老读者原样带回、提示一次。
  *    1.2 = 2026-10-25 加可选键 advLines（对话框几行高）/ advBackdrop（对话框模式的背景图片页）——同上。 */
 export const FORMAT: Readonly<Record<Component, Readonly<Stamp>>> = {
-  graph: { major: 2, minor: 1, patch: 0 },
+  graph: { major: 3, minor: 0, patch: 0 },
   editorState: { major: 1, minor: 2, patch: 0 },
   encDict: { major: 1, minor: 0, patch: 0 },   // 加密词库一把键的明文（src/enc-dict.ts；不在书里，共用这套拍子的规矩）。1.0 = 2026-11-03 工单 D3 的形状：entries / savedAt / device / clearedAt
 };
@@ -38,8 +41,8 @@ export const MISSING_MAJOR: Readonly<Record<Component, number | null>> = { graph
 export const MIN_MAJOR: Readonly<Record<Component, number>> = { graph: 2, editorState: 1, encDict: 1 };
 
 export type Step = (json: Record<string, unknown>) => Record<string, unknown>;
-/** STEPS[子结构][major] = 把 major 升到 major+1 的纯函数（必须把 version 写成 major+1）。今天空表：graph v1 不迁，editor-state 只有 1。 */
-export const STEPS: Readonly<Partial<Record<Component, Readonly<Record<number, Step>>>>> = {};
+/** STEPS[子结构][major] = 把 major 升到 major+1 的纯函数（必须把 version 写成 major+1）。graph 2 → 3 = 平铺的书排进文件夹（./graph-2-to-3.ts；format.ts 读旧书时自己调 upgradeGraph2 拿路径表，这里登记的是同一个函数）；graph v1 不迁，editor-state 只有 1。 */
+export const STEPS: Readonly<Partial<Record<Component, Readonly<Record<number, Step>>>>> = { graph: { 2: (json) => upgradeGraph2(json).json } };
 
 export class FormatTooNewError extends Error {
   readonly component: Component;

@@ -3,8 +3,9 @@
 //     身份仍是带扩展名的完整文件名（ADR-0009 §1/§5 不动，只改渲染）。
 //   · 2026-09-10 深夜起**没有任何自动起名**：加页 / 分裂一律用户自己打；唯一的默认 = 新建书的第一页 = 「目录」及各语言对应词（2026-09-30 起；此前「作品」）（同书的默认名，app.ts 用 t("project.defaultName")；
 //     user「不用自动第 xx 章命名。不同的人会用节，幕，所以不要替用户做决定」「只有一个 default 就是默认节点」「默认节点命名是《作品》and their language counterpart 吗」）。
+import { pathName } from "./page-path.ts";
 /** 渲染用名字：剥 .txt。 */
-export const nodeDisplayName = (name: string): string => name.replace(/\.txt$/i, "");
+export const nodeDisplayName = (name: string): string => pathName(name).replace(/\.txt$/i, "");   // 2026-12-01 起传进来的是路径：只显示最后一段
 
 // ── 自然排序（v3.1.0，user 2026-12-01「可以再加一个一键自然排序按钮」）：按显示名比，数字按大小（2 < 10），中文数字也按大小（二 < 十 < 十一）。
 //   只是排序键，不改名字。中文数字连写一段（零〇一二两三四五六七八九十百千万）折成阿拉伯数字再比；文字部分交给 Intl.Collator（numeric）。

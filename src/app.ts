@@ -349,6 +349,7 @@ const project = createProjectMode({
   onBeforeLoad: () => { voiceAbortHook?.(); if (ime.isComposing()) { ime.resetComposition(); renderImeState(); } },
   onReplacing: (on) => setReplacing(on),
   askName: (title, def, hint) => openInputSheet(title, { message: hint, defaultValue: def, placeholder: t("edge.namePh"), okLabel: t("common.ok") }),
+  confirmUpgradeRenames: (renamed) => openConfirmSheet(t("project.upgradeTitle", { n: renamed.length }), t("project.upgradeMsg", { list: renamed.map((r) => `${r.from} → ${r.to}`).join("\n") }), { okLabel: t("project.upgradeOk"), cancelLabel: t("project.upgradeCancel") }),
   isUnlocked, ensureUnlocked, onLockChange: (cb) => { onLockChange(cb); },
   ownsTextarea: () => editor.isParked(),   // v3.0.19 第三层：文本稿编辑器没放下时，编辑框里的字一个也不进书
 });
@@ -421,7 +422,7 @@ async function orphansFlow(): Promise<void> {
       continue;
     }
     if (r.action === "purge") {
-      const n = project.backlinksOfPage(name).length;
+      const n = project.subtreeCount(name);   // 连它文件夹里的一起删：面上写明几页
       if (await openConfirmSheet(t("edge.purgeTitle", { name: shown }), n ? t("edge.purgeMsg", { n }) : t("edge.purgeMsgNoLinks"), { danger: true, okLabel: t("edge.purge") })) { project.purgePage(name); edgeSidebar.render(); }
       continue;
     }

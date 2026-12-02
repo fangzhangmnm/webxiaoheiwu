@@ -17,9 +17,11 @@ import { LocalWriteDeniedError, type LocalHome } from "./local-home.ts";
 import { deviceKvSet } from "../device-kv.ts";
 import { replaceRange } from "../text-edit.ts";
 import { reportError } from "../error-badge.ts";
-import { parseDocName, hex4 } from "../doc-model.ts";
-import { isValidNodeName, nameKey, nodeKind, nodeExt, IMAGE_MIME, type NodeKind } from "./format.ts";
+import { parseDocName } from "../doc-model.ts";
+import { isValidNodeName, nodeKind, nodeExt, IMAGE_MIME, type NodeKind } from "./format.ts";
 import { nodeDisplayName } from "./naming.ts";
+import { pathName } from "./page-path.ts";
+import { NameTakenError } from "./graph.ts";
 import { withPageDate, dateSortKey } from "./page-date.ts";
 import type { SyncKind } from "../editor.ts";
 import { t } from "../i18n/index.ts";
@@ -65,6 +67,8 @@ export interface ProjectModeDeps {
   onBeforeLoad?: () => void;
   /** 新节点 / 分裂的名字框（app 注入 in-app sheet）。返回 null = 取消。 */
   askName: (title: string, def: string, hint: string) => Promise<string | null>;
+  /** 旧的平铺书读进来时，同一层有不带扩展名同名的页、要改名才能按新格式存（家规：改人写的名字必须弹框说明白）。列出 旧页名 → 新名字，问人：true = 改名并照常打开；false = 这一次只读打开、文件不动。不给 = 当没同意。 */
+  confirmUpgradeRenames?: (renamed: { from: string; to: string }[]) => Promise<boolean>;
   /** 加密：解锁循环（手势里才调）；锁态查询；锁态变化订阅（crypto-state）。 */
   isUnlocked: () => boolean;
   ensureUnlocked: () => Promise<boolean>;
@@ -97,6 +101,10 @@ export function createProjectMode(d: ProjectModeDeps) {
   const syncBack = () => { session?.setBack(back); };
   const pushBack = (n: string) => { back.push(n); if (back.length > 50) back.shift(); forward = []; syncBack(); };   // 新导航 = 前进栈作废
   const popBack = (): string | undefined => { const v = back.pop(); syncBack(); return v; };
+  /** 树操作换了谁的路径（改名 / 搬家 / 废弃，子树里每页一条）：回退 / 前进栈和参考窗的链接卡跟着改。每个会动树的动作做完都调一次。 */
+  const applyMoved = (): void => { for (const m of session?.drainMoved() ?? []) if (m.from !== m.to) { renameInBack(m.from, m.to); d.references?.pageRenamed(m.from, m.to); } };
+  /** 报错翻成人话：那个位置已有同名的页 = 界面文案；别的照原样。 */
+  const sayErr = (e: unknown): string => (e instanceof NameTakenError ? t("edge.nameTaken") : errMsg(e));
   const renameInBack = (from: string, to: string) => { let hit = false; back = back.map((n) => (n === from ? (hit = true, to) : n)); if (hit) syncBack(); forward = forward.map((n) => (n === from ? to : n)); };
   const active = () => !!session && !!home;
   const canEdit = () => active() && !locked && !worldReplaced && !replacing && session!.canMutate();   // 改动能不能做 = session 说了算（锁在工件层）；locked = 加密未解锁
@@ -126,7 +134,7 @@ export function createProjectMode(d: ProjectModeDeps) {
   });
   // 收起显示（v3.1.2）：不在编辑时框里可以是收起日期的名字；titleFolded = 框里现在不是完整页名 → commitTitle 绝不拿它当改名（落盘 / 换页的 commitEditor 在框外也会调）。
   let titleFolded = false;
-  const fullTitle = (cur: string): string => (nodeKind(cur) === "image" ? stemOf(cur) : nodeDisplayName(cur));
+  const fullTitle = (cur: string): string => (nodeKind(cur) === "image" ? stemOf(pathName(cur)) : nodeDisplayName(cur));
   function syncTitle(): void {
     const cur = session?.current() ?? null; const full = cur ? fullTitle(cur) : "";
     const shown = cur && d.foldTitle && document.activeElement !== d.titleEl ? d.foldTitle(full) : full;
@@ -162,10 +170,10 @@ export function createProjectMode(d: ProjectModeDeps) {
     // 图片页：扩展名锁死（框里只显示 stem；打了 .jpg 也剥掉再补真实扩展名）——改名不能把一张图改成 .txt
     const nn = nodeKind(cur) === "image" ? (() => { const ext = nodeExt(cur); const stem = raw.trim().replace(/\s+/g, " ").replace(new RegExp(`\\.${ext}$`, "i"), ""); const n = `${stem}.${ext}`.normalize("NFC"); return stem && isValidNodeName(n) ? n : null; })() : normalizeNodeName(raw);
     if (!nn) { d.setStatus(t("edge.badName"), { error: true }); return false; }
-    if (nn === cur) { syncTitle(); return true; }
-    if (nameKey(nn) !== nameKey(cur) && session!.exists(nn)) { d.setStatus(t("edge.nameTaken"), { error: true }); return false; }
-    try { session!.rename(cur, nn); } catch (e) { d.setStatus(errMsg(e), { error: true }); return false; }
-    renameInBack(cur, nn); d.references?.pageRenamed(cur, nn);
+    if (nn === pathName(cur)) { syncTitle(); return true; }
+    if (session!.siblingTaken(cur, nn)) { d.setStatus(t("edge.nameTaken"), { error: true }); return false; }   // 只和同一层的兄弟比（不带扩展名）
+    try { session!.rename(cur, nn); } catch (e) { d.setStatus(sayErr(e), { error: true }); return false; }
+    applyMoved();
     syncTitle(); scheduleLocalSave(); d.onChanged();
     return true;
   }
@@ -325,6 +333,17 @@ export function createProjectMode(d: ProjectModeDeps) {
     if (reloadAfterPersist) { reloadAfterPersist = false; await reopenFromStore("takeCloud"); return; }   // 这一推也可能撞冲突面
     d.setState(stateText(), { unsynced: pushPending && d.isSignedIn() }); d.onChanged();
   }
+  /** 旧的平铺书（graph 2.x）读进来之后：参考窗里指向书内页的卡按新路径改；有页要改名 → 问人，没同意 = 这一次只读。只搬进文件夹的不问、不标脏（下次保存按新结构写）。 */
+  async function settleUpgrade(s: ProjectSession, stillOurs: () => boolean): Promise<void> {
+    const up = s.upgrade(); if (!up) return;
+    for (const [from, to] of up.paths) if (from !== to) d.references?.pageRenamed(from, to);
+    if (!up.renamed.length) return;
+    const ok = d.confirmUpgradeRenames ? await d.confirmUpgradeRenames(up.renamed) : false;
+    if (!stillOurs()) return;
+    if (ok) { s.acceptUpgrade(); scheduleLocalSave(); }
+    else { s.refuseUpgrade(); d.setStatus(t("project.upgradeReadOnly"), { error: true }); }
+    d.onChanged();
+  }
   function reportOpen(r: OpenResult): boolean {
     if (r.kind === "ok") {
       if (r.warnings.length) reportError(new Error("[project] open warnings: " + r.warnings.join("; ")), "log");
@@ -384,6 +403,7 @@ export function createProjectMode(d: ProjectModeDeps) {
     const ok = reportOpen(r);
     if (ok && r.kind === "ok") d.setStatus("");   // 收掉「加载中…」
     applyReferences();
+    if (ok && r.kind === "ok") { await settleUpgrade(s, () => g === gen && session === s); if (g !== gen || session !== s) return true; }
     loadCurrentIntoEditor(); d.setState(stateText()); d.onChanged();
     return ok;
   }
@@ -463,6 +483,7 @@ export function createProjectMode(d: ProjectModeDeps) {
     setActiveDoc(null); deviceKvSet(KV_LAST_OPEN, null);   // 本机工程不跨启动记忆（句柄不持久）
     const ok = reportOpen(r);
     applyReferences();
+    if (ok && r.kind === "ok") { await settleUpgrade(s, () => g === gen && session === s); if (g !== gen || session !== s) return true; }
     loadCurrentIntoEditor(); d.setState(stateText()); d.onChanged();
     return ok;
   }
@@ -569,7 +590,8 @@ export function createProjectMode(d: ProjectModeDeps) {
     if (!nn) { d.setStatus(t("edge.badName"), { error: true }); return false; }
     commitEditor();
     let r: { name: string; created: boolean; placed: boolean };
-    try { r = where === "sibling" ? session!.newSibling(nn) : session!.newChild(nn); } catch (e) { d.setStatus(errMsg(e), { error: true }); return false; }
+    try { r = where === "sibling" ? session!.newSibling(nn) : session!.newChild(nn); } catch (e) { d.setStatus(sayErr(e), { error: true }); return false; }
+    applyMoved();
     if (!r.placed) d.setStatus(t("edge.alreadyInTree", { name: nodeDisplayName(r.name) }));
     else if (!r.created) d.setStatus(t("edge.archived", { name: nodeDisplayName(r.name) }));
     if (cur !== session!.current()) pushBack(cur);
@@ -580,7 +602,7 @@ export function createProjectMode(d: ProjectModeDeps) {
   const newSibling = (rawName: string) => newTreePage(rawName, "sibling");
   const newChild = (rawName: string) => newTreePage(rawName, "child");
   /** 改动动词的公共门：锁着 → toast 说原因；抛了 → toast；成了 → 落盘 + 重画。 */
-  const guardEdit = <A extends unknown[]>(fn: (...a: A) => void) => (...a: A) => { if (!canEdit()) { if (active() && !locked && userReadOnly()) d.setStatus(t("edge.lockedHint"), { error: true }); return false; } try { fn(...a); } catch (e) { d.setStatus(errMsg(e), { error: true }); return false; } scheduleLocalSave(); d.onChanged(); return true; };
+  const guardEdit = <A extends unknown[]>(fn: (...a: A) => void) => (...a: A) => { if (!canEdit()) { if (active() && !locked && userReadOnly()) d.setStatus(t("edge.lockedHint"), { error: true }); return false; } try { fn(...a); } catch (e) { applyMoved(); d.setStatus(sayErr(e), { error: true }); return false; } applyMoved(); scheduleLocalSave(); d.onChanged(); return true; };
   // ── 主干树的移动（ADR-0014 §8：菜单先行，拖拽等手感再议）──
   /** 上移 / 下移 / 升级 / 降级：到头 / 没有上一个兄弟 = no-op（toast 说一声，不算错）。 */
   function treeMove(target: string, op: "up" | "down" | "outdent" | "indent"): boolean {
@@ -604,13 +626,13 @@ export function createProjectMode(d: ProjectModeDeps) {
     scheduleLocalSave(); d.onChanged();
     return true;
   }
-  /** 移出树：x 连同子树出树，子树边降级成 links（结构不丢），不删、不改名。lastDetached = 改成链接的页数（toast 用）。 */
+  /** 移出主干：x 连同子树原样变成根下的另一棵树（不拆、不改名）。lastDetached = 跟着走的子页数（toast 用）。 */
   let lastDetached = 0;
-  const detachFromTree = guardEdit((target: string) => { commitEditor(); const n = session!.treeDetach(target); if (n == null) throw new Error(t("edge.noSuchPage")); lastDetached = n; });
+  const detachFromTree = guardEdit((target: string) => { commitEditor(); const n = session!.treeDetach(target); syncTitle(); if (n == null) throw new Error(t("edge.noSuchPage")); lastDetached = n; });
   // ── 删除模型（ADR-0014 §8 改写；user 2026-09-10 深夜「不同意引用计数」）：断开链接 = removeLink；废弃 = discardPage；彻底删除 = purgePage。没有孤儿概念。──
   /** 带废弃前缀（任一界面语言的前缀都认——书可能在别的语言下废弃过）。 */
   const discardPrefixes = (): string[] => Object.values(S["edge.discardPrefix"]);
-  const isDiscarded = (target: string): boolean => discardPrefixes().some((pre) => target.startsWith(pre));
+  const isDiscarded = (target: string): boolean => session?.isDiscarded(target, discardPrefixes()) ?? false;   // 自己带前缀，或者住在废弃页的文件夹里
   /** 立项日期（v3.1.1，user 2026-12-01「真相只有书名日期和修改时间」）：出处只有页名开头的八位日期（page-date.ts）；改它 = 改页名的前缀，走改名那一条路（链接 / 树 / 回退栈 / 参考窗跟着）。
    *  date = `yyyymmdd`；null = 去掉。没变 = false（不算错）。修改时间人不能改：原来的「改时间…」（setPageTime）这一版退役。 */
   function setPageDate(target: string, date: string | null): boolean {
@@ -619,10 +641,10 @@ export function createProjectMode(d: ProjectModeDeps) {
     const s = session!; if (!s.exists(target)) { d.setStatus(t("edge.noSuchPage"), { error: true }); return false; }
     const nn = withPageDate(target, date);
     if (!nn || !isValidNodeName(nn)) { d.setStatus(t("edge.dateCannotClear"), { error: true }); return false; }
-    if (nn === target) return false;
-    if (nameKey(nn) !== nameKey(target) && s.exists(nn)) { d.setStatus(t("edge.nameTaken"), { error: true }); return false; }
-    try { s.rename(target, nn); } catch (e) { d.setStatus(errMsg(e), { error: true }); return false; }
-    renameInBack(target, nn); d.references?.pageRenamed(target, nn);
+    if (nn === pathName(target)) return false;
+    if (s.siblingTaken(target, nn)) { d.setStatus(t("edge.nameTaken"), { error: true }); return false; }
+    try { s.rename(target, nn); } catch (e) { d.setStatus(sayErr(e), { error: true }); return false; }
+    applyMoved();
     syncTitle(); scheduleLocalSave(); d.onChanged();
     return true;
   }
@@ -637,13 +659,13 @@ export function createProjectMode(d: ProjectModeDeps) {
     if (ok) d.setStatus(t("edge.sortedDate", { n: cur.length })); else if (canEdit()) d.setStatus(t("edge.sortDateNoop"));
     return ok;
   }
-  /** 废弃（用户面 = 删除）：改名 `_废-`（前缀按界面语言）+ 在树里连同子树出树、子节各自改名；不删字节。回退 / 前进栈跟着改名。lastDiscarded = 改名表（toast 用）。 */
+  /** 废弃（用户面 = 删除）：最上面那一页加前缀（按界面语言）、连子树移出主干；里面的页名字不动（路径跟着换）；不删字节。回退 / 前进栈跟着走。lastDiscarded = 路径变了的页（最上面那一页在首；toast 用）。 */
   let lastDiscarded: { from: string; to: string }[] = [];
-  const discardPage = guardEdit((target: string) => { commitEditor(); const r = session!.discard(target, t("edge.discardPrefix"), discardPrefixes()); lastDiscarded = r.renamed; for (const x of r.renamed) if (x.from !== x.to) { renameInBack(x.from, x.to); d.references?.pageRenamed(x.from, x.to); } syncTitle(); });   // 废弃 = 改名（ADR-0014 §8）→ 链接卡跟着改名，不断；syncTitle：废弃的是当前页时章节名框必须立刻回显 `_废-` 名——否则 200 ms 后的落盘 commitEditor 会把旧名字当改名落回去、静默撤销废弃（2026-09-29 参考窗 e2e 抓到）
+  const discardPage = guardEdit((target: string) => { commitEditor(); const r = session!.discard(target, t("edge.discardPrefix"), discardPrefixes()); lastDiscarded = r.renamed; applyMoved(); syncTitle(); });   // 废弃 = 改名（ADR-0014 §8）→ 链接卡跟着改名，不断；syncTitle：废弃的是当前页时章节名框必须立刻回显 `_废-` 名——否则 200 ms 后的落盘 commitEditor 会把旧名字当改名落回去、静默撤销废弃（2026-09-29 参考窗 e2e 抓到）
   /** 废弃前给 sheet 的数：子树里有几个子节（不在树里 = 0）。 */
-  const subtreeCount = (target: string): number => { const s = session; if (!s) return 0; const depth = s.pathOf(target).length; if (!depth) return 0; const order = s.order(); const i = order.indexOf(target); let n = 0; for (let j = i + 1; j < order.length && s.pathOf(order[j]!).length > depth; j++) n++; return n; };
+  const subtreeCount = (target: string): number => { const s = session; if (!s || !s.exists(target)) return 0; return s.branchOrder(target).length - 1; };
   /** 彻底删除：只对 `_废-` 页（调用方先弹 sheet 写明有几页链接到它）；删文件 + 指向它的 links 条目移除；回退 / 前进栈过滤掉目标。当前页被删 → 回退或落到树首 / 任一页。 */
-  const purgePage = guardEdit((target: string) => { commitEditor(); const wasCurrent = session!.current() === target; session!.purge(target, discardPrefixes()); d.references?.pageChanged(target); /* 彻底删除 → 链接卡重取 → 取不到 → 卡上如实写「已不在书里」 */ back = back.filter((n) => n !== target); forward = forward.filter((n) => n !== target); syncBack(); if (wasCurrent) { const next = popBack() ?? session!.order()[0] ?? [...session!.project.contents.keys()].sort()[0] ?? null; if (next) session!.jump(next); loadCurrentIntoEditor(); } });
+  const purgePage = guardEdit((target: string) => { commitEditor(); const gone = new Set(session!.purge(target, discardPrefixes())); const wasCurrent = session!.current() == null; for (const g of gone) d.references?.pageChanged(g); /* 彻底删除 → 链接卡重取 → 取不到 → 卡上如实写「已不在书里」 */ back = back.filter((n) => !gone.has(n)); forward = forward.filter((n) => !gone.has(n)); syncBack(); if (wasCurrent) { let next = popBack(); while (next && !session!.exists(next)) next = popBack(); next ??= session!.order()[0] ?? [...session!.project.contents.keys()].sort()[0]; if (next) session!.jump(next); loadCurrentIntoEditor(); } });
   /** 归档到当前页之后 / 之下（散页从 links / 谁指向这里 收进主干；树里的页 = 搬家，子树跟着）。 */
   const archiveAfterCurrent = guardEdit((target: string) => { commitEditor(); session!.archiveAfter(target, session!.current()!); });
   const archiveUnderCurrent = guardEdit((target: string) => { commitEditor(); session!.archiveUnder(target, session!.current()!); });
@@ -694,9 +716,8 @@ export function createProjectMode(d: ProjectModeDeps) {
     const as = opts.as && opts.as !== "link" && session!.isInTree(from) ? opts.as : "link"; lastPlaced = as;
     let anchor = from; lastAdded = [];
     for (const it of items) {
-      const n = session!.addBytesPage(it.name, it.bytes);
-      if (as === "sibling") { session!.removeLink(n); session!.archiveAfter(n, anchor); anchor = n; }
-      else if (as === "child") { session!.removeLink(n); session!.archiveUnder(n, from); }
+      const n = session!.addBytesPage(it.name, it.bytes, as === "sibling" ? { after: anchor } : as === "child" ? { under: from } : undefined);   // 落点先定、再在那一层里查重名（撞了加 hex4）
+      if (as === "sibling") anchor = n;
       lastAdded.push(n);
     }
     const last = lastAdded[lastAdded.length - 1]; if (last) { session!.jump(last); if (from !== last) pushBack(from); loadCurrentIntoEditor(); }
@@ -707,8 +728,8 @@ export function createProjectMode(d: ProjectModeDeps) {
     const c = session!.current(); if (!c) throw new Error("no current page");
     session!.replaceBytes(c, bytes);
     if (nodeExt(c) !== ext && !(ext === "jpg" && nodeExt(c) === "jpeg")) {
-      let nn = `${stemOf(c)}.${ext}`; if (session!.exists(nn)) nn = `${stemOf(c)}-${hex4()}.${ext}`;
-      session!.rename(c, nn); renameInBack(c, nn); d.references?.pageRenamed(c, nn);
+      const stem = stemOf(pathName(c));   // 同一层不带扩展名比重名：换扩展名不会撞上别人
+      session!.rename(c, `${stem}.${ext}`);
     }
     d.references?.pageChanged(session!.current()!);
     loadCurrentIntoEditor();

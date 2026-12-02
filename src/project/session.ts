@@ -10,7 +10,8 @@ import type { Component } from "./migrate/index.ts";
 /** 书级偏好（editor-state 里跟着书走、算正经改动的那几个键）；值 undefined = 删掉这个键（回到「跟默认走」）。 */
 export type EditorPrefsPatch = Partial<Pick<EditorState, "lineWidth" | "exportLineWidth" | "exportFont" | "font" | "exportCovers" | "exportEmbedText" | "exportBodyHeadings" | "advLines" | "advBackdrop">>;
 import { createNode, seedBook, setNodeText, link, unlink, setLinks, links as linksOf, renameNode, deleteNode, search, backlinks, resolveName, discard as discardNode, purge as purgeNode, createBytesNode, replaceNodeBytes, subtreeOrder, visibleOrder, visibleSubtreeOrder, isHidden as isHiddenNode, isHiddenInTree as isHiddenInTreeNode, hiddenAncestor as hiddenAncestorOf, setHidden as setHiddenNode,
-  inTree, treeParent, treeSiblings, treeChildren, treePath, dfsOrder, dfsPrev, dfsNext, moveUp, moveDown, reorderChildren, outdent, indent, detachToLinks, attachAfter, attachUnder, attachAtEnd, insertSibling, insertChild, exportSubtree, type NowFn } from "./graph.ts";
+  inTree, treeParent, treeSiblings, treeChildren, treePath, dfsOrder, dfsPrev, dfsNext, moveUp, moveDown, reorderChildren, outdent, indent, detachSubtree, attachAfter, attachUnder, attachAtEnd, insertSibling, insertChild, exportSubtree, isDiscardedPath, type NowFn, type BytesPlace } from "./graph.ts";
+import { pathDir, pathName, joinPath, pathKey } from "./page-path.ts";
 
 /** 参考窗目录的进出口（ADR-0016）：session 对目录零知识——保存前向宿主要一份，读到的整份由 mode 交出去。 */
 export interface ReferenceHooks {
@@ -102,9 +103,9 @@ export function createProjectSession(d: ProjectSessionDeps) {
   const remove = guard((target: string) => deleteNode(project, target));
   /** 修改锁（跟着作品进 graph.json）：切换 = 正经改动（标脏；调用方随即落盘/推云）。唯一不受锁挡的改动（解锁本身）；格式太新仍不许。 */
   function setReadOnly(v: boolean): void { if (readOnly) throw new Error("read-only project (format too new)"); if (project.readOnly === v) return; project.readOnly = v; touch(); }
-  /** 废弃（用户面 = 删除）：改名 `_废-`（前缀按界面语言给）+ 在树里连同子树出树、子节各自改名；不删字节。 */
+  /** 废弃（用户面 = 删除）：最上面那一页加前缀（按界面语言给）、连子树移出主干；里面的页名字不动；不删字节。 */
   const discard = guard((target: string, prefix: string, prefixes: readonly string[] = [prefix]) => discardNode(project, target, prefix, now, prefixes));
-  /** 彻底删除：只对带废弃前缀的页；删文件 + 指向它的 links 条目移除。返回被移除的入链来源。 */
+  /** 彻底删除：只对废弃的页；连它文件夹里的一起删。返回删掉的路径。 */
   const purge = guard((target: string, prefixes: readonly string[]) => purgeNode(project, target, prefixes));
   /** 断一条**入**边：from → 当前页（user 2026-09-10「显示入度的时候需要加一个删除入度边的功能」）。纯断边，不走「移出」的孤儿改名。 */
   const cutIncoming = guard((from: string) => { const src = resolveName(project, from); if (!src) return false; return unlink(project, src, requireCurrent(), now); });
@@ -115,8 +116,8 @@ export function createProjectSession(d: ProjectSessionDeps) {
   const treeIndent = guard((target: string) => indent(project, target));
   /** 整层重排：parent 的孩子（null = 顶层）换成 order 的顺序（拖拽 / 按名字排，v3.1.0）。顺序没变 → false。 */
   const treeReorder = guard((parent: string | null, order: readonly string[]) => reorderChildren(project, parent, order));
-  /** 移出树：x 连同子树出树，子树边降级成 links（结构不丢），不删、不改名。返回改成链接的页数；不在树里 → null。 */
-  const treeDetach = guard((target: string) => detachToLinks(project, target, now));
+  /** 移出主干：x 连同子树原样变成根下的另一棵树（不拆、不改名）。返回跟着走的子页数；不在主干上 → null。 */
+  const treeDetach = guard((target: string) => detachSubtree(project, target));
   /** 归档：散页（或树里别处的页，子树跟着走）放到 anchor 之后 / parent 之下 / 树末尾。 */
   const archiveAfter = guard((target: string, anchor: string) => attachAfter(project, target, anchor));
   const archiveUnder = guard((target: string, parent: string) => attachUnder(project, target, parent));
@@ -126,7 +127,7 @@ export function createProjectSession(d: ProjectSessionDeps) {
   const newChild = guard((newName: string) => { const r = insertChild(project, requireCurrent(), newName, now); project.editorState.last = r.name; return r; });
   // ── 图片页（2.1，ADR-0012/0013）：字节页 + 封面 ──
   /** 图片进门：减肥后的字节 → 新页（撞名 hex4）+ 当前页末尾长一条边。只管建页 + 一条边；放进树（兄弟 / 子节）由 mode.addImagePages 在上层用 archiveAfter / archiveUnder 挂（user 2026-09-10「加图片没说清楚是兄弟还是孩子」）。不跳转（UI 自己 jump）。返回最终名。 */
-  const addBytesPage = guard((pageName: string, bytes: Uint8Array) => { const from = requireCurrent(); const n = createBytesNode(project, pageName, bytes, now); link(project, from, n, { at: "bottom", now }); return n; });
+  const addBytesPage = guard((pageName: string, bytes: Uint8Array, place?: BytesPlace) => { const from = requireCurrent(); const n = createBytesNode(project, pageName, bytes, now, place); if (!place) link(project, from, n, { at: "bottom", now }); return n; });
   /** 替换图片：保名保边只换字节。 */
   const replaceBytes = guard((target: string, bytes: Uint8Array) => replaceNodeBytes(project, target, bytes, now));
   const currentBytes = (): Uint8Array | null => { const c = current(); return c ? (project.contents.get(c) ?? null) : null; };
@@ -153,6 +154,18 @@ export function createProjectSession(d: ProjectSessionDeps) {
   const backlinksOf = (target: string) => backlinks(project, target);
   const find = (q: string, limit = 50) => search(project, q, { limit, minChars: 1 });
   const exists = (target: string) => resolveName(project, target) != null;
+  /** target 所在的那一层里，newName 这个名字是不是被别的页占着（不带扩展名比；target 自己不算）。改名前问。 */
+  const siblingTaken = (target: string, newName: string): boolean => { const hit = resolveName(project, joinPath(pathDir(target), pathName(newName))); return hit != null && pathKey(hit) !== pathKey(target); };
+  /** 路径里任一段带废弃前缀 = 废弃的。 */
+  const isDiscarded = (target: string, prefixes: readonly string[]) => isDiscardedPath(target, prefixes);
+  /** 树操作记下的「谁的路径变了」：取走并清空（宿主的回退栈 / 参考窗跟着改）。 */
+  const drainMoved = (): { from: string; to: string }[] => project.moved.splice(0);
+  /** 这本书是从旧的平铺格式读进来的（null = 不是）；renamed 非空 = 有页在读进来时改了名，要问人。 */
+  const upgrade = () => project.upgrade;
+  /** 人没同意旧书升级时的改名 → 这一次只读打开、不写回。 */
+  function refuseUpgrade(): void { readOnly = true; dirty = false; }
+  /** 人同意了：升级后的样子算正经改动（下次落盘按新格式写）。 */
+  function acceptUpgrade(): void { if (project.upgrade) { project.upgrade = { ...project.upgrade, renamed: [] }; touch(); } }
   const pathOf = (target: string) => treePath(project, target);
   const isInTree = (target: string) => inTree(project, target);
   /** 一层的孩子（null = 顶层；不在树里 = []）。整层重排 / 按名字排取当前顺序用。 */
@@ -202,7 +215,7 @@ export function createProjectSession(d: ProjectSessionDeps) {
     current, currentText, setCurrentText, jump, spawn, addLink, removeLink, setLinksOrder, rename, remove, discard, purge, setReadOnly,
     cutIncoming, addBytesPage, replaceBytes, currentBytes, bytesOf, setThumbnail, thumbnail, coverPage,
     treeUp, treeDown, treeReorder, treeOutdent, treeIndent, treeDetach, archiveAfter, archiveUnder, archiveAtEnd, newSibling, newChild,
-    neighborhood, sidebar, backlinksOf, find, exists, pathOf, isInTree, treeChildrenOf, order, branchOrder, exportOrder, exportBranch, canMutate, setHidden, isHidden, isHiddenInTree, hiddenAncestor,
+    neighborhood, sidebar, backlinksOf, find, exists, siblingTaken, isDiscarded, drainMoved, upgrade, refuseUpgrade, acceptUpgrade, pathOf, isInTree, treeChildrenOf, order, branchOrder, exportOrder, exportBranch, canMutate, setHidden, isHidden, isHiddenInTree, hiddenAncestor,
   };
 }
 export type ProjectSession = ReturnType<typeof createProjectSession>;
