@@ -28,6 +28,7 @@ import "./project-fixtures.test.mjs";   // 2026-10-21 冻结样本语料
 import "./project-graph.test.mjs";
 import "./project-session.test.mjs";
 import "./project-naming.test.mjs";
+import "./page-path.test.mjs";   // 2026-12-01 页的身份 = 路径（契约 ai-docs/20261201-path-identity-contract.md）：路径的纯函数
 import "./page-date.test.mjs";
 import "./project-cadence.test.mjs";   // 2026-09-10 ADR-0015 书的落盘节律
 import "./z-index.test.mjs";
