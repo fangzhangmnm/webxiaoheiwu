@@ -253,6 +253,7 @@ export declare function createProjectMode(d: ProjectModeDeps): {
     newChild: (rawName: string) => boolean;
     treeMove: (target: string, op: "up" | "down" | "outdent" | "indent") => boolean;
     reorderChildren: (parent: string | null, order: readonly string[]) => boolean;
+    sortChildrenNatural: (parent: string | null) => boolean;
     sortChildrenByDate: (parent: string | null) => boolean;
     detachFromTree: (target: string) => boolean;
     archiveAfterCurrent: (target: string) => boolean;

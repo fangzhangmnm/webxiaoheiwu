@@ -280,11 +280,15 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
     }
     return li;
   }
-  /** 组标题。sortParent 给了（null = 顶层）= 右边一个「按日期排」（v3.1.1）。v3.1.0 的「按名字排」v3.1.2 撤（user 12-01「现在应该只有按日期排一个排序选项吧」：立项日期就在页名开头）。 */
+  /** 组标题。sortParent 给了（null = 顶层）= 右边「按名字排」「按日期排」两个钮。按名字排 v3.1.3 撤（user 12-01「现在应该只有按日期排一个排序选项吧」），v3.1.5 加回（user 12-02「WXHW 把按名字排序的功能加回来」）。 */
   const headerRow = (text: string, sortParent?: string | null) => {
     const li = document.createElement("li"); li.className = "edge-row header";
     const label = document.createElement("span"); label.textContent = text; li.appendChild(label);
     if (sortParent !== undefined) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "edge-sort"; b.textContent = t("edge.sortNatural"); b.title = t("edge.sortNaturalTip");   // 按名字排（v3.1.0；v3.1.5 加回）
+      b.disabled = !d.mode.canEdit();
+      b.addEventListener("click", () => { d.mode.sortChildrenNatural(sortParent); render(); });
+      li.appendChild(b);
       const bd = document.createElement("button"); bd.type = "button"; bd.className = "edge-sort"; bd.textContent = t("edge.sortDate"); bd.title = t("edge.sortDateTip");
       bd.disabled = !d.mode.canEdit();
       bd.addEventListener("click", () => { d.mode.sortChildrenByDate(sortParent); render(); });

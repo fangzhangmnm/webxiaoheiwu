@@ -19,7 +19,7 @@ import { replaceRange } from "../text-edit.ts";
 import { reportError } from "../error-badge.ts";
 import { parseDocName } from "../doc-model.ts";
 import { isValidNodeName, nodeKind, nodeExt, IMAGE_MIME, type NodeKind } from "./format.ts";
-import { nodeDisplayName } from "./naming.ts";
+import { nodeDisplayName, naturalCompare } from "./naming.ts";
 import { pathName } from "./page-path.ts";
 import { NameTakenError } from "./graph.ts";
 import { withPageDate, dateSortKey } from "./page-date.ts";
@@ -649,6 +649,15 @@ export function createProjectMode(d: ProjectModeDeps) {
     return true;
   }
   /** 一键按日期排：有立项日期的按它，没有的按修改时间那天；同一天保持原先后（稳定）。 */
+  /** 一键自然排序：parent 这一层按显示名（路径最后一段）排（数字 / 中文数字按大小，naming.naturalCompare；键相同保持原先后）。v3.1.3 撤、v3.1.5 加回。 */
+  function sortChildrenNatural(parent: string | null): boolean {
+    const s = session; if (!s) return false;
+    const cur = s.treeChildrenOf(parent);
+    if (cur.length < 2) { d.setStatus(t("edge.sortNoop")); return false; }
+    const ok = reorderChildren(parent, [...cur].sort(naturalCompare));
+    if (ok) d.setStatus(t("edge.sorted", { n: cur.length })); else if (canEdit()) d.setStatus(t("edge.sortNoop"));
+    return ok;
+  }
   function sortChildrenByDate(parent: string | null): boolean {
     const s = session; if (!s) return false;
     const cur = s.treeChildrenOf(parent);
@@ -749,7 +758,7 @@ export function createProjectMode(d: ProjectModeDeps) {
     active, canEdit, name, displayName, syncKind, stateText, home: () => home, session: () => session,
     encrypted: () => encrypted, locked: () => locked, unlock, toggleEncryption, readOnly: () => userReadOnly(), toggleReadOnly,
     openStore, openLocal, createInStore, abandonOpen, adoptName, close, flushLocal, pushNow, refreshIfClean, noteExternalEdit, pendingLocalSave: () => !!localTimer, lastPersistMs: () => lastPersistMs, forceWouldWrite,
-    jump, goBack, goForward, canGoBack: () => back.length > 0, canGoForward: () => forward.length > 0, prevPage, nextPage, neighborhood, spawnFromSelection, newNode, newSibling, newChild, treeMove, reorderChildren, sortChildrenByDate, detachFromTree, archiveAfterCurrent, archiveUnderCurrent, movePage, moveTargets, exportBranchText, commitEditor,
+    jump, goBack, goForward, canGoBack: () => back.length > 0, canGoForward: () => forward.length > 0, prevPage, nextPage, neighborhood, spawnFromSelection, newNode, newSibling, newChild, treeMove, reorderChildren, sortChildrenNatural, sortChildrenByDate, detachFromTree, archiveAfterCurrent, archiveUnderCurrent, movePage, moveTargets, exportBranchText, commitEditor,
     addLink, removeLink, moveLink, lastDetached: () => lastDetached, setPageDate, discardPage, lastDiscarded: () => lastDiscarded, subtreeCount, isDiscarded, purgePage, isInTree: (n: string) => session?.isInTree(n) ?? false, commitTitle, focusTitle, syncTitle, nodeNames: () => [...(session?.project.contents.keys() ?? [])],
     current: () => session?.current() ?? null, currentKind,
     cutIncoming, backlinksOfCurrent, backlinksOfPage, addImagePages, lastAdded: () => lastAdded, lastPlaced: () => lastPlaced, pageBytes, replaceImage, setThumbnail, thumbnail, coverPage, setHidden, isHidden, isHiddenInTree, hiddenAncestor,

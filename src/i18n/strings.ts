@@ -693,6 +693,10 @@ export const S = {
   "edge.movedEnd":          { zh: "已把「{name}」挪到书的末尾", en: "Moved “{name}” to the end of the book" },
   "edge.exportBranch":      { zh: "导出这一支…", en: "Export this branch…" },
   "edge.moveNoop":          { zh: "已经到头了，没动", en: "Already at the edge; nothing moved" },
+  "edge.sortNatural":       { zh: "按名字排", en: "Sort by name" },   // v3.1.0；v3.1.3 撤，v3.1.5 加回（user 12-02「WXHW 把按名字排序的功能加回来」）
+  "edge.sortNaturalTip":    { zh: "这一层按名字自然排序（2 在 10 前面，二在十前面）", en: "Sort this level by name, numbers by value (2 before 10)" },
+  "edge.sorted":            { zh: "已按名字排好 {n} 页", en: "Sorted {n} pages by name" },
+  "edge.sortNoop":          { zh: "已经是按名字排的，没动", en: "Already sorted by name; nothing moved" },
   "edge.sortDate":          { zh: "按日期排", en: "Sort by date" },   // v3.1.1
   "edge.sortDateTip":       { zh: "这一层按立项日期排（页名开头的日期）；没有立项日期的页按修改时间那天", en: "Sort this level by start date (the date at the front of the page name); pages without one use the day they were last modified" },
   "edge.sortedDate":        { zh: "已按日期排好 {n} 页", en: "Sorted {n} pages by date" },
