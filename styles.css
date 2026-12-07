@@ -90,9 +90,41 @@ body {
 /* 编辑器字体 = 书的属性（v2.3.26，user 2026-10-01「编辑器换字体 做，书的属性，导出默认跟随」）：body[data-font]。拼音字体（萌神，12 MB）选了才取；没到之前、和它没有的字，落回黑体。
    网页正文的排字自己会按词给多音字选读音（只有 canvas 不会），所以这里不用做任何标注。 */
 body[data-font="pinyin"] { --font-editor: "XHW Pinyin", "XHW Sans", var(--font-fallback); }
-/* 像素字体（v2.3.27，user 的 Mono8px：8×8 的格子）：字号要是 8 的整数倍才不糊——桌面基准 24px（3 格），手机 16px（2 格）。字号档不是 1 的时候会有点糊，认了。 */
-body[data-font="pixel"] { --font-editor: "XHW Pixel", "XHW Sans", var(--font-fallback); --editor-font-base: 24px; }
+/* 像素字体（v3.1.6 换成 TinyChinese：格子 6×8、汉字 5×7，每个字一格；v2.3.27 的 Mono8px 撤了）。格子的算法在 src/ui/pixel-grid.ts：
+   一个字像素 = 整数个物理像素，--editor-font（= 8 个字像素）和 --px-pad（文本框左右各垫的宽度，让一行正好整数格、字块居中）由 app.ts layoutPixelGrid 写；
+   --editor-font-base 只是「大概多大」的基准（桌面 24、手机 16），实际字号取最近的整数倍。缺字方框字体排在后面：没画的汉字显示方框、照样占一格。 */
+body[data-font="pixel"] {
+  --font-editor: "XHW Pixel", "XHW Pixel Tofu", "XHW Sans", var(--font-fallback); --editor-font-base: 24px;
+  /* 纸宽 = 每行格数 × 一格（0.75 个字号）+ 半格余量 + 两边留白 */
+  --box-max: calc(var(--target-chars) * var(--editor-font) * 0.75 + var(--editor-font) * 0.375 + 2 * var(--page-pad-x) + 8px);
+}
 @media (max-device-width: 499px), (max-device-height: 499px) { body[data-font="pixel"] { --editor-font-base: 16px; } }
+/* 按格子硬折：每个字后面都能断，空格不悬挂，不挤标点、不自动加空、不合字——文本框折出来的行和 pixel-grid.ts layoutRows 算的一模一样 */
+body[data-font="pixel"] .body {
+  white-space: break-spaces; line-break: anywhere; overflow-wrap: anywhere; word-break: break-all;
+  font-kerning: none; font-variant-ligatures: none; font-synthesis: none; font-feature-settings: normal; letter-spacing: 0; word-spacing: 0;
+  text-spacing-trim: space-all; text-autospace: no-autospace;
+  padding-left: var(--px-pad, 0px); padding-right: var(--px-pad, 0px);
+}
+body[data-font="pixel"] .child-toc { padding-left: var(--px-pad, 0px); padding-right: var(--px-pad, 0px); }   /* 子节目录和正文的字块左边对齐 */
+/* 章节名、子节目录：同一个字号、不加粗（合成的粗体会把点阵糊掉） */
+body[data-font="pixel"] .node-title { font-size: var(--editor-font); font-weight: 400; font-synthesis: none; }
+body[data-font="pixel"] .child-toc, body[data-font="pixel"] .adv-input, body[data-font="pixel"] .adv-prev-text { font-synthesis: none; font-kerning: none; }
+/* 正文由 src/ui/lcd.ts 画在文本框底下：文本框的字填成透明（光标、选区、输入法的下划线照旧用 color），一块块 canvas 住在 .lcd-layer 里 */
+.lcd-layer { position: relative; height: 0; flex: none; z-index: 0; pointer-events: none; overflow: hidden; }   /* 高度和负的下边距由 lcd.ts 写 */
+.lcd-layer[hidden] { display: none; }
+.lcd-layer canvas { position: absolute; left: var(--px-pad, 0px); display: block; }
+.body.lcd-ink { position: relative; z-index: 1; -webkit-text-fill-color: transparent; }
+.body.lcd-ink::placeholder { -webkit-text-fill-color: var(--ink-muted); }
+/* 液晶屏（body.lcd-screen = 像素字体 + 设置里开着）：纸变成屏——字模台主液晶屏的黄绿底、墨绿字，四周往里压暗；写字线不画（点阵自己就是格子）。
+   没亮的点和点之间的缝由 lcd.ts 画，颜色在那边（LCD_COLORS）。 */
+body.lcd-screen .page {
+  --bg: #B9C98A; --bg-1: #B9C98A; --ink: #1D2A12; --ink-soft: #1D2A12; --ink-muted: #5F6E3A; --quiet: #5F6E3A;
+  --accent: #1D2A12; --accent-strong: #1D2A12; --line: #A3B474; --line-strong: #8C9D60;
+  box-shadow: 0 16px 40px rgba(58, 40, 24, 0.12), inset 0 0 36px rgba(29, 42, 18, 0.30), inset 0 2px 8px rgba(29, 42, 18, 0.30);
+}
+body.lcd-screen.ruled-lines .page-body { background-image: none; }
+body.lcd-screen .body::selection { background: rgba(29, 42, 18, 0.22); }
 body[data-chars="14"] { --target-chars: 14; --editor-line-height: 1.9; }
 body[data-chars="28"] { --target-chars: 28; --editor-line-height: 1.6; }
 

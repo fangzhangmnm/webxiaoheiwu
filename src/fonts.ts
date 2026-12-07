@@ -3,7 +3,9 @@
 //            一份字节三处用：编辑器（FontFace，CSS `--font-editor` 第一位）、长图（canvas 认同一个 family）、PDF（ttf.ts 取子集嵌进去）。开机就装，不挡启动。
 //   pinyin = 萌神手写体（汉字头上带拼音的注音字体；user 2026-10-01「萌神拼音也vendor进去吧，导出的时候还蛮需要的」）。**只给导出用**（长图 / PDF），
 //            编辑器不用它；12 MB，选了才取、才装。
-//   pixel  = user 自己的 8×8 像素字体 Mono8px（2026-10-01 user「字体进」）。编辑器和导出都能选；0.45 MB，选了才取。
+//   pixel  = TinyChinese（user 自己画的 5×7 像素字体，格子 6×8，一直在更新；2026-12-07 user「小黑屋把原来的像素字体换成新的5x7像素字体…不应该留旧的」，
+//            取代 2026-10-01 进仓的 Mono8px）。编辑器和导出都能选；0.13 MB，选了才取。换新版 = node tools/pull-pixel-font.mjs。
+//            同时装一款缺字方框字体（XHW Pixel Tofu，0.6 KB）：排在它后面，没画的汉字显示方框、照样占一格，不换成别的字体。
 //   不留字节：装进文档那一路用完就放手；PDF 要字节时再取一次（SW / HTTP 缓存里有）。
 import { gunzipSync } from "../vendor/fflate/fflate.esm.js";
 
@@ -12,6 +14,11 @@ export type FontId = "sans" | "pinyin" | "pixel";
 export const FONT_FAMILY: Record<FontId, string> = { sans: "XHW Sans", pinyin: "XHW Pinyin", pixel: "XHW Pixel" };
 export const FONT_IDS: readonly FontId[] = ["sans", "pinyin", "pixel"];
 export const SANS_FAMILY = FONT_FAMILY.sans;
+/** 缺字方框字体的 family（只跟着像素字体装；CSS 和 canvas 的字体栈里排在像素字体后面）。 */
+export const PIXEL_TOFU_FAMILY = "XHW Pixel Tofu";
+async function loadTofuBytes(): Promise<Uint8Array | null> {
+  try { const r = await fetch("./vendor/fonts/pixel-tofu.woff2"); return r.ok ? new Uint8Array(await r.arrayBuffer()) : null; } catch { return null; }
+}
 
 async function gunzip(b: Uint8Array): Promise<Uint8Array> {
   if (typeof DecompressionStream !== "undefined") {
@@ -40,6 +47,10 @@ export function installFont(id: FontId): Promise<boolean> {
       try {
         const face = new FontFace(FONT_FAMILY[id], bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
         await face.load(); document.fonts.add(face);
+        if (id === "pixel") {   // 缺字方框跟着装；它没到，像素字体本身照样能用（没画的字落到黑体）
+          const tb = await loadTofuBytes();
+          if (tb) { const tofu = new FontFace(PIXEL_TOFU_FAMILY, tb.buffer.slice(tb.byteOffset, tb.byteOffset + tb.byteLength) as ArrayBuffer); await tofu.load(); document.fonts.add(tofu); }
+        }
         return true;
       } catch (e) { console.warn("[fonts] built-in font failed to load", id, e); return false; }
     })();
@@ -59,6 +70,10 @@ export async function installFontsInto(doc: Document): Promise<void> {
     try {
       const face = new W.FontFace(FONT_FAMILY[id], bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
       await face.load(); doc.fonts.add(face);
+      if (id === "pixel") {
+        const tb = await loadTofuBytes();
+        if (tb) { const tofu = new W.FontFace(PIXEL_TOFU_FAMILY, tb.buffer.slice(tb.byteOffset, tb.byteOffset + tb.byteLength) as ArrayBuffer); await tofu.load(); doc.fonts.add(tofu); }
+      }
     } catch (e) { console.warn("[fonts] font into mini window failed", id, e); }
   }
 }

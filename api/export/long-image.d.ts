@@ -31,7 +31,9 @@ export interface ExportTypeset {
     charsPerLine: number;
     pxPerChar: number;
     lineHeightRatio: number; /** 注音带（em）：加在行距上面的那一截——汉字照旧坐在线上、离行底不变，拼音往上长（2026-09-30 萌神对齐）。缺省 0。 */
-    rubyBand?: number;
+    rubyBand?: number; /** 一个字占几个字号宽。不给 = 1（汉字一格 = 一个字号）；像素字体（6×8 的格子，字号 = 8）= 0.75，而且每个字都一样宽。行宽 = 每行字数 × 字号 × 这个数。 */
+    charEm?: number; /** 字号只能是这个数的整数倍（长图用；像素字体 = 8：一个字像素要落在整数个图像素上，标题、页脚的小字也一样）。不给 = 不限。 */
+    pxStep?: number;
 }
 /** 像素/字定死（不是用户选项）：30 → 20 字/行 684 宽。 */
 export declare const PX_PER_CHAR = 30;

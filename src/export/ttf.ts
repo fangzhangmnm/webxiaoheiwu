@@ -20,6 +20,9 @@ export interface TtfFont {
   advance(gid: number): number;
   /** 字形墨迹框 [xMin, yMin, xMax, yMax]（字体单位）；空字形 → null。 */
   inkOf(gid: number): [number, number, number, number] | null;
+  /** 字形的轮廓：每条闭合轮廓一个数组 [x0, y0, x1, y1, …]（字体单位，只取点、当折线用）。空字形 → []；复合字形 → null（没实现）。
+   *  给像素字体取点阵用（src/ui/pixel-glyphs.ts）：那种字体的轮廓全是横平竖直的线段。 */
+  contours(gid: number): number[][] | null;
   /** 只留这些字形（外加 .notdef 与复合字形的部件）的 TTF。字形号不变。 */
   subset(gids: Iterable<number>): Uint8Array;
   /** 一串字 → 一串字形号（一个码点一个）。先查 cmap，再做 GSUB 的 `rclt`（上下文必换）——注音字体靠它按词给多音字选读音（「银行」的行 ≠ 「行走」的行）。
@@ -117,6 +120,23 @@ export function parseTtf(bytes: Uint8Array): TtfFont {
     const o = glyf.off + a; return [i16(bytes, o + 2), i16(bytes, o + 4), i16(bytes, o + 6), i16(bytes, o + 8)];
   };
 
+  const contours = (gid: number): number[][] | null => {
+    if (gid < 0 || gid >= numGlyphs) return [];
+    const [a, e] = span(gid); if (e - a < 10) return [];
+    let o = glyf.off + a; const nc = i16(bytes, o); if (nc < 0) return null; if (nc === 0) return [];
+    o += 10;
+    const ends: number[] = []; for (let i = 0; i < nc; i++) ends.push(u16(bytes, o + 2 * i));
+    o += 2 * nc; o += 2 + u16(bytes, o);   // 跳过指令
+    const np = ends[nc - 1]! + 1, flags = new Uint8Array(np);
+    for (let i = 0; i < np; ) { const f = bytes[o++]!; flags[i++] = f; if (f & 8) { let r = bytes[o++]!; while (r-- > 0 && i < np) flags[i++] = f; } }
+    const xs = new Array<number>(np), ys = new Array<number>(np);
+    let v = 0; for (let i = 0; i < np; i++) { const f = flags[i]!; if (f & 2) { const d = bytes[o++]!; v += f & 16 ? d : -d; } else if (!(f & 16)) { v += i16(bytes, o); o += 2; } xs[i] = v; }
+    v = 0; for (let i = 0; i < np; i++) { const f = flags[i]!; if (f & 4) { const d = bytes[o++]!; v += f & 32 ? d : -d; } else if (!(f & 32)) { v += i16(bytes, o); o += 2; } ys[i] = v; }
+    const out: number[][] = []; let start = 0;
+    for (const end of ends) { const c: number[] = []; for (let i = start; i <= end; i++) c.push(xs[i]!, ys[i]!); out.push(c); start = end + 1; }
+    return out;
+  };
+
   function subset(gids: Iterable<number>): Uint8Array {
     // 闭包：.notdef + 用到的 + 复合字形的部件（递归）
     const keep = new Set<number>([0]); const todo: number[] = [];
@@ -176,7 +196,7 @@ export function parseTtf(bytes: Uint8Array): TtfFont {
     return out;
   };
 
-  return { unitsPerEm, ascender, descender, capHeight, bbox, numGlyphs, psName, glyphId, advance, inkOf, subset, shape, annotate, contextual: !!rclt, shapeSkipped: rclt ? rclt.skipped : [] };
+  return { unitsPerEm, ascender, descender, capHeight, bbox, numGlyphs, psName, glyphId, advance, inkOf, contours, subset, shape, annotate, contextual: !!rclt, shapeSkipped: rclt ? rclt.skipped : [] };
 }
 
 // ── GSUB `rclt`（v2.3.21；created 2026-10-01 by Claude Fable 5.1）──────────────────────────────────────────────

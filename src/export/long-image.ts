@@ -22,7 +22,7 @@ export type LongImageSection =
 /** 编辑器贡献的「样子」（app 层从 computed style 量来）：字体栈、纸色 / 墨色、写字线颜色（null = 没开）。 */
 export interface LongImageLook { family: string; paper: string; ink: string; inkSoft: string; muted: string; rule: string | null; /** 子节目录那种链接色；不给 = 墨色 */ link?: string }
 /** 排版引擎的输入：每行几个字 + 像素/字 + 行距倍数。charsPerLine = 设置 → 行宽（user「导出跟编辑器的行宽走啊」），其余由档推出。 */
-export interface ExportTypeset { charsPerLine: number; pxPerChar: number; lineHeightRatio: number; /** 注音带（em）：加在行距上面的那一截——汉字照旧坐在线上、离行底不变，拼音往上长（2026-09-30 萌神对齐）。缺省 0。 */ rubyBand?: number }
+export interface ExportTypeset { charsPerLine: number; pxPerChar: number; lineHeightRatio: number; /** 注音带（em）：加在行距上面的那一截——汉字照旧坐在线上、离行底不变，拼音往上长（2026-09-30 萌神对齐）。缺省 0。 */ rubyBand?: number; /** 一个字占几个字号宽。不给 = 1（汉字一格 = 一个字号）；像素字体（6×8 的格子，字号 = 8）= 0.75，而且每个字都一样宽。行宽 = 每行字数 × 字号 × 这个数。 */ charEm?: number; /** 字号只能是这个数的整数倍（长图用；像素字体 = 8：一个字像素要落在整数个图像素上，标题、页脚的小字也一样）。不给 = 不限。 */ pxStep?: number }
 /** 像素/字定死（不是用户选项）：30 → 20 字/行 684 宽。 */
 export const PX_PER_CHAR = 30;
 /** 折行时带给注音字体的前后文长度（字）。 */
@@ -34,7 +34,7 @@ export const CHARS_PRESETS: readonly number[] = [14, 20, 28];
 const LINE_HEIGHT_BY_CHARS: Readonly<Record<number, number>> = { 14: 1.9, 20: 1.75, 28: 1.6 };
 export const typesetFor = (charsPerLine: number): ExportTypeset => ({ charsPerLine, pxPerChar: PX_PER_CHAR, lineHeightRatio: LINE_HEIGHT_BY_CHARS[charsPerLine] ?? 1.75 });
 /** 图宽 = 字数 × 像素/字 + 两边各 1.4 字。 */
-export const widthFor = (ts: ExportTypeset): number => Math.round(ts.charsPerLine * ts.pxPerChar) + 2 * Math.round(1.4 * ts.pxPerChar);
+export const widthFor = (ts: ExportTypeset): number => Math.round(ts.charsPerLine * ts.pxPerChar * (ts.charEm ?? 1)) + 2 * Math.round(1.4 * ts.pxPerChar);
 export interface LongImageSpec {
   title: string; date: string | null;
   cover: ImageRef | null;
@@ -131,10 +131,10 @@ export interface LongImageEstimateInput {
   sections: ({ kind: "text"; heading: string | null; text: string; toc?: { label: string }[] } | { kind: "image"; w: number; h: number })[];
 }
 export function estimateLongImageHeight(src: LongImageEstimateInput, typeset: ExportTypeset): { width: number; height: number } {
-  const F = typeset.pxPerChar, chars = typeset.charsPerLine, inner = Math.round(chars * F);
+  const F = typeset.pxPerChar, chars = typeset.charsPerLine, inner = Math.round(chars * F * (typeset.charEm ?? 1)), mono = typeset.charEm != null;
   const SIDE = Math.round(1.4 * F), TOP = Math.round(1.4 * F), BOTTOM = Math.round(1.1 * F), FOOT = Math.round(1.3 * F), W = inner + 2 * SIDE;
   const LH = Math.max(1, Math.round(F * typeset.lineHeightRatio)) + Math.round(F * (typeset.rubyBand ?? 0));
-  const cells = (t: string): number => { let n = 0; for (const ch of t) n += (ch.codePointAt(0)! >= 0x2e80 ? 1 : 0.5); return n; };
+  const cells = (t: string): number => { let n = 0; for (const ch of t) n += (mono || ch.codePointAt(0)! >= 0x2e80 ? 1 : 0.5); return n; };   // 像素字体每个字都占一格
   const linesOf = (t: string, width: number): number => Math.max(1, Math.ceil(cells(t) / Math.max(1, width) - 1e-9));
   const rows: { h: number; space: boolean }[] = []; const add = (h: number, space = false): void => { if (h > 0) rows.push({ h: Math.round(h), space }); };
   if (src.front && src.cover) { add(Math.min(Math.round(W * src.cover.h / src.cover.w), Math.round(W * 1.5))); add(40, true); }
@@ -155,15 +155,17 @@ export function estimateLongImageHeight(src: LongImageEstimateInput, typeset: Ex
 
 export function planLongImage(spec: LongImageSpec, m: TextMeasurer, opts: { maxSliceHeight?: number } = {}): LongImagePlan {
   const look = spec.look, F = spec.typeset.pxPerChar;
-  const inner = Math.round(spec.typeset.charsPerLine * F);   // 折行的尺子 = 字数 × 像素/字（汉字一字一格；拉丁字母约两个算一个）
+  const inner = Math.round(spec.typeset.charsPerLine * F * (spec.typeset.charEm ?? 1));   // 折行的尺子 = 字数 × 像素/字（汉字一字一格；拉丁字母约两个算一个）
   const SIDE = Math.round(1.4 * F), TOP = Math.round(1.4 * F), BOTTOM = Math.round(1.1 * F), FOOT = Math.round(1.3 * F);   // 边距 / 页脚以「字」为单位
   const W = inner + 2 * SIDE;
   const LHbase = Math.max(1, Math.round(F * spec.typeset.lineHeightRatio));
   const LH = LHbase + Math.round(F * (spec.typeset.rubyBand ?? 0));   // 注音带只往上加
   const body: TextStyle = { family: look.family, sizePx: F, color: look.inkSoft };
-  const head: TextStyle = { family: look.family, sizePx: F * 1.25, weight: 600, color: look.ink };
-  const titleStyle: TextStyle = { family: look.family, sizePx: F * 1.6, weight: 600, color: look.ink };
-  const small: TextStyle = { family: look.family, sizePx: Math.max(12, F * 0.6), color: look.muted };
+  const step = spec.typeset.pxStep ?? 0, sz = (v: number): number => (step > 0 ? Math.max(step, Math.round(v / step) * step) : v);   // 像素字体：字号落到 8 的整数倍
+  const bold = step > 0 ? {} : { weight: 600 };   // 像素字体不加粗（合成的粗体会把点阵糊掉）
+  const head: TextStyle = { family: look.family, sizePx: sz(F * 1.25), ...bold, color: look.ink };
+  const titleStyle: TextStyle = { family: look.family, sizePx: sz(F * 1.6), ...bold, color: look.ink };
+  const small: TextStyle = { family: look.family, sizePx: sz(Math.max(12, F * 0.6)), color: look.muted };
   const bodyM = m.ascent(body), headM = m.ascent(head), titleM = m.ascent(titleStyle), smallM = m.ascent(small);
   const baseline = (top: number, lh: number, met: { asc: number; desc: number }) => top + (lh - (met.asc + met.desc)) / 2 + met.asc;
   // 正文基线以**汉字墨迹**为准（user 2026-09-30「萌神的话字体高度要重新算」）：墨迹框在基准行高里上下居中、整体贴行底——换字体汉字位置不变，注音带在上面

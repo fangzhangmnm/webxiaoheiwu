@@ -28,7 +28,7 @@ import { nodeDisplayName } from "./project/naming.ts";
 import { packProject, emptyProject, nodeExt, nodeKind, readNodeText, IMAGE_MIME } from "./project/format.ts";
 import { decodeToRgba, encodePng, encodeJpeg, probeSize, createTextMeasurer, paintScene } from "./image/codec.ts";   // 导出图片页到剪贴板：非 PNG 经唯一 canvas 点转 PNG（剪贴板只认 PNG）；长图：量字宽 + 落像素
 import { parseTtf, NotTrueTypeError, type TtfFont } from "./export/ttf.ts";
-import { installSansFont, installFont, installFontsInto, loadFontBytes, FONT_FAMILY, FONT_IDS, type FontId } from "./fonts.ts";
+import { installSansFont, installFont, installFontsInto, loadFontBytes, FONT_FAMILY, FONT_IDS, PIXEL_TOFU_FAMILY, type FontId } from "./fonts.ts";
 import { createPip, pipSupported, type Pip } from "./pip.ts";
 import { embedTextPng, embedTextJpeg } from "./image/embed-text.ts";
 import { writePdf, jpegInfo, type PdfImage, type PdfStats } from "./export/pdf.ts";
@@ -67,6 +67,9 @@ import { createImeDock } from "./input/dock.ts";
 import type { MicKeyState } from "./input/soft-keyboard.ts";
 import { asTextField, type TextField } from "./input/field.ts";
 import { createPaper } from "./ui/paper.ts";
+import { pixelGrid, columnsFor, makeGridCheck, type PixelGrid } from "./ui/pixel-grid.ts";
+import { createPixelGlyphs, type PixelGlyphs } from "./ui/pixel-glyphs.ts";
+import { createLcd } from "./ui/lcd.ts";
 import { enableDragReorder } from "./ui/drag-reorder.ts";
 import { createAdvBox, type AdvBox } from "./adv/box.ts";
 import type { Split } from "./adv/paragraphs.ts";
@@ -484,7 +487,43 @@ const childToc = $("childToc"), childTocList = $("childTocList"), pageEl = docum
 let tocChildren: string[] = [];
 // 稿纸几何（行高 / 写字线 / 矮屏档）：src/ui/paper.ts。（「宽稿纸」档与 device-kv paperWidth 2026-09-30 撤了，user「加宽可以撤了」；旧值不读不删。）
 const dockHeightNow = (): number => parseFloat(document.documentElement.style.getPropertyValue("--dock-h")) || 0;
-const paper = createPaper({ page: pageEl, editor: editorEl, dockHeight: dockHeightNow, onChanged: () => syncBodyHeight() });
+// ── 像素字体的格子 + 液晶屏（v3.1.6，user 2026-12-07「小黑屋把原来的像素字体换成新的5x7像素字体」「液晶屏的效果看一下怎么做」）：
+//   格子的算法 = ui/pixel-grid.ts（一个字像素 = 整数个物理像素；字号、行高、一行几格都从它出），正文由 ui/lcd.ts 按物理像素画，文本框的字填成透明、只管光标 / 选区 / 输入法。
+//   这里只做接线：每次量稿纸之前（paper 的 beforeMeasure）把字号和右边垫的宽度写进 CSS；点阵从解析好的像素字体里取。
+let pixelNow: PixelGrid | null = null, pixelCols = 1;
+let pixelGlyphs: PixelGlyphs | null = null, pixelCheck: ((text: string) => string | null) | null = null;
+function layoutPixelGrid(): void {
+  if (document.body.dataset.font !== "pixel") {
+    if (pixelNow) { pixelNow = null; document.body.style.removeProperty("--editor-font"); pageEl.style.removeProperty("--px-pad"); }
+    return;
+  }
+  const view = editorEl.ownerDocument.defaultView ?? window, bcs = getComputedStyle(document.body);
+  const g = pixelGrid({
+    dpr: view.devicePixelRatio || 1,
+    basePx: parseFloat(bcs.getPropertyValue("--editor-font-base")) || 24,
+    scale: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--font-scale")) || 1,
+    lineRatio: parseFloat(bcs.getPropertyValue("--editor-line-height")) || 1.75,
+  });
+  document.body.style.setProperty("--editor-font", `${g.fontCss}px`);
+  const { cols, padRight } = columnsFor(editorEl.clientWidth, g.cellCss);   // clientWidth 含左右垫的宽度：就是文本框的整宽
+  pageEl.style.setProperty("--px-pad", `${Math.floor((padRight / 2) * 64) / 64}px`);   // 多出来的宽度左右各垫一半，字块居中
+  pixelNow = g; pixelCols = cols;
+}
+/** 液晶屏的样子（黄绿底、没亮的点、点之间的缝）：只在像素字体下有；设置里的开关 = synced prefs `lcdScreen`，缺 = 开。 */
+const lcdScreenPref = (): boolean => prefs.getItem<boolean>("lcdScreen") !== false;
+const lcd = createLcd({
+  textarea: editorEl, scroller: () => scroller(),
+  grid: () => pixelNow, cols: () => pixelCols, glyphs: () => pixelGlyphs,
+  check: (text) => (pixelCheck ? pixelCheck(text) : null),
+  dots: () => document.body.classList.contains("lcd-screen"),
+  inkColor: () => getComputedStyle(editorEl).color,
+  onMode: (on, reason, detail) => {
+    if (on) return;
+    if (reason === "char") setStatus(t("lcd.fallbackChar", { char: detail ?? "" }));
+    else if (reason === "rows") setStatus(t("lcd.fallbackRows"));
+  },
+});
+const paper = createPaper({ page: pageEl, editor: editorEl, dockHeight: dockHeightNow, onChanged: () => syncBodyHeight(), beforeMeasure: layoutPixelGrid, lineHeightOverride: () => pixelNow?.lineCss ?? null });
 // 内置字体（兜底，src/fonts.ts）：不挡启动——没到之前 CSS 落到系统字体，到了浏览器自己重排，这里把稿纸几何重量一遍。探针等它用 __xhw.fontReady。
 const fontReady: Promise<boolean> = installSansFont().then((ok) => { if (ok) { try { titleFitKey = ""; fitTitle(); paper.refresh(); syncBodyHeight(); } catch (e) { reportError(e, "log"); } } return ok; });
 /** 正文框高度 = 内容行数 × 行高（量的是看不见的孪生框，paper.contentHeight），子节目录 = (1 + 子节数) × 行高紧跟其后——一切都是整行，
@@ -511,8 +550,10 @@ function syncBodyHeight(): void {
   paper.alignTop(pageBody);
   const lh = paper.lineHeight();
   bodyLen = editorEl.value.length;
-  const h = `${Math.max(1, Math.round(paper.contentHeight() / lh)) * lh}px`;
+  const rowsNow = Math.max(1, Math.round(paper.contentHeight() / lh));
+  const h = `${rowsNow * lh}px`;
   if (editorEl.style.height !== h) editorEl.style.height = h;
+  lcd.sync(rowsNow);   // 像素字体：把正文画出来；顺手核对它排的行数和文本框实际的行数
   childToc.hidden = !(tocChildren.length > 0 && project.active());
   syncAdvHeight(lh);
 }
@@ -593,7 +634,7 @@ function syncBodyHeightOnInput(): void {
   const lh = paper.lineHeight(), sh = editorEl.scrollHeight;
   if (sh > editorEl.clientHeight + 0.5) editorEl.style.height = `${Math.max(1, Math.round(sh / lh)) * lh}px`;
 }
-editorEl.addEventListener("input", () => { syncBodyHeightOnInput(); followCaret(); });   // 末尾续写：正文长一行目录跟着下一行；光标行不在可见区就把纸滚过去
+editorEl.addEventListener("input", () => { syncBodyHeightOnInput(); lcd.sync(); followCaret(); });   // 末尾续写：正文长一行目录跟着下一行；光标行不在可见区就把纸滚过去
 window.addEventListener("resize", () => { paper.refresh(); syncBodyHeight(); followCaret(); });   // 键盘 / 转屏 / 缩放改了容器高度与设备像素比
 /** 「点一下」而不是「按下」（v2.1.34，user 2026-09-30「滚动浏览的时候不应该触发软键盘」）：手指落下就给焦点的话，划纸面滚动也会把软键盘叫出来。
  *  按下记位置，抬起时没怎么动（< 10px、< 600 ms）才算点。鼠标照旧按下即算（没有滚动手势）。 */
@@ -661,12 +702,13 @@ function setExportChars(n: number): void {
   if (s) project.setBookPrefs({ exportLineWidth: follow ? undefined : { charsPerLine: n } });   // 书的属性：标脏、走落盘节律（F-23）
   else draftExportChars = follow ? null : n;
 }
-const currentTypeset = (): ExportTypeset => typesetFor(exportCharsPref());
+/** 导出排版：像素字体每个字都是 0.75 个字号宽（PDF 和长图都按这个算行宽）。draftExportFont 在下面声明，所以这里是函数不是常量。 */
+function currentTypeset(): ExportTypeset { const ts = typesetFor(exportCharsPref()); return exportFontPref() === "pixel" ? { ...ts, charEm: PIXEL_CHAR_EM } : ts; }
 // ── 导出字体（v2.3.21，user 2026-10-01「萌神拼音也vendor进去吧，导出的时候还蛮需要的（需要导出和编辑分开配置吗？）」）：
 //   编辑器永远是黑体，不给选；**只有导出**（长图 / PDF）可以换成萌神拼音（汉字头上带拼音）。和导出行宽同一套：导出面板里选，记进这本书 editor-state 的 `exportFont`
 //   （没有 = 黑体；算正经改动、标脏——2026-10-21 F-23），txt 稿只记到这次打开为止。拼音字体 12 MB，选了、真要导出时才取。
-/** 像素字体画进长图时一个字多少像素：8×8 的格子 × 4（30 不是 8 的倍数，会糊）。图宽跟着变（20 字档 730）。 */
-const PIXEL_FONT_PX = 32;
+/** 像素字体画进长图时的字号：一个字像素 = 4 个图像素 → 字号 32（8 的倍数才不糊）、一格宽 24。一个字只占 0.75 个字号宽（6×8 的格子），行宽按格子算（ExportTypeset.charEm）。 */
+const PIXEL_FONT_PX = 32, PIXEL_CHAR_EM = 0.75;
 let draftExportFont: FontId | null = null;
 //   v2.3.26：导出**默认跟编辑器的字体走**（editorFontPref）；在导出面板另选了才分开，选回和编辑器一样的那一款 = 撤掉另选（同导出行宽）。
 const asFontId = (v: unknown): FontId | null => (typeof v === "string" && (FONT_IDS as readonly string[]).includes(v) ? (v as FontId) : null);
@@ -802,8 +844,8 @@ function scopeStats(scope: LongImageScope): { cjk: number; en: number; pages: nu
   const img = estimateLongImageHeight({ title: src.coverTitle ?? src.title, date: src.date, front: src.front, cover: src.cover ? dim(src.cover) : null, sections: src.items.map((it) => (it.kind === "text" ? it : { kind: "image" as const, ...dim(it.bytes) })) }, longImageTypeset());
   return { cjk, en, pages, images, pdfPages: estimatePdfPages(src.items, currentTypeset(), src.front), img };
 }
-/** 长图用的排版：像素字体一个字 32 像素（8 的倍数才不糊），别的 30。 */
-function longImageTypeset(): ExportTypeset { return exportFontPref() === "pixel" ? { ...currentTypeset(), pxPerChar: PIXEL_FONT_PX } : currentTypeset(); }
+/** 长图用的排版：像素字体字号 32（8 的倍数才不糊），别的 30。 */
+function longImageTypeset(): ExportTypeset { return exportFontPref() === "pixel" ? { ...currentTypeset(), pxPerChar: PIXEL_FONT_PX, pxStep: 8 } : currentTypeset(); }
 /** 这份东西的纯文字：正文页按顺序拼，页与页之间空一行（「复制文字」和嵌进长图的是同一份）。 */
 function plainTextOf(src: ExportSource): string {
   return src.items.flatMap((it) => (it.kind === "text" ? [it.text.replace(/\s+$/, "")] : [])).join("\n\n") + "\n";
@@ -851,7 +893,7 @@ function editorLook(): LongImageLook {
   return {
     family: cs.fontFamily,
     paper: pg.backgroundColor || "#fff", ink: v("--ink", "#1b1b1b"), inkSoft: cs.color || "#222222", muted: v("--ink-muted", "#888888"),
-    rule: document.body.classList.contains("ruled-lines") ? v("--line", "#d8d2c4") : null,
+    rule: document.body.classList.contains("ruled-lines") && !document.body.classList.contains("lcd-screen") ? v("--line", "#d8d2c4") : null,   // 液晶屏开着时编辑器里不画写字线，导出也不画
     link: resolveCssColor(v("--accent-strong", "#7a3d14"), "#7a3d14"),   // 子节目录的链接色（styles.css .child-toc-row）；变量里是 color-mix()，先让浏览器算成具体的颜色（PDF 那边只认具体的）
   };
 }
@@ -908,7 +950,7 @@ async function collectLongImage(scope: LongImageScope): Promise<LongImageSpec | 
   const sections: LongImageSection[] = [];
   for (const it of src.items) sections.push(it.kind === "text" ? it : { kind: "image", heading: null, image: await imageRef(it.bytes) });
   const look = editorLook(); const fid = exportFontPref(); const custom = fid === "sans" ? null : await builtinFont(fid);
-  look.family = `"${FONT_FAMILY[fid]}", "${FONT_FAMILY.sans}", ${look.family}`;   // 导出的字体不看编辑器此刻是哪一款（导出可以另选）；这款字体里没有的字落回黑体 / 系统字体
+  look.family = `"${FONT_FAMILY[fid]}", ${fid === "pixel" ? `"${PIXEL_TOFU_FAMILY}", ` : ""}"${FONT_FAMILY.sans}", ${look.family}`;   // 导出的字体不看编辑器此刻是哪一款（导出可以另选）；这款字体里没有的字落回黑体 / 系统字体
   const pin = custom && custom.font.contextual ? custom : null;   // 注音字体（按词选读音）才要标注
   // canvas 画字不做「按词选读音」那一步（实测）→ 用自己的排字结果把读音写成变体选择符，canvas 认这个
   const ctxOf = pin ? { annotate: (before: string, line: string, after: string): string => pin.font.annotate(line, before, after) } : {};
@@ -2129,10 +2171,27 @@ function applyEditorFont(id: FontId): void {
     const sel = opt.dataset.font === id; opt.classList.toggle("is-selected", sel);
     const input = opt.querySelector("input"); if (input) input.checked = sel;
   }
+  applyLcdScreen();
   const relayout = (): void => { titleFitKey = ""; fitTitle(); paper.refresh(); syncBodyHeight(); };
   relayout();
-  if (id !== "sans") void installFont(id).then((ok) => { if (ok) relayout(); else setStatus(t("export.fontFailed"), { error: true }); });
+  if (id !== "sans") void installFont(id).then(async (ok) => {
+    if (!ok) { setStatus(t("export.fontFailed"), { error: true }); return; }
+    if (id === "pixel" && !pixelGlyphs) {   // 液晶屏要的点阵：从同一份字体的轮廓里取（解析好的字体和 PDF 导出共用）
+      const f = await builtinFont("pixel");
+      if (f) { pixelGlyphs = createPixelGlyphs(f.font); pixelCheck = makeGridCheck(pixelGlyphs.has); }
+    }
+    relayout();
+  });
 }
+/** 液晶屏开关落到 body 上（只有像素字体时才有这个 class）；设置里那一行只在像素字体时露。 */
+function applyLcdScreen(): void {
+  const pixel = document.body.dataset.font === "pixel", onNow = lcdScreenPref();
+  document.body.classList.toggle("lcd-screen", pixel && onNow);
+  lcdScreenToggle.checked = onNow; lcdScreenRow.hidden = !pixel;
+}
+const lcdScreenToggle = $<HTMLInputElement>("lcdScreenToggle"), lcdScreenRow = $("lcdScreenRow");
+lcdScreenToggle.addEventListener("change", () => { prefs.setItem("lcdScreen", lcdScreenToggle.checked); applyLcdScreen(); paper.refresh(); syncBodyHeight(); });
+prefs.onChange("lcdScreen", () => { applyLcdScreen(); paper.refresh(); syncBodyHeight(); });
 function syncEditorFont(): void { const id = editorFontPref(); if (document.body.dataset.font !== id) applyEditorFont(id); }
 $("editorFontPicker").addEventListener("change", (event) => {
   const v = asFontId((event.target as HTMLInputElement | null)?.value); if (!v) return;

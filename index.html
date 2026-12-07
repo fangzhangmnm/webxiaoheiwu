@@ -412,7 +412,12 @@
               <span data-i18n="ui.reading.fontPixel">像素</span>
             </label>
           </div>
-          <p class="reading-mode-hint" data-i18n="ui.reading.fontHint">字体也跟书走；导出默认用同一款（导出面板里可以另选）。拼音 12 MB、像素 0.5 MB，选了才取。</p>
+          <p class="reading-mode-hint" data-i18n="ui.reading.fontHint">字体也跟书走；导出默认用同一款（导出面板里可以另选）。拼音 12 MB、像素 0.1 MB，选了才取。像素字体是 5×7 的 TinyChinese 内测版，还没画完，缺的字显示成方框。</p>
+          <!-- 液晶屏（v3.1.6，user 2026-12-07）：只在像素字体时露；跟人走（synced prefs lcdScreen，缺 = 开） -->
+          <label class="voice-config-toggle" id="lcdScreenRow" hidden>
+            <input type="checkbox" id="lcdScreenToggle" checked />
+            <span data-i18n="ui.reading.lcd">像素字体用液晶屏显示</span>
+          </label>
           <!-- 收起页名开头的日期（v3.1.1，user 2026-12-01）：只管侧栏 / 子节目录的显示；跟人走（synced prefs hideDatePrefix，缺 = 开） -->
           <label class="voice-config-toggle">
             <input type="checkbox" id="hideDatePrefixToggle" checked />
@@ -638,7 +643,7 @@
 
         <details class="settings-section">
           <summary class="settings-section-title" data-i18n="ui.sec.maintenance">维护</summary>
-          <p class="voice-config-hint" data-i18n="ui.font.credit">正文字体：思源黑体（Noto Sans SC）© Adobe，SIL OFL 1.1。拼音字体：萌神手写体 © 萌神 PROJECT / LXGW，SIL OFL 1.1。像素字体：Mono8px（fangzhangmnm 整理；汉字取自观致 8px，观致基于美咲フォント），可自由使用、修改、再分发。许可证全文随 app 附带（vendor/fonts/）。</p>
+          <p class="voice-config-hint" data-i18n="ui.font.credit">正文字体：思源黑体（Noto Sans SC）© Adobe，SIL OFL 1.1。拼音字体：萌神手写体 © 萌神 PROJECT / LXGW，SIL OFL 1.1。像素字体：TinyChinese 内测版，汉字由作者自己画；没画的字借 k6x8（© 門真なむ，littlelimit.net，可自由使用、修改、再发布）。许可证全文随 app 附带（vendor/fonts/）。</p>
           <div class="settings-row">
             <button class="auth-action" id="forceUpdateButton" type="button" data-i18n="ui.forceUpdate">强制更新（清缓存重启）</button>
           </div>
@@ -691,6 +696,6 @@
     <wp-reference-window id="referenceWindow" no-cloud></wp-reference-window>
     <input type="file" id="referenceFileInput" accept="image/*,text/plain,.txt,.md" multiple hidden />
 
-    <script type="module" src="./dist/xiaoheiwu-03754b44cd80.mjs"></script>
+    <script type="module" src="./dist/xiaoheiwu-d6641d8a4869.mjs"></script>
   </body>
 </html>

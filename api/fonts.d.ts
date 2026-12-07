@@ -3,6 +3,8 @@ export type FontId = "sans" | "pinyin" | "pixel";
 export declare const FONT_FAMILY: Record<FontId, string>;
 export declare const FONT_IDS: readonly FontId[];
 export declare const SANS_FAMILY: string;
+/** 缺字方框字体的 family（只跟着像素字体装；CSS 和 canvas 的字体栈里排在像素字体后面）。 */
+export declare const PIXEL_TOFU_FAMILY = "XHW Pixel Tofu";
 /** 取字体字节（TTF）。拿不到（文件不在 / 离线且没缓存）→ null。每次调用都重新取——调用方自己决定留不留。 */
 export declare function loadFontBytes(id: FontId): Promise<Uint8Array | null>;
 /** 把字体装进文档。每款只做一次；装好 → true，拿不到 / 浏览器不支持 → false（装失败的下次调用会重试）。 */

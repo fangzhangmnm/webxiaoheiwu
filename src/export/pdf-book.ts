@@ -57,7 +57,7 @@ export const PDF_MARGIN_EM = { side: 2.2, top: 2.4, bottom: 2.6 } as const;
 /** 这一档的页面几何（pt）与每页行数。纯算术，不要字体。 */
 export function pdfPageGeometry(typeset: ExportTypeset): { w: number; h: number; side: number; top: number; bottom: number; lineHeight: number; linesPerPage: number } {
   const F = PDF_FONT_PT, r1 = (v: number): number => Math.round(v * 10) / 10;
-  const side = r1(PDF_MARGIN_EM.side * F), w = r1(typeset.charsPerLine * F + 2 * side), h = r1(w * PDF_PAGE_RATIO);
+  const side = r1(PDF_MARGIN_EM.side * F), w = r1(typeset.charsPerLine * F * (typeset.charEm ?? 1) + 2 * side), h = r1(w * PDF_PAGE_RATIO);
   const top = r1(PDF_MARGIN_EM.top * F), bottom = r1(PDF_MARGIN_EM.bottom * F);
   const lineHeight = F * (typeset.lineHeightRatio + (typeset.rubyBand ?? 0));
   const linesPerPage = Math.max(1, Math.floor((h - top - bottom - F) / lineHeight + 1e-6) + 1);
@@ -97,7 +97,8 @@ export function fontMeasurer(font: TtfFont): TextMeasurer {
  *  纯汉字的稿子和真排出来一样；夹英文、避头尾会差一点，所以界面上写「约」。 */
 export function estimatePdfPages(sections: { kind: "text" | "image"; heading?: string | null; text?: string; toc?: { label: string }[] }[], typeset: ExportTypeset, front: boolean): number {
   const per = pdfPageGeometry(typeset).linesPerPage, chars = typeset.charsPerLine;
-  const cells = (t: string): number => { let n = 0; for (const ch of t) n += (ch.codePointAt(0)! >= 0x2e80 ? 1 : 0.5); return n; };
+  const mono = typeset.charEm != null;   // 像素字体每个字都占一格
+  const cells = (t: string): number => { let n = 0; for (const ch of t) n += (mono || ch.codePointAt(0)! >= 0x2e80 ? 1 : 0.5); return n; };
   const linesOf = (t: string, width: number): number => Math.max(1, Math.ceil(cells(t) / Math.max(1, width) - 1e-9));
   let pages = front ? 1 : 0;
   for (const sec of sections) {
@@ -114,7 +115,7 @@ export function estimatePdfPages(sections: { kind: "text" | "image"; heading?: s
 
 export function planPdfBook(spec: PdfBookSpec): PdfBookPlan {
   const { font, look } = spec; const m = fontMeasurer(font);
-  const F = PDF_FONT_PT, inner = spec.typeset.charsPerLine * F, geo = pdfPageGeometry(spec.typeset);
+  const F = PDF_FONT_PT, inner = spec.typeset.charsPerLine * F * (spec.typeset.charEm ?? 1), geo = pdfPageGeometry(spec.typeset);
   const W = geo.w, H = geo.h, SIDE = geo.side, TOP = geo.top, bodyBottom = H - geo.bottom;
   const LHbase = F * spec.typeset.lineHeightRatio, LH = geo.lineHeight;
   const HALF_LEAD = (LH - F) / 2;   // 行盒里字上下各半个行间；一页的头一行把上半个行间让给天头、末一行把下半个让给地脚（版心高 = (行数 − 1) × 行距 + 1 字）

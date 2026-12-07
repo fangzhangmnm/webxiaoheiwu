@@ -3,6 +3,10 @@ export interface PaperDeps {
     editor: HTMLTextAreaElement;
     /** 屏幕底部被输入法那一块占掉的高度（px）。 */
     dockHeight(): number;
+    /** 量之前先调一次（像素字体在这里把字号、每行几格落到格子上；别的字体不用给）。 */
+    beforeMeasure?(): void;
+    /** 行高由外面定（像素字体：整数个字像素，不一定是整数 CSS 像素）→ 返回那个数；照常自己算 → null。 */
+    lineHeightOverride?(): number | null;
     /** 几何变了（行高 / 线位 / 矮屏档）：纸面上的件要重排。 */
     onChanged(): void;
 }

@@ -421,8 +421,20 @@ export declare const S: {
         readonly en: "Pixel";
     };
     readonly "ui.reading.fontHint": {
-        readonly zh: "字体也跟书走；导出默认用同一款（导出面板里可以另选）。拼音 12 MB、像素 0.5 MB，选了才取。";
-        readonly en: "The font is saved with the book; exports use the same one by default (the export sheet can pick another). Pinyin is 12 MB and pixel 0.5 MB, fetched only when chosen.";
+        readonly zh: "字体也跟书走；导出默认用同一款（导出面板里可以另选）。拼音 12 MB、像素 0.1 MB，选了才取。像素字体是 5×7 的 TinyChinese 内测版，还没画完，缺的字显示成方框。";
+        readonly en: "The font is saved with the book; exports use the same one by default (the export sheet can pick another). Pinyin is 12 MB and pixel 0.1 MB, fetched only when chosen. The pixel font is a TinyChinese beta with 5×7 glyphs; it is not finished, so missing characters show as boxes.";
+    };
+    readonly "ui.reading.lcd": {
+        readonly zh: "像素字体用液晶屏显示";
+        readonly en: "Show the pixel font on an LCD screen";
+    };
+    readonly "lcd.fallbackChar": {
+        readonly zh: "这一页有像素字体排不进格子的字符「{char}」，先按普通方式显示。";
+        readonly en: "This page has a character the pixel grid cannot place (\"{char}\"); showing it the ordinary way for now.";
+    };
+    readonly "lcd.fallbackRows": {
+        readonly zh: "像素格子和文本框排出来的行数对不上，这一页先按普通方式显示。";
+        readonly en: "The pixel grid and the text box disagree on the line count; showing this page the ordinary way for now.";
     };
     readonly "ui.reading.advLines": {
         readonly zh: "逐段的框几行高";
@@ -753,8 +765,8 @@ export declare const S: {
         readonly en: "Model source (any mirror; bytes are verified on arrival)";
     };
     readonly "ui.font.credit": {
-        readonly zh: "正文字体：思源黑体（Noto Sans SC）© Adobe，SIL OFL 1.1。拼音字体：萌神手写体 © 萌神 PROJECT / LXGW，SIL OFL 1.1。像素字体：Mono8px（fangzhangmnm 整理；汉字取自观致 8px，观致基于美咲フォント），可自由使用、修改、再分发。许可证全文随 app 附带（vendor/fonts/）。";
-        readonly en: "Body font: Noto Sans SC (Source Han Sans) © Adobe, SIL OFL 1.1. Pinyin font: Mengshen-Handwritten © mengshen project / LXGW, SIL OFL 1.1. Pixel font: Mono8px (assembled by fangzhangmnm; hanzi from GuanZhi 8px, itself based on Misaki), free to use, modify and redistribute. Full license texts ship with the app (vendor/fonts/).";
+        readonly zh: "正文字体：思源黑体（Noto Sans SC）© Adobe，SIL OFL 1.1。拼音字体：萌神手写体 © 萌神 PROJECT / LXGW，SIL OFL 1.1。像素字体：TinyChinese 内测版，汉字由作者自己画；没画的字借 k6x8（© 門真なむ，littlelimit.net，可自由使用、修改、再发布）。许可证全文随 app 附带（vendor/fonts/）。";
+        readonly en: "Body font: Noto Sans SC (Source Han Sans) © Adobe, SIL OFL 1.1. Pinyin font: Mengshen-Handwritten © mengshen project / LXGW, SIL OFL 1.1. Pixel font: TinyChinese beta, Chinese glyphs drawn by the author; others borrowed from k6x8 (© Kadoma Namu, littlelimit.net, free to use, modify and redistribute). Full license texts ship with the app (vendor/fonts/).";
     };
     readonly "ui.sec.maintenance": {
         readonly zh: "维护";
@@ -2849,8 +2861,8 @@ export declare const S: {
         readonly en: "Pixel";
     };
     readonly "export.fontLoading": {
-        readonly zh: "取字体（拼音 12 MB、像素 0.5 MB，取过就不用再取）…";
-        readonly en: "Fetching the font (pinyin 12 MB, pixel 0.5 MB; cached afterwards)…";
+        readonly zh: "取字体（拼音 12 MB、像素 0.1 MB，取过就不用再取）…";
+        readonly en: "Fetching the font (pinyin 12 MB, pixel 0.1 MB; cached afterwards)…";
     };
     readonly "export.fontFailed": {
         readonly zh: "字体没取到：第一次用要联网";

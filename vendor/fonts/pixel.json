@@ -1,0 +1,54 @@
+{
+  "font": "TinyChinese",
+  "version": "0.1.4",
+  "sourceCommit": "3ea5165",
+  "build": [
+    "TinyChinese 0.1.4",
+    "导出：data/glyphs/tinychinese-glyphs-20261206-2324.json",
+    "sha256：20f6ee1c92864ef9ae6288819bcbebfe0613ab37e3e183343bdeaef65ea84c46",
+    "字形：3513（画的 2754，k6x8 759），借字形的码位 0",
+    "3500 字表：收 3090，缺 410",
+    "符号缺 86",
+    "自检：3513 个码位 8 像素逐像素一致",
+    "TTF 415 KB，WOFF2 81 KB，缺字方框 WOFF2 0.6 KB"
+  ],
+  "files": {
+    "pixel.ttf.gz": {
+      "bytes": 132116,
+      "sha256": "06ca25322d81b3492e89eab878ecba82d91c8504ece552744c58f5c1000230ac",
+      "from": "dist/TinyChinese.ttf",
+      "fromSha256": "3d0b13ba7cf3ec02466f2020b63cb5a24b31b264c0444d3c1a264eb9ed3c418f"
+    },
+    "pixel-tofu.woff2": {
+      "bytes": 632,
+      "sha256": "fe1f3da1c7015faecbee18725d555bdaca6f8fabf135439761e0c28cfdaa4328",
+      "from": "dist/TinyChinese-Tofu.woff2"
+    }
+  },
+  "tofuRanges": [
+    [
+      "2E80",
+      "2FDF"
+    ],
+    [
+      "3000",
+      "303F"
+    ],
+    [
+      "3400",
+      "4DBF"
+    ],
+    [
+      "4E00",
+      "9FFF"
+    ],
+    [
+      "F900",
+      "FAFF"
+    ],
+    [
+      "FF00",
+      "FFEF"
+    ]
+  ]
+}

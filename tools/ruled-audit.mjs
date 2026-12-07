@@ -88,7 +88,7 @@ async function measure({ w, h, dpr, mode, scale, shot, book = false, scroll = 0,
 // 字号绝对（v2.3.17，user 2026-10-01「字号应该是绝对的，不是相对于行宽的」）：字号 = 设备基准（22；屏短边 < 500 → 16）× 字号档，不看行宽；
 //   每行字数 = 行宽档，不看字号档（屏够宽时）；屏不够宽 → 少排几个字（fit < 档），字号不变。
 function sizeCheck(c, box) {
-  const scr = c.screen ?? { width: c.w, height: c.h }; const base = Math.min(scr.width, scr.height) < 500 ? 16 : c.font === "pixel" ? 24 : 22, want = base * Number(c.scale);
+  const scr = c.screen ?? { width: c.w, height: c.h }; const base = Math.min(scr.width, scr.height) < 500 ? 16 : c.font === "pixel" ? 24 : 22, want = c.font === "pixel" ? 8 * Math.max(1, Math.round(base * Number(c.scale) * c.dpr / 8)) / c.dpr : base * Number(c.scale);   // 像素字体：字号落到整数个物理像素的 8 倍（v3.1.6）
   const pad = Math.min(32, Math.max(18, c.w * 0.035));   // styles.css --page-pad-x
   const roomy = c.w >= c.mode * want + 2 * pad + 8;   // 纸宽上限放得进屏 → 行宽必须严格（手机也一样：user 2026-10-01「不超屏幕范围的话我希望手机也是严格行宽。现在14档普通字变成15了」「20档也变成21」）
   const okFont = Math.abs(box.font - want) < 0.06, okFit = roomy ? box.fit === c.mode : box.fit <= c.mode && box.fit >= 1;

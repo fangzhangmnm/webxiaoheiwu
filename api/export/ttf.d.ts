@@ -14,6 +14,9 @@ export interface TtfFont {
     advance(gid: number): number;
     /** 字形墨迹框 [xMin, yMin, xMax, yMax]（字体单位）；空字形 → null。 */
     inkOf(gid: number): [number, number, number, number] | null;
+    /** 字形的轮廓：每条闭合轮廓一个数组 [x0, y0, x1, y1, …]（字体单位，只取点、当折线用）。空字形 → []；复合字形 → null（没实现）。
+     *  给像素字体取点阵用（src/ui/pixel-glyphs.ts）：那种字体的轮廓全是横平竖直的线段。 */
+    contours(gid: number): number[][] | null;
     /** 只留这些字形（外加 .notdef 与复合字形的部件）的 TTF。字形号不变。 */
     subset(gids: Iterable<number>): Uint8Array;
     /** 一串字 → 一串字形号（一个码点一个）。先查 cmap，再做 GSUB 的 `rclt`（上下文必换）——注音字体靠它按词给多音字选读音（「银行」的行 ≠ 「行走」的行）。
