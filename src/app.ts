@@ -67,7 +67,7 @@ import { createImeDock } from "./input/dock.ts";
 import type { MicKeyState } from "./input/soft-keyboard.ts";
 import { asTextField, type TextField } from "./input/field.ts";
 import { createPaper } from "./ui/paper.ts";
-import { pixelGrid, columnsFor, makeGridCheck, type PixelGrid } from "./ui/pixel-grid.ts";
+import { pixelGrid, columnsFor, makeGridCheck, PIXEL_LINE_DOTS, type PixelGrid } from "./ui/pixel-grid.ts";
 import { createPixelGlyphs, type PixelGlyphs } from "./ui/pixel-glyphs.ts";
 import { createLcd } from "./ui/lcd.ts";
 import { enableDragReorder } from "./ui/drag-reorder.ts";
@@ -494,7 +494,7 @@ let pixelNow: PixelGrid | null = null, pixelCols = 1;
 let pixelGlyphs: PixelGlyphs | null = null, pixelCheck: ((text: string) => string | null) | null = null;
 function layoutPixelGrid(): void {
   if (document.body.dataset.font !== "pixel") {
-    if (pixelNow) { pixelNow = null; document.body.style.removeProperty("--editor-font"); pageEl.style.removeProperty("--px-pad"); }
+    if (pixelNow) { pixelNow = null; document.body.style.removeProperty("--editor-font"); pageEl.style.removeProperty("--px-pad"); alignPixelTitle(); }
     return;
   }
   const view = editorEl.ownerDocument.defaultView ?? window, bcs = getComputedStyle(document.body);
@@ -502,12 +502,34 @@ function layoutPixelGrid(): void {
     dpr: view.devicePixelRatio || 1,
     basePx: parseFloat(bcs.getPropertyValue("--editor-font-base")) || 24,
     scale: parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--font-scale")) || 1,
-    lineRatio: parseFloat(bcs.getPropertyValue("--editor-line-height")) || 1.75,
+    lineDots: PIXEL_LINE_DOTS[Number(document.body.dataset.chars)] ?? 10,
   });
   document.body.style.setProperty("--editor-font", `${g.fontCss}px`);
   const { cols, padRight } = columnsFor(editorEl.clientWidth, g.cellCss);   // clientWidth 含左右垫的宽度：就是文本框的整宽
   pageEl.style.setProperty("--px-pad", `${Math.floor((padRight / 2) * 64) / 64}px`);   // 多出来的宽度左右各垫一半，字块居中
   pixelNow = g; pixelCols = cols;
+  alignPixelTitle();
+}
+/** 章节名对齐正文的格子（user 2026-12-07「标题的对齐和液晶效果也记得做」）：不让浏览器按像素居中（左右剩奇数格时会错开半个字、点阵对不上），
+ *  改成左对齐、左边空 ⌊(一行格数 − 字数) / 2⌋ 格——格子从正文第一格那条线算起；章节名框两边有上一页 / 下一页的钮，放不下就从框里第一个整格开始排。
+ *  算出来的左右垫宽写在章节名框上，框里一行几格给它那一份液晶层用。 */
+let titleCols = 1, titleLead = 0;
+function alignPixelTitle(): void {
+  const el = document.getElementById("nodeTitle") as HTMLTextAreaElement | null; if (!el) return;
+  const g = pixelNow;
+  if (!g || el.getClientRects().length === 0) { el.style.removeProperty("padding-left"); el.style.removeProperty("padding-right"); titleLead = 0; return; }
+  el.style.paddingLeft = "0px"; el.style.paddingRight = "0px";
+  const er = editorEl.getBoundingClientRect(), tr = el.getBoundingClientRect();
+  const x0 = er.left + editorEl.clientLeft + (parseFloat(getComputedStyle(editorEl).paddingLeft) || 0), cell = g.cellCss;
+  const first = Math.ceil((tr.left - x0) / cell - 1e-6), last = Math.floor((tr.right - x0) / cell + 1e-6);   // 框里能放下的整格 [first, last)
+  const n = Array.from(el.value || el.placeholder).length;
+  let start = first;
+  if (n <= last - first) start = Math.min(last - n, Math.max(first, Math.floor((pixelCols - n) / 2)));
+  const padL = Math.max(0, x0 + start * cell - tr.left);
+  const { cols, padRight } = columnsFor(tr.width - padL, cell);
+  el.style.paddingLeft = `${Math.floor(padL * 64) / 64}px`; el.style.paddingRight = `${padRight}px`;
+  titleCols = cols; titleLead = start - first;   // 字左边那几格（框里第一个整格到字之间）液晶层照样画没亮的点
+  if (cols > last - start) titleCols = Math.max(1, last - start);
 }
 /** 液晶屏的样子（黄绿底、没亮的点、点之间的缝）：只在像素字体下有；设置里的开关 = synced prefs `lcdScreen`，缺 = 开。 */
 const lcdScreenPref = (): boolean => prefs.getItem<boolean>("lcdScreen") !== false;
@@ -516,7 +538,7 @@ const lcd = createLcd({
   grid: () => pixelNow, cols: () => pixelCols, glyphs: () => pixelGlyphs,
   check: (text) => (pixelCheck ? pixelCheck(text) : null),
   dots: () => document.body.classList.contains("lcd-screen"),
-  inkColor: () => getComputedStyle(editorEl).color,
+  inkColor: () => getComputedStyle(editorEl).color, paperColor: () => getComputedStyle(pageEl).backgroundColor,
   onMode: (on, reason, detail) => {
     if (on) return;
     if (reason === "char") setStatus(t("lcd.fallbackChar", { char: detail ?? "" }));
@@ -530,12 +552,21 @@ const fontReady: Promise<boolean> = installSansFont().then((ok) => { if (ok) { t
  *  所以目录的每一行都坐在稿纸的线上（v2.1.17，user 2026-09-29「章后面的超链接我也想做成就像文字一样就在线上的」）。图片页正文框藏着、目录照露。 */
 /** 章节名框随内容长高（v2.1.30，user 2026-09-30「也自动加行？」「自动加行同意」）：单行起步的 textarea，量 scrollHeight 落成高度，再重算纸面（alignTop 把正文上沿补到整像素，别绕开）。 */
 const nodeTitleEl = $<HTMLTextAreaElement>("nodeTitle");
+/** 章节名也用液晶层画（user 2026-12-07「标题的对齐和液晶效果也记得做」）；排不进格子时不出声，照常由浏览器排字。 */
+const titleLcd = createLcd({
+  textarea: nodeTitleEl, scroller: () => scroller(),
+  grid: () => pixelNow, cols: () => titleCols, lead: () => titleLead, glyphs: () => pixelGlyphs,
+  check: (text) => (pixelCheck ? pixelCheck(text) : null),
+  dots: () => document.body.classList.contains("lcd-screen"),
+  inkColor: () => getComputedStyle(nodeTitleEl).color, paperColor: () => getComputedStyle(pageEl).backgroundColor,
+});
 let titleFitKey = "";
 function fitTitle(): void {
   // 值和宽度都没变就别量（v2.1.32）：每次本地落盘都会 syncTitle → 这里；量高度要先把框压到 0 再复原，Chrome 的 scroll anchoring 把这一缩一长
   //   算成「正文上方的东西变了」——缩时 scrollTop 被夹在 0，长回来却加上去，打字时页面每 200 ms 往下走一截（user 2026-09-30「打字的时候为什么页面会往下滚」）。
   //   字号也进判据（v2.3.18）：改字号档时值和宽度可以都不变（手机上纸宽受屏限制），框却留着旧字号的高度 → 大字被裁、小字留空（user 2026-10-01「超大字的情况下标题行被裁了」）。
-  const key = `${nodeTitleEl.value}\u0000${nodeTitleEl.clientWidth}\u0000${getComputedStyle(nodeTitleEl).fontSize}`;
+  alignPixelTitle();   // 像素字体：字数变了，左边空几格跟着变
+  const key = `${nodeTitleEl.value}\u0000${nodeTitleEl.clientWidth}\u0000${getComputedStyle(nodeTitleEl).fontSize}\u0000${nodeTitleEl.style.paddingLeft}`;
   if (key === titleFitKey) return;
   titleFitKey = key;
   const keep = sheet.scrollTop;   // 真要量的时候也把滚动位置锁住，量完放回
@@ -554,6 +585,7 @@ function syncBodyHeight(): void {
   const h = `${rowsNow * lh}px`;
   if (editorEl.style.height !== h) editorEl.style.height = h;
   lcd.sync(rowsNow);   // 像素字体：把正文画出来；顺手核对它排的行数和文本框实际的行数
+  titleLcd.sync(pixelNow ? Math.max(1, Math.round(nodeTitleEl.clientHeight / pixelNow.lineCss)) : undefined);
   childToc.hidden = !(tocChildren.length > 0 && project.active());
   syncAdvHeight(lh);
 }
@@ -2188,8 +2220,29 @@ function applyLcdScreen(): void {
   const pixel = document.body.dataset.font === "pixel", onNow = lcdScreenPref();
   document.body.classList.toggle("lcd-screen", pixel && onNow);
   lcdScreenToggle.checked = onNow; lcdScreenRow.hidden = !pixel;
+  // 和当前模式无关的选项藏起来（user 2026-12-07「不relevant的选项在不同模式里面可以隐藏」）：液晶屏开着时不画写字线
+  const ruledRow = document.getElementById("ruledLinesToggle")?.closest("label"); if (ruledRow) ruledRow.hidden = pixel && onNow;
 }
 const lcdScreenToggle = $<HTMLInputElement>("lcdScreenToggle"), lcdScreenRow = $("lcdScreenRow");
+// ── 配色：白天 / 夜间 / 跟系统（v3.1.7，user 2026-12-07「昼夜在哪里」）。夜间配色 v0.2.1 就在 styles.css 里预留了（:root[data-theme="night"] / "auto"），一直没有入口。
+//   跟设备走（device-kv `theme`：night / auto；没有 = 白天，和以前一样）。小窗由 pip.ts 抄 html 上的 data-theme。
+type ThemePref = "day" | "night" | "auto";
+const themePref = (): ThemePref => { const v = deviceKvGet("theme"); return v === "night" || v === "auto" ? v : "day"; };
+function applyTheme(v: ThemePref): void {
+  if (v === "day") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v;
+  for (const opt of document.querySelectorAll<HTMLElement>("#themePicker .reading-mode-option")) {
+    const on = opt.dataset.theme === v; opt.classList.toggle("is-selected", on);
+    const input = opt.querySelector("input"); if (input) input.checked = on;
+  }
+  if (pixelNow) { paper.refresh(); syncBodyHeight(); }   // 液晶屏关着时像素字的颜色跟纸色走：重画
+}
+$("themePicker").addEventListener("change", (event) => {
+  const v = (event.target as HTMLInputElement | null)?.value;
+  if (v !== "day" && v !== "night" && v !== "auto") return;
+  deviceKvSet("theme", v === "day" ? null : v); applyTheme(v);
+});
+applyTheme(themePref());
+window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", () => { if (themePref() === "auto" && pixelNow) { paper.refresh(); syncBodyHeight(); } });
 lcdScreenToggle.addEventListener("change", () => { prefs.setItem("lcdScreen", lcdScreenToggle.checked); applyLcdScreen(); paper.refresh(); syncBodyHeight(); });
 prefs.onChange("lcdScreen", () => { applyLcdScreen(); paper.refresh(); syncBodyHeight(); });
 function syncEditorFont(): void { const id = editorFontPref(); if (document.body.dataset.font !== id) applyEditorFont(id); }

@@ -60,6 +60,7 @@ export function createPaper(d: PaperDeps): Paper {
 
   function refresh(): void {
     d.beforeMeasure?.();
+    lastText = null;   // 量正文高度的缓存作废：字体 / 字号 / 垫宽变了而字和宽没变时，旧的行数不能再用（v3.1.7：书打开时像素字体还没装好，按旧字体量的行数被留下了）
     const availH = window.innerHeight - d.dockHeight();
     const nextShort = availH <= SHORT_MAX_HEIGHT;
     let changed = false;

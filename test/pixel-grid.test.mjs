@@ -3,23 +3,24 @@ import { readFileSync, existsSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import assert from "node:assert/strict";
 import { describe, it } from "./runner.mjs";
-import { pixelGrid, columnsFor, layoutRows, makeGridCheck } from "../src/ui/pixel-grid.ts";
+import { pixelGrid, columnsFor, layoutRows, layoutRowsAt, makeGridCheck, PIXEL_LINE_DOTS } from "../src/ui/pixel-grid.ts";
 import { createPixelGlyphs, TOFU_ROWS } from "../src/ui/pixel-glyphs.ts";
 import { parseTtf } from "../src/export/ttf.ts";
 
 describe("ui/pixel-grid", () => {
-  it("一个字像素 = 整数个物理像素；字号 = 8k ÷ 像素比；行高是偶数个字像素", () => {
-    for (const dpr of [1, 1.25, 1.5, 1.75, 2, 3]) for (const scale of [0.85, 1, 1.15, 1.3, 1.5]) for (const ratio of [1.6, 1.75, 1.9]) {
-      const g = pixelGrid({ dpr, basePx: 24, scale, lineRatio: ratio });
+  it("一个字像素 = 整数个物理像素；字号 = 8k ÷ 像素比；行高 = 每档的点数", () => {
+    for (const dpr of [1, 1.25, 1.5, 1.75, 2, 3]) for (const scale of [0.85, 1, 1.15, 1.3, 1.5]) for (const dots of Object.values(PIXEL_LINE_DOTS)) {
+      const g = pixelGrid({ dpr, basePx: 24, scale, lineDots: dots });
       assert.ok(Number.isInteger(g.k) && g.k >= 1);
       assert.ok(Math.abs(g.fontCss * dpr - 8 * g.k) < 1e-9 && Math.abs(g.cellCss * dpr - 6 * g.k) < 1e-9);
-      assert.ok(g.lineDots % 2 === 0 && g.lineDots >= 8);
+      assert.equal(g.lineDots, dots);
       assert.ok(Math.abs(g.lineCss * dpr - g.lineDots * g.k) < dpr / 64);   // 行高取到 1/64 CSS px
       assert.equal(g.lineCss * 64, Math.round(g.lineCss * 64));
     }
-    assert.deepEqual([1.6, 1.75, 1.9].map((r) => pixelGrid({ dpr: 1, basePx: 24, scale: 1, lineRatio: r }).lineDots), [12, 14, 16]);
-    assert.equal(pixelGrid({ dpr: 1.75, basePx: 24, scale: 1, lineRatio: 1.75 }).k, 5);
-    assert.equal(pixelGrid({ dpr: 2, basePx: 16, scale: 1, lineRatio: 1.75 }).k, 4);
+    assert.deepEqual(PIXEL_LINE_DOTS, { 28: 9, 20: 10, 14: 12 });
+    assert.equal(pixelGrid({ dpr: 1, basePx: 24, scale: 1, lineDots: 3 }).lineDots, 8);   // 不比字矮
+    assert.equal(pixelGrid({ dpr: 1.75, basePx: 24, scale: 1, lineDots: 10 }).k, 5);
+    assert.equal(pixelGrid({ dpr: 2, basePx: 16, scale: 1, lineDots: 10 }).k, 4);
   });
   it("一行几格：留半格余量，垫掉的宽度不为负", () => {
     assert.deepEqual(columnsFor(20 * 18 + 9, 18), { cols: 20, padRight: 0 });
@@ -33,6 +34,8 @@ describe("ui/pixel-grid", () => {
     assert.deepEqual(layoutRows("abcd\n\nef\n", 4), ["abcd", "", "ef", ""]);
     assert.deepEqual(layoutRows("a 。b，c", 3), ["a 。", "b，c"]);   // 不避头尾、空格不悬挂
     assert.deepEqual(layoutRows("a\u{20000}bc", 2), ["a\u{20000}", "bc"]);
+    assert.deepEqual(layoutRowsAt("abcde\n\nf", 2), { rows: ["ab", "cd", "e", "", "f"], starts: [0, 2, 4, 6, 7] });   // 每行在原文里的起点（光标、选区按它找格）
+    assert.deepEqual(layoutRowsAt("a\u{20000}bc", 2).starts, [0, 3]);
   });
   it("占不占一格：字体里有的、缺字方框盖住的 = 占；表情、谚文、制表符 = 不占，返回头一个", () => {
     const check = makeGridCheck((cp) => cp === 0x41 || cp === 0x20);

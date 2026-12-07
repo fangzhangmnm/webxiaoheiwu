@@ -382,7 +382,24 @@
         </details>
 
         <details class="settings-section" id="readingModeSection">
-          <summary class="settings-section-title" data-i18n="ui.sec.reading">行宽</summary>
+          <summary class="settings-section-title" data-i18n="ui.sec.reading">显示</summary>
+          <!-- 配色（v3.1.7，user 2026-12-07「昼夜在哪里」）：跟设备走（device-kv theme） -->
+          <div class="settings-sublabel" data-i18n="ui.theme">配色</div>
+          <div class="reading-mode-picker" id="themePicker" role="radiogroup" aria-label="配色" data-i18n-aria="ui.theme">
+            <label class="reading-mode-option is-selected" data-theme="day">
+              <input type="radio" name="theme" value="day" checked />
+              <span data-i18n="ui.theme.day">白天</span>
+            </label>
+            <label class="reading-mode-option" data-theme="night">
+              <input type="radio" name="theme" value="night" />
+              <span data-i18n="ui.theme.night">夜间</span>
+            </label>
+            <label class="reading-mode-option" data-theme="auto">
+              <input type="radio" name="theme" value="auto" />
+              <span data-i18n="ui.theme.auto">跟系统</span>
+            </label>
+          </div>
+          <div class="settings-sublabel" data-i18n="ui.reading.charsLabel">行宽</div>
           <div class="reading-mode-picker" id="readingModePicker" role="radiogroup">
             <label class="reading-mode-option" data-chars="14">
               <input type="radio" name="charsPerLine" value="14" />
@@ -398,6 +415,7 @@
             </label>
           </div>
           <p class="reading-mode-hint" id="readingModeHint" data-i18n="ui.reading.hint">只管一行最多放几个字，行距跟着走；字多大只看「字号」，两者互不相干。屏幕放不下时一行少排几个字，不缩字。14 = 诗 / 小故事 / 自律篇幅，20 = 高考作文格，28 = 纸书。</p>
+          <div class="settings-sublabel" data-i18n="ui.reading.font">字体</div>
           <div class="reading-mode-picker" id="editorFontPicker" role="radiogroup" aria-label="字体" data-i18n-aria="ui.reading.font">
             <label class="reading-mode-option is-selected" data-font="sans">
               <input type="radio" name="editorFont" value="sans" checked />
@@ -696,6 +714,6 @@
     <wp-reference-window id="referenceWindow" no-cloud></wp-reference-window>
     <input type="file" id="referenceFileInput" accept="image/*,text/plain,.txt,.md" multiple hidden />
 
-    <script type="module" src="./dist/xiaoheiwu-d6641d8a4869.mjs"></script>
+    <script type="module" src="./dist/xiaoheiwu-85cb89fed238.mjs"></script>
   </body>
 </html>

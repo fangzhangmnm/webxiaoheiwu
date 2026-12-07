@@ -107,15 +107,25 @@ body[data-font="pixel"] .body {
   padding-left: var(--px-pad, 0px); padding-right: var(--px-pad, 0px);
 }
 body[data-font="pixel"] .child-toc { padding-left: var(--px-pad, 0px); padding-right: var(--px-pad, 0px); }   /* 子节目录和正文的字块左边对齐 */
-/* 章节名、子节目录：同一个字号、不加粗（合成的粗体会把点阵糊掉） */
-body[data-font="pixel"] .node-title { font-size: var(--editor-font); font-weight: 400; font-synthesis: none; }
+/* 章节名：同一个字号、不加粗（合成的粗体会把点阵糊掉）、行高同正文；左对齐 + 左右垫宽由 app.ts alignPixelTitle 写（对齐正文的格子），也按格子硬折 */
+body[data-font="pixel"] .node-title {
+  font-size: var(--editor-font); font-weight: 400; font-synthesis: none; line-height: var(--editor-lh); text-align: left;
+  white-space: break-spaces; line-break: anywhere; overflow-wrap: anywhere; word-break: break-all; font-kerning: none; font-variant-ligatures: none; letter-spacing: 0;
+}
 body[data-font="pixel"] .child-toc, body[data-font="pixel"] .adv-input, body[data-font="pixel"] .adv-prev-text { font-synthesis: none; font-kerning: none; }
-/* 正文由 src/ui/lcd.ts 画在文本框底下：文本框的字填成透明（光标、选区、输入法的下划线照旧用 color），一块块 canvas 住在 .lcd-layer 里 */
-.lcd-layer { position: relative; height: 0; flex: none; z-index: 0; pointer-events: none; overflow: hidden; }   /* 高度和负的下边距由 lcd.ts 写 */
+/* 字由 src/ui/lcd.ts 画（正文、章节名各一份）：文本框的字、光标、选区色都填成透明（输入法组字的下划线照旧用 color）；
+   .lcd-layer 是 .page 里绝对定位的盒子，位置和宽高由 lcd.ts 写，一块块 canvas 和光标住在里面 */
+.lcd-layer { position: absolute; z-index: 0; pointer-events: none; overflow: hidden; contain: strict; }   /* 里面的光标、画布怎么变都不牵动纸的排版 */
 .lcd-layer[hidden] { display: none; }
-.lcd-layer canvas { position: absolute; left: var(--px-pad, 0px); display: block; }
-.body.lcd-ink { position: relative; z-index: 1; -webkit-text-fill-color: transparent; }
-.body.lcd-ink::placeholder { -webkit-text-fill-color: var(--ink-muted); }
+.lcd-layer canvas { position: absolute; left: 0; display: block; }
+.lcd-layer .lcd-caret[hidden] { display: none; }
+.lcd-caret.blink-a { animation: lcd-blink-a 1.06s steps(1, end) infinite; }   /* 1602 的光标：亮半秒、灭半秒；挪了换另一个同样的动画，从亮着开始 */
+.lcd-caret.blink-b { animation: lcd-blink-b 1.06s steps(1, end) infinite; }
+@keyframes lcd-blink-a { 50% { opacity: 0; } }
+@keyframes lcd-blink-b { 50% { opacity: 0; } }
+textarea.lcd-ink { position: relative; z-index: 1; -webkit-text-fill-color: transparent; caret-color: transparent; }
+textarea.lcd-ink::selection { background: transparent; -webkit-text-fill-color: transparent; }
+textarea.lcd-ink::placeholder { -webkit-text-fill-color: var(--ink-muted); }
 /* 液晶屏（body.lcd-screen = 像素字体 + 设置里开着）：纸变成屏——字模台主液晶屏的黄绿底、墨绿字，四周往里压暗；写字线不画（点阵自己就是格子）。
    没亮的点和点之间的缝由 lcd.ts 画，颜色在那边（LCD_COLORS）。 */
 body.lcd-screen .page {
@@ -124,7 +134,6 @@ body.lcd-screen .page {
   box-shadow: 0 16px 40px rgba(58, 40, 24, 0.12), inset 0 0 36px rgba(29, 42, 18, 0.30), inset 0 2px 8px rgba(29, 42, 18, 0.30);
 }
 body.lcd-screen.ruled-lines .page-body { background-image: none; }
-body.lcd-screen .body::selection { background: rgba(29, 42, 18, 0.22); }
 body[data-chars="14"] { --target-chars: 14; --editor-line-height: 1.9; }
 body[data-chars="28"] { --target-chars: 28; --editor-line-height: 1.6; }
 
@@ -801,6 +810,9 @@ html:has(> body.pip-body) { overflow: hidden; height: 100%; }   /* 挡住 body �
   gap: 10px;
 }
 
+.voice-config-toggle[hidden] { display: none; }
+.settings-sublabel { display: block; margin: 12px 0 6px; font-size: 12px; color: var(--ink-muted); }   /* 「显示」一节里每组按钮上面的小标题（v3.1.7） */
+.settings-sublabel:first-of-type { margin-top: 4px; }
 .voice-config-toggle {
   display: inline-flex;
   align-items: center;

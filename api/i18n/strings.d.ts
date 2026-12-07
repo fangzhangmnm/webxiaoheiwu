@@ -389,8 +389,28 @@ export declare const S: {
         readonly en: "Language";
     };
     readonly "ui.sec.reading": {
+        readonly zh: "显示";
+        readonly en: "Display";
+    };
+    readonly "ui.theme": {
+        readonly zh: "配色";
+        readonly en: "Colors";
+    };
+    readonly "ui.reading.charsLabel": {
         readonly zh: "行宽";
         readonly en: "Line width";
+    };
+    readonly "ui.theme.day": {
+        readonly zh: "白天";
+        readonly en: "Day";
+    };
+    readonly "ui.theme.night": {
+        readonly zh: "夜间";
+        readonly en: "Night";
+    };
+    readonly "ui.theme.auto": {
+        readonly zh: "跟系统";
+        readonly en: "System";
     };
     readonly "ui.reading.chars14": {
         readonly zh: "每行 14 字";

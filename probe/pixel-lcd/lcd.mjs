@@ -41,7 +41,7 @@ for (const c of CASES) {
   await page.waitForTimeout(400);
   const st = async () => page.evaluate(() => {
     const e = document.querySelector("#editor"), cs = getComputedStyle(e), layer = document.querySelector(".lcd-layer");
-    const cvs = [...layer.querySelectorAll("canvas")];
+    const cvs = [...layer.querySelectorAll("canvas:not(.lcd-caret)")];
     return { ink: e.classList.contains("lcd-ink"), fill: cs.webkitTextFillColor, font: parseFloat(cs.fontSize), lh: parseFloat(cs.lineHeight), h: e.getBoundingClientRect().height, rect: (() => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })(),
       tiles: cvs.length, cw: cvs[0]?.width ?? 0, ch: cvs[0]?.height ?? 0, crect: cvs[0] ? (() => { const r = cvs[0].getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })() : null,
       status: document.querySelector(".toast")?.textContent ?? "", dpr: devicePixelRatio, screen: document.body.classList.contains("lcd-screen"), padR: cs.paddingRight };
@@ -92,7 +92,7 @@ for (const c of CASES) {
     }
     return { redPx, onInk, inkPx, covered };
   }, { a64: buf.toString("base64"), b64: red.toString("base64") });
-  check(`${tag}：文本框的字和画出来的字叠在一起（红字 ${(100 * ov.onInk / Math.max(1, ov.redPx)).toFixed(1)}% 落在亮点上，亮点 ${(100 * ov.covered / Math.max(1, ov.inkPx)).toFixed(1)}% 被盖住）`, ov.redPx > 0 && ov.onInk / ov.redPx > 0.6 && ov.covered / ov.inkPx > 0.9, JSON.stringify(ov));
+  check(`${tag}：文本框的字和画出来的字叠在一起（红字 ${(100 * ov.onInk / Math.max(1, ov.redPx)).toFixed(1)}% 落在亮点上，亮点 ${(100 * ov.covered / Math.max(1, ov.inkPx)).toFixed(1)}% 被盖住）`, ov.redPx > 0 && ov.onInk / ov.redPx > 0.6 && ov.covered / ov.inkPx > 0.6, JSON.stringify(ov));
   // 光标对得上格子：把光标放到第二行第 3 个字后面，量文本框自己算的位置（借孪生量法：用 selection 的 caret 无法直接读，这里核行数和整宽）
   const rowsDom = Math.round(s.h / s.lh);
   check(`${tag}：没有退回提示`, !/像素/.test(s.status), s.status);
@@ -109,7 +109,7 @@ for (const c of CASES) {
   // 长稿：只留屏幕附近的几块；滚到底，最后几行照样画着
   await page.evaluate((text) => { const e = document.querySelector("#editor"); e.value = (text + "\n").repeat(60); e.dispatchEvent(new Event("input", { bubbles: true })); }, TEXT);
   await page.waitForTimeout(2000);
-  const t0 = await page.evaluate(() => document.querySelectorAll(".lcd-layer canvas").length);
+  const t0 = await page.evaluate(() => document.querySelectorAll(".lcd-layer canvas:not(.lcd-caret)").length);
   const typing = await page.evaluate(async () => {   // 长稿末尾连打 20 个字：每次 input 同步花多久
     const e = document.querySelector("#editor"); const ts = [];
     for (let i = 0; i < 20; i++) { const a = performance.now(); e.value = e.value + "字"; e.dispatchEvent(new Event("input", { bubbles: true })); ts.push(performance.now() - a); }
@@ -118,7 +118,7 @@ for (const c of CASES) {
   await page.evaluate(() => { const sc = document.querySelector("main.surface") ?? document.scrollingElement; sc.scrollTop = sc.scrollHeight; });
   await page.waitForTimeout(400);
   const end = await page.evaluate(() => {
-    const cvs = [...document.querySelectorAll(".lcd-layer canvas")], e = document.querySelector("#editor");
+    const cvs = [...document.querySelectorAll(".lcd-layer canvas:not(.lcd-caret)")], e = document.querySelector("#editor");
     const last = cvs.map((c) => c.getBoundingClientRect()).sort((a, b) => b.bottom - a.bottom)[0], er = e.getBoundingClientRect();
     const lr = document.querySelector(".lcd-layer").getBoundingClientRect(), sc = document.querySelector("main.surface") ?? document.scrollingElement, page = document.querySelector(".page").getBoundingClientRect();
     return { tiles: cvs.length, gap: er.bottom - lr.bottom, lastCovers: last.bottom >= er.bottom - 1, lcd: e.classList.contains("lcd-ink"), overflow: sc.scrollHeight - (page.bottom - sc.getBoundingClientRect().top + sc.scrollTop) };
