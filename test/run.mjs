@@ -1,5 +1,6 @@
 // 跑全部测：`npm test`（node 直跑 .ts：node 24 strip-types）。新测文件在这里 import 一行即可。created 2026-09-03 by Claude Fable 5.1
 import "./doc-model.test.mjs";
+import "./no-browser-assist.test.mjs";   // 2026-12-07 全 app 关掉浏览器 / 插件拿走正文的辅助
 import "./zh-punct.test.mjs";
 import "./egress-redact.test.mjs";   // 2026-11-12 出口关：黑匣子 / 横幅写之前地址截到主机、密钥参数抹掉（统筹重审裁定二）
 import "./gate-faces.test.mjs";   // 2026-11-12 锁屏位的面：问人的先来先答、一个不丢；转圈的让位不悬着（统筹重审裁定四；性质测试）

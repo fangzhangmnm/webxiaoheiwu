@@ -4,6 +4,7 @@
 //   挂在整页上的监听（输入法管线 / 候选条 / app 快捷键）由宿主在 onEnter 里多绑一份到小窗、onLeave 解绑。关掉小窗 → 搬回原位。
 // 只有 Chromium 桌面版有这个 API（Chrome / Edge 116+）；iPad / Quest / Firefox 没有 → supported = false，入口不露。
 // 不持久化任何东西：窗口大小 / 位置交给浏览器自己记。
+import { shieldDocument } from "./no-browser-assist.ts";
 
 interface DocumentPictureInPicture {
   requestWindow(opts?: { width?: number; height?: number }): Promise<Window>;
@@ -119,6 +120,7 @@ export function createPip(sheet: HTMLElement, extras: HTMLElement[], host: PipHo
     if (sprite) d.body.prepend(sprite.cloneNode(true));
     d.body.classList.add("pip-body");
     mirror = mirrorRoot(home, d);
+    shieldDocument(d);   // 小窗是另一个 document：根上的辅助开关 + 搬进来的输入框（v3.1.10）
     homes = extras.map((el) => ({ el, parent: el.parentNode!, next: el.nextSibling }));
     hole = host.placeholder();
     sheet.replaceWith(hole);

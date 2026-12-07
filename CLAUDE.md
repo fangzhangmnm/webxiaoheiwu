@@ -4,6 +4,7 @@
 
 无干扰中文写作 PWA。**Meta Quest 是一等公民**（无中文 IME → vendored RIME 双拼 WASM），PC/iOS 次之。产品语言中文（i18n SSoT `src/i18n/strings.ts` 默认 zh，en 备）。已毕业级标准：logging 英文、用户文案全走 i18n、零系统对话框、共享 sprite 图标。
 
+- **浏览器 / 系统 / 插件自带的写作辅助全 app 关（v3.1.10，2026-12-07，Claude Opus 5.5；user 12-07「wxhw 全app关，这是非常无法容忍的隐私问题」「别的地方类似的洞也全量补一下」「建议做成小黑屋项目的家规，以及做好测试」「自己以后接的ai可以，但是系统默认的绝对不可以」）**：规矩写在下面「浏览器 / 系统 / 插件自带的写作辅助：全 app 关」那一节。v3.1.9 只在三个编辑框上关了 Edge 的 Compose，这一版扩到整个 app 的每个能打字的框（侧栏检索、口令面板、语音源地址、测量用的镜像框、以后加进来的框、小窗），关的东西也扩了：云端拼写、整页翻译、写作插件、表单记忆。测试：`npm run check` 486；smoke；`npm run e2e:sync -- --changed` 91 场景 606 项；`npm run e2e:no-assist` 11 项（反证：去掉 app.ts 那一行，五项红）。没在真的 Edge 里看浮钮是不是没了（无头 Chromium 没有这个钮）；iPad 上的 Edge 未必认。
 - **关掉浏览器自带的写作建议 / AI 改写（v3.1.9，2026-12-07，Claude Opus 5.5；user 12-07 截图 Edge 选中文字时的蓝色笔形浮钮：「edge的这个ai可以去掉吗」）**：`index.html` 的 `<html>` 和正文 / 章节名 / 逐段三个编辑框加 `writingsuggestions="false"`（Edge 124 起认它，关文字预测和 inline Compose；Chromium 也收了；WebKit 资料说还在做，iPad 上的 Edge 不一定认）。没在 Edge 里实测（无头 Chromium 没有这个浮钮）；iPad 上还出现就只能在 Edge 设置「写作辅助」里关。
 - **液晶层跟着文本框宽度重算（v3.1.8，2026-12-07，Claude Opus 5.5；user 12-07「为什么有时候没有液晶效果有时候突然有」「就是刚打开页面的时候没有，有时候要交互一次」「画的行数和文本框实际的行数对不上…显示了这个」）**：一行几格按文本框宽度算，以前只在窗口大小变化 / 换字体字号时重算；纸宽变了而窗口没变（开机的罩 / 锁卡收起、侧栏、滚动条）收不到通知——液晶层先按旧格数画（字和光标错开），下一次核对行数对不上就收起，要等某次交互让稿纸重算才回来。现在：① `app.ts` 一个 ResizeObserver 盯文本框的宽（`clientWidth`，含垫宽；变了才算，下一帧做，不在通知里改版面）→ `paper.refresh()` + `syncBodyHeight()`；② `layoutPixelGrid` 遇到文本框宽 0（还没显示出来）先不算；③ 行数对不上时先在下一帧整个重算一次，还对不上才提示。无头复现过（窄窗口里把纸挤窄 → 改前：先错开、打字后退回、放宽也不回来）。探针 `probe/pixel-lcd/lcd.mjs` 加「纸被挤窄又放宽」一条（五种缩放）；`npm run check` 482；smoke；`npm run e2e:sync -- --changed` 91 场景 606 项。真机没测（登录网盘时开机罩的那条路，无头里没有网盘走不到）。
 - **像素字体：光标下划线、选区反显、章节名对齐格子并用点阵画、行距压低；设置「行宽」一节改名「显示」并加配色（v3.1.7，2026-12-07，Claude Opus 5.5；user 12-07「行宽这个栏目名误导，以及昼夜在哪里。然后像素的话感觉行距有点太高了」「光标应该换成像素下划线」「标题的对齐和液晶效果也记得做」「不relevant的选项在不同模式里面可以隐藏」「最好选区也能做成像素的效果」）**：① **行高**改成每档一张表 `pixel-grid.ts PIXEL_LINE_DOTS` = 28 / 20 / 14 字档 9 / 10 / 12 个字像素（原来 12 / 14 / 16；数是施工时定的，user 看了再调）。② **光标** = 1602 的下划线光标：所在格第 8 行亮 5 个点、亮半秒灭半秒（`lcd.ts paintCaret`，挪了从亮着开始：两个同样的动画名来回换，不强制重排）；浏览器自己的竖线光标透明。有选区 / 文本框没焦点时不画。③ **选区** = 反显：选中的格子整格 6 × 8 个点亮成字色，字的点画成底色；浏览器的选区色透明（`textarea.lcd-ink::selection`；上一版那条液晶屏选区色规则删了）。④ **章节名**：左对齐 + 左边空 ⌊(正文一行格数 − 字数) / 2⌋ 格，格子从正文第一格那条线算起（框两边有上一页 / 下一页钮，放不下就从框里第一个整格排），`app.ts alignPixelTitle` 写左右垫宽；章节名也用一份液晶层画（`titleLcd`），字两边能放下的整格都画没亮的点（`LcdDeps.lead`）；行高同正文、不加粗。液晶层改成 `.page` 里绝对定位的盒子（`contain: strict`），位置每次 sync 从文本框内容区算。⑤ **设置**：「行宽」一节改名「显示」（描述性的名字，不是术语；user 要别的名字就换），里面每组按钮上加小标题（配色 / 行宽 / 字体）；新加**配色：白天 / 夜间 / 跟系统**（夜间配色 v0.2.1 就预留在 styles.css，一直没有入口；跟设备走 device-kv `theme`，没有 = 白天，和以前一样）。液晶屏开着时「写字线」那一项藏起来。⑥ 顺手修：`paper.ts` 量正文行数的缓存（同样的字、同样的宽不重量）在字体 / 字号变了时没作废——书打开时像素字体还没装好，旧字体量的行数被留下，液晶层核对行数对不上就退回了。现在每次 `refresh()` 都清缓存。**测试**：`npm run check` 482；smoke；`npm run e2e:sync -- --changed` 91 场景 606 项；探针 `probe/pixel-lcd/lcd.mjs`（同上一版，五种缩放）+ 新 `probe/pixel-lcd/book.mjs`（书里，像素比 2 / 1.75：章节名左边空整数格且落在正文格子上、行高 10 个字像素、光标位置 / 闪 / 浏览器光标透明、有选区不画光标、写字线藏和露、节名、夜间）。长稿末尾打字每次 input 同步约 7 ms（上一版 4–5 ms）。**没测**：真机；小窗里光标靠 keyup / pointerup 更新（选区变化事件挂在主页面的 document 上）；夜间配色下书库、各种面板的样子只看了设置。
@@ -139,6 +140,16 @@
 | `vendor/my-rime/worker-guard.js`（本 app 写的垫片，只开关写回，不碰库名）+ `vendor/my-rime/worker.js` + `vendor/my-rime/dist/rime.js` | IDB（词典缓存 + IDBFS `/rime`；rime.js 是 emscripten 胶水） | RIME 第三方派生缓存，可再生；**user 追认待记**。v2.3.45 起 `/rime` 里还有模糊音补丁 `*.custom.yaml` 与编译产物 `build/`（`src/ime.ts` 经 worker 的 fsOperate 写，app 不直接碰存储；全删可再生） |
 
 不在表里的任何文件碰 IDB / localStorage / sessionStorage / Cache / `navigator.storage` = 测试红。
+
+## 浏览器 / 系统 / 插件自带的写作辅助：全 app 关（家规 2026-12-07）
+
+user 2026-12-07（截了 Edge 选中文字时弹出的蓝色笔形 AI 改写钮）：「wxhw 全app关，这是非常无法容忍的隐私问题」「别的地方类似的洞也全量补一下」「建议做成小黑屋项目的家规，以及做好测试」「自己以后接的ai可以，但是系统默认的绝对不可以」。
+
+- **不许**：浏览器、系统、插件**自带**的、会把正文或页面上的字拿走的辅助，在小黑屋里一律关。现在关的有：Edge / Chromium 的文字预测和 AI 改写（Compose）`writingsuggestions`；Edge「Microsoft Editor」、Chrome 增强拼写这类云端拼写 `spellcheck`；整页翻译 `translate="no"` + `<meta name="google" content="notranslate">`；Grammarly、LanguageTool 插件（`data-gramm*`、`data-enable-grammarly`、`data-lt-active`）；输入框表单记忆（没写 autocomplete 的补 `off`）。以后发现新的同类功能，照样加进这张单子。
+- **可以**：小黑屋**自己接的** AI（以后接的话）。照黄线区那一节先开白名单、登记，由人自己点着用；浏览器默认替人开的不算这一类。
+- **怎么做到**：一张单子 `src/no-browser-assist.ts`。`index.html` 的 `<html>` 上写死一份，JS 起来之前就生效；`app.ts` 模块一执行就 `shieldDocument(document)`，给已有的每个能打字的框写一遍，之后加进来的框（面板、书库、检索框、`type` 或 `contenteditable` 被改的）由 MutationObserver 补上；小窗是另一个 document，`pip.ts` 开窗后对它也调一次。**新加输入框不用自己写这些属性，也不许写 `spellcheck="true"` 之类把它打开。**口令面板给密码管理器的 `autocomplete`（username、current-password、new-password）是「记住密码」有意用的，不覆盖。
+- **网页管不到、只能在浏览器设置里关的**：浏览器自己的界面，比如 Edge 选中文字时的 Copilot 迷你菜单、右键菜单里人主动点的「帮我写」。iPad 上的 Edge 用的是 WebKit，未必认 `writingsuggestions`。
+- **测试**：`test/no-browser-assist.test.mjs`（结构守卫：单子、`<html>` 上写死的一份、app 和小窗两处接线，跟着 `npm run check`）；`npm run e2e:no-assist`（实页：开机、书库、设置里每个能打字的框；后加进来的框；勾选框被改成文本框；小窗那份 document 用 iframe 代替；记住密码的 autocomplete 不被覆盖）。改了输入框、面板、小窗时跑它。反证做过：去掉 `app.ts` 那一行，五项红。
 
 ## 黄线区（外接服务白名单，家规 2026-09-03）
 

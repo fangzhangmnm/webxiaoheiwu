@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="zh-CN" writingsuggestions="false"><!-- 关掉浏览器自带的写作建议 / AI 改写（Edge 的 Compose 浮钮；v3.1.9，user 2026-12-07「edge的这个ai可以去掉吗」）：子元素继承 -->
+<html lang="zh-CN" writingsuggestions="false" spellcheck="false" translate="no" data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false" data-lt-active="false"><!-- 全 app 关掉浏览器 / 插件拿走正文的辅助：AI 改写和文字预测、云端拼写、整页翻译、写作插件（v3.1.9 起；v3.1.10 全量，user 2026-12-07「wxhw 全app关，这是非常无法容忍的隐私问题」）。子元素继承；JS 起来后 src/no-browser-assist.ts 再给每个能打字的元素写一遍 -->
   <head>
     <meta charset="UTF-8" />
+    <meta name="google" content="notranslate" />
     <!-- CSP（2026-10-17，user「csp…一起上」）：脚本只准本站文件 + wasm（不放行内联脚本 / eval）；iframe 只准微软登录（MSAL 后台续登录）；
          connect-src 放 https: 是因为模型镜像地址人能改、OneDrive 的下载 / 上传主机不固定。改这条 = 跑 test/csp-guard + boot smoke（拦截即红）。 -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' https: blob: data:; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-src 'self' https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'" />
@@ -714,6 +715,6 @@
     <wp-reference-window id="referenceWindow" no-cloud></wp-reference-window>
     <input type="file" id="referenceFileInput" accept="image/*,text/plain,.txt,.md" multiple hidden />
 
-    <script type="module" src="./dist/xiaoheiwu-fccf72c16b6a.mjs"></script>
+    <script type="module" src="./dist/xiaoheiwu-37f3a7cb410b.mjs"></script>
   </body>
 </html>

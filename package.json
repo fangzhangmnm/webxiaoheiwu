@@ -14,7 +14,8 @@
     "e2e:asr": "node test/asr-e2e.mjs",
     "e2e:sync": "node test/e2e-sync/run.mjs",
     "e2e:ref": "node test/e2e-reference.mjs",
-    "e2e:remember": "node test/e2e-remember.mjs"
+    "e2e:remember": "node test/e2e-remember.mjs",
+    "e2e:no-assist": "node test/e2e-no-assist.mjs"
   },
   "devDependencies": {
     "typescript": "5.7.3"
