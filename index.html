@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" writingsuggestions="false"><!-- 关掉浏览器自带的写作建议 / AI 改写（Edge 的 Compose 浮钮；v3.1.9，user 2026-12-07「edge的这个ai可以去掉吗」）：子元素继承 -->
   <head>
     <meta charset="UTF-8" />
     <!-- CSP（2026-10-17，user「csp…一起上」）：脚本只准本站文件 + wasm（不放行内联脚本 / eval）；iframe 只准微软登录（MSAL 后台续登录）；
@@ -214,7 +214,7 @@
         <button type="button" class="parent-link" id="parentLink" hidden><span class="edge-dots" aria-hidden="true">..</span><span class="parent-link-name" id="parentLinkName"></span></button>
         <div class="node-title-row" role="group" aria-label="上一页 / 下一页" data-i18n-aria="edge.pageNav">
           <button type="button" class="page-nav-btn" id="pagePrev" aria-label="上一页" data-i18n-aria="edge.prev" hidden><svg class="ico" aria-hidden="true"><use href="#chevron-left"/></svg></button>
-          <textarea id="nodeTitle" rows="1" class="node-title" enterkeyhint="done" placeholder="页名" data-i18n-ph="edge.title.ph" data-i18n-aria="edge.title.aria" aria-label="页名" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+          <textarea id="nodeTitle" writingsuggestions="false" rows="1" class="node-title" enterkeyhint="done" placeholder="页名" data-i18n-ph="edge.title.ph" data-i18n-aria="edge.title.aria" aria-label="页名" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
           <button type="button" class="page-nav-btn page-hidden-badge" id="pageHiddenBadge" aria-label="隐藏" data-i18n-aria="edge.hiddenTip" hidden><svg class="ico" aria-hidden="true"><use href="#visibility-hide"/></svg></button>
           <button type="button" class="page-nav-btn" id="pageNext" aria-label="下一页" data-i18n-aria="edge.next" hidden><svg class="ico" aria-hidden="true"><use href="#chevron-right"/></svg></button>
         </div>
@@ -222,7 +222,7 @@
         <!-- 正文 + 子节目录的容器。一张纸模型（v2.1.26，user 2026-09-30「整张纸滚」）：textarea 有多少字就多高、自己不滚，滚的是整张纸（main.surface）；
              目录紧跟正文最后一行（user 2026-09-26「取决于父节点输入了多少行…相当于嵌入了」）；写字线画在本容器上（字和线同一层，滚动时不再相对抖）；点正文下方空白照样能写 -->
         <div class="page-body" id="pageBody">
-          <textarea id="editor" class="body" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off"></textarea>
+          <textarea id="editor" writingsuggestions="false" class="body" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off"></textarea>
           <!-- 子节目录（v2.1.9，user 2026-09-26「父亲页面拉到最下面可以显示孩子页面的目录列表」）：正文之下、跟着纸滚；行 = 子节名 + 立项日期（v3.1.1；页名开头的日期，没有 = 不显示），点 = 跳 -->
           <nav id="childToc" class="child-toc" hidden aria-label="子节" data-i18n-aria="edge.children">
             <div class="child-toc-head" data-i18n="edge.children">子节</div>
@@ -272,7 +272,7 @@
         <div class="adv-box" id="advBox">
           <!-- 名字牌（v3.0.5）：说话人识别认出来的名字；galgame 名字栏的位置 = 框左上角、骑在上边线上；只显示；小窗里不放 -->
           <div class="adv-name" id="advName" hidden></div>
-          <textarea id="advInput" class="adv-input" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off" aria-label="逐段：当前这一段" data-i18n-aria="adv.inputAria"></textarea>
+          <textarea id="advInput" writingsuggestions="false" class="adv-input" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off" aria-label="逐段：当前这一段" data-i18n-aria="adv.inputAria"></textarea>
           <!-- ‹ ›（v3.0.7，user 2026-10-26「我希望是左右键放在galgame放左右键的地方，应该就是右下角？」）：骑在框的下边线右侧（名字牌在左上，一上一下）；小窗里不放 -->
           <div class="adv-nav" id="advNav" role="group" aria-label="上一段 / 下一段" data-i18n-aria="adv.navAria">
             <button type="button" class="page-nav-btn" id="advPrev" aria-label="上一段（Ctrl+↑）" data-i18n-aria="adv.prev" data-i18n-title="adv.prev"><svg class="ico" aria-hidden="true"><use href="#chevron-left"/></svg></button>
@@ -714,6 +714,6 @@
     <wp-reference-window id="referenceWindow" no-cloud></wp-reference-window>
     <input type="file" id="referenceFileInput" accept="image/*,text/plain,.txt,.md" multiple hidden />
 
-    <script type="module" src="./dist/xiaoheiwu-3a456943cd53.mjs"></script>
+    <script type="module" src="./dist/xiaoheiwu-fccf72c16b6a.mjs"></script>
   </body>
 </html>
