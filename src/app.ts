@@ -505,6 +505,7 @@ function layoutPixelGrid(): void {
     lineDots: PIXEL_LINE_DOTS[Number(document.body.dataset.chars)] ?? 10,
   });
   document.body.style.setProperty("--editor-font", `${g.fontCss}px`);
+  if (editorEl.clientWidth === 0) return;   // 文本框还没显示出来（开机的罩、锁卡、图片页）：先不算，显示出来时宽度变了会再来
   const { cols, padRight } = columnsFor(editorEl.clientWidth, g.cellCss);   // clientWidth 含左右垫的宽度：就是文本框的整宽
   pageEl.style.setProperty("--px-pad", `${Math.floor((padRight / 2) * 64) / 64}px`);   // 多出来的宽度左右各垫一半，字块居中
   pixelNow = g; pixelCols = cols;
@@ -540,11 +541,34 @@ const lcd = createLcd({
   dots: () => document.body.classList.contains("lcd-screen"),
   inkColor: () => getComputedStyle(editorEl).color, paperColor: () => getComputedStyle(pageEl).backgroundColor,
   onMode: (on, reason, detail) => {
-    if (on) return;
+    if (on) { lcdRowsRetried = false; return; }
     if (reason === "char") setStatus(t("lcd.fallbackChar", { char: detail ?? "" }));
-    else if (reason === "rows") setStatus(t("lcd.fallbackRows"));
+    else if (reason === "rows") {
+      // 行数对不上，多半是格子按旧宽度算的（宽度变了而没收到通知）：下一帧整个重算一次；还对不上才说
+      if (lcdRowsRetried) { setStatus(t("lcd.fallbackRows")); return; }
+      lcdRowsRetried = true;
+      requestAnimationFrame(() => { paper.refresh(); syncBodyHeight(); if (!lcd.active()) setStatus(t("lcd.fallbackRows")); });
+    }
   },
 });
+let lcdRowsRetried = false;
+// 文本框宽度变了就重算格子（v3.1.8，user 2026-12-07「刚打开页面的时候没有，有时候要交互一次」「画的行数和文本框实际的行数对不上…显示了这个」）：
+//   一行几格是按文本框的宽度算的；纸宽变了而窗口大小没变（开机时的罩 / 锁卡收起、侧栏开合、出现滚动条）以前收不到通知，
+//   液晶层还按旧格数画——先是画的和光标错开，下一次核对时行数对不上就收起，要等某次交互让稿纸重算才回来。
+if (typeof ResizeObserver === "function") {
+  let lastW = -1, queued = false;
+  new ResizeObserver(() => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {   // 不在通知里改版面（改了又触发通知 = 浏览器报「ResizeObserver loop」）：下一帧再算
+      queued = false;
+      const w = editorEl.clientWidth;   // 含左右垫宽：垫宽是按这个数算的，改垫宽不改它，不会自己触发自己
+      if (w === lastW) return;
+      lastW = w;
+      if (document.body.dataset.font === "pixel" && w > 0) { titleFitKey = ""; fitTitle(); paper.refresh(); syncBodyHeight(); }
+    });
+  }).observe(editorEl);
+}
 const paper = createPaper({ page: pageEl, editor: editorEl, dockHeight: dockHeightNow, onChanged: () => syncBodyHeight(), beforeMeasure: layoutPixelGrid, lineHeightOverride: () => pixelNow?.lineCss ?? null });
 // 内置字体（兜底，src/fonts.ts）：不挡启动——没到之前 CSS 落到系统字体，到了浏览器自己重排，这里把稿纸几何重量一遍。探针等它用 __xhw.fontReady。
 const fontReady: Promise<boolean> = installSansFont().then((ok) => { if (ok) { try { titleFitKey = ""; fitTitle(); paper.refresh(); syncBodyHeight(); } catch (e) { reportError(e, "log"); } } return ok; });

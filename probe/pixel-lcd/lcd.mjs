@@ -128,6 +128,18 @@ for (const c of CASES) {
   console.log(`  ${tag}：长稿末尾打字，每次 input 同步 平均 ${typing.avg.toFixed(1)} ms，最长 ${typing.max.toFixed(1)} ms`);
   await page.evaluate((text) => { const e = document.querySelector("#editor"); e.value = text; e.dispatchEvent(new Event("input", { bubbles: true })); (document.querySelector("main.surface") ?? document.scrollingElement).scrollTop = 0; }, TEXT);
   await page.waitForTimeout(300);
+  // 纸被挤窄、窗口大小没变（开机的罩收起、侧栏、滚动条）：格子跟着重算，不退回、画的和文本框对得上
+  const narrow = await page.evaluate(async () => {
+    const e = document.querySelector("#editor"), p = document.querySelector(".page"), L = () => document.querySelector(".lcd-layer");
+    const cell = () => parseFloat(getComputedStyle(e).fontSize) * 0.75, cols = () => Math.round(parseFloat(L().style.width) / cell());
+    const fits = () => { const cs = getComputedStyle(e); const inner = e.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); return Math.floor(inner / cell() + 1e-6); };
+    const before = { cols: cols(), fits: fits() };
+    p.style.maxWidth = `${p.getBoundingClientRect().width - 3 * cell()}px`; await new Promise((r) => setTimeout(r, 300));
+    const narrowed = { cols: cols(), fits: fits(), ink: e.classList.contains("lcd-ink") };
+    p.style.maxWidth = ""; await new Promise((r) => setTimeout(r, 300));
+    return { before, narrowed, back: { cols: cols(), fits: fits(), ink: e.classList.contains("lcd-ink") }, toast: document.querySelector(".toast").textContent };
+  });
+  check(`${tag}：纸被挤窄又放宽（窗口大小没变）：格数跟着变、一直在 canvas、没有「行数对不上」`, narrow.narrowed.ink && narrow.back.ink && narrow.narrowed.cols === narrow.narrowed.fits && narrow.back.cols === narrow.back.fits && narrow.narrowed.cols < narrow.before.cols && !/行数/.test(narrow.toast), JSON.stringify(narrow));
   // 关液晶屏：没有没亮的点，纸回到原来的颜色
   await page.evaluate(() => { const t = document.querySelector("#lcdScreenToggle"); t.checked = false; t.dispatchEvent(new Event("change", { bubbles: true })); });
   await page.waitForTimeout(200); s = await st();
