@@ -1,27 +1,27 @@
 {
   "font": "TinyChinese",
-  "version": "0.1.4",
-  "sourceCommit": "3ea5165",
+  "version": "0.1.6",
+  "sourceCommit": "d59c279",
   "build": [
-    "TinyChinese 0.1.4",
-    "导出：data/glyphs/tinychinese-glyphs-20261206-2324.json",
-    "sha256：20f6ee1c92864ef9ae6288819bcbebfe0613ab37e3e183343bdeaef65ea84c46",
-    "字形：3513（画的 2754，k6x8 759），借字形的码位 0",
-    "3500 字表：收 3090，缺 410",
-    "符号缺 86",
-    "自检：3513 个码位 8 像素逐像素一致",
-    "TTF 415 KB，WOFF2 81 KB，缺字方框 WOFF2 0.6 KB"
+    "TinyChinese 0.1.6",
+    "导出：data/glyphs/tinychinese-glyphs-20261208-1618.json",
+    "sha256：11c9f2fdda403c2a162004a406809b31f6274605f9ab863cafd9a8cabc22eda2",
+    "字形：3982（画的 3353，k6x8 629），借字形的码位 0",
+    "3500 字表：收 3185，缺 315",
+    "符号缺 75",
+    "自检：3982 个码位 轮廓和位图逐像素一致",
+    "TTF 461 KB，WOFF2 88 KB，缺字方框 WOFF2 0.6 KB"
   ],
   "files": {
     "pixel.ttf.gz": {
-      "bytes": 132116,
-      "sha256": "06ca25322d81b3492e89eab878ecba82d91c8504ece552744c58f5c1000230ac",
+      "bytes": 146704,
+      "sha256": "0bcb760124144fe2230d364dfe60797310b0003a8cc11f8a2afbd4acbf59a31d",
       "from": "dist/TinyChinese.ttf",
-      "fromSha256": "3d0b13ba7cf3ec02466f2020b63cb5a24b31b264c0444d3c1a264eb9ed3c418f"
+      "fromSha256": "817f882e83b58f326635f9f220bbd971903215bef6cd0cfb4cf24c2a3737b45f"
     },
     "pixel-tofu.woff2": {
       "bytes": 632,
-      "sha256": "fe1f3da1c7015faecbee18725d555bdaca6f8fabf135439761e0c28cfdaa4328",
+      "sha256": "065c708eb802c4e3b40d0c4881b0f28a74c7b53107adc71c56c5738a82c94c0e",
       "from": "dist/TinyChinese-Tofu.woff2"
     }
   },
