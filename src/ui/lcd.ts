@@ -40,6 +40,8 @@ export interface LcdDeps {
   lead?(): number;
   /** 哪种屏。 */
   screen(): PixelScreen;
+  /** 整面点阵屏（matrix）开着液晶屏时，没有字的地方也铺上没亮的点，一直到纸（文本框的定位祖先）的底边（user 12-08「12864的话像素不应该是只到行末尾」）。不给 = 不铺。 */
+  fillPage?(): boolean;
   /** 点阵来源；字体还没解析好 → null。 */
   glyphs(): PixelGlyphs | null;
   /** 画不画液晶屏的点阵（没亮的点 + 缝）。 */
@@ -74,6 +76,9 @@ export function createLcd(d: LcdDeps): Lcd {
   let L: PixelLayout | null = null, geoKey = "";   // 排版结果；null = 现在没有可画的文字
   let g: PixelGrid | null = null, total = 0, lead = 0, dots = false, screen: PixelScreen = "cells";   // total = 画的总点数（= lead + 字能排的点数）
   let gl: PixelGlyphs | null = null;
+  let fillRows = 0;   // 铺到纸底一共要几行（place 里算）；0 = 不铺
+  /** 这一层一共画几行：有字的行，或者铺到纸底的行数，取大的。 */
+  const totalRows = (): number => Math.max(L ? L.starts.length : 0, fillRows);
   let pal = { ink: rgb(LCD_COLORS.ink), paper: rgb(LCD_COLORS.glass) };
   let sel = { a: -1, b: -1, focused: false };
   const tiles = new Map<number, Tile>(); const spare: HTMLCanvasElement[] = [];
@@ -161,7 +166,7 @@ export function createLcd(d: LcdDeps): Lcd {
     for (let r = 0; r < TILE_ROWS; r++) {
       const line = t.index * TILE_ROWS + r;
       const rs = line < n ? rowSel(line) : null;
-      const want = line < n ? `${text.slice(L.starts[line]!, L.ends[line]!)}\u0000${rs ? rs.join(",") : ""}` : undefined;
+      const want = line < n ? `${text.slice(L.starts[line]!, L.ends[line]!)}\u0000${rs ? rs.join(",") : ""}` : line < fillRows ? "\u0001" : undefined;   // \u0001 = 没有字、只铺点的行
       if (t.drawn[r] === want) continue;
       const y = r * G.lineDots * k;
       if (want === undefined) { cx.clearRect(0, y, W, H); t.drawn[r] = undefined; continue; }
@@ -172,7 +177,7 @@ export function createLcd(d: LcdDeps): Lcd {
       }
       if (rs) for (let gy = y0; gy < y1; gy++) for (let x = rs[0]; x < rs[1] && x < total; x++) P.put(x * k, gy * k, P.ink);   // 反显：这一段点亮
       let x = lead;
-      for (let i = L.starts[line]!, e = L.ends[line]!; i < e; ) {
+      if (line < n) for (let i = L.starts[line]!, e = L.ends[line]!; i < e; ) {
         let cp = text.charCodeAt(i), len = 1;
         if (cp >= 0xd800 && cp <= 0xdbff) { const full = text.codePointAt(i)!; if (full > 0xffff) { cp = full; len = 2; } }
         const a = adv(cp) || CELL_DOTS;
@@ -239,7 +244,7 @@ export function createLcd(d: LcdDeps): Lcd {
     const sc = d.scroller();
     if (sc !== listening) { listening?.removeEventListener("scroll", onScroll); sc.addEventListener("scroll", onScroll, { passive: true }); listening = sc; }
     const lr = layer.getBoundingClientRect(), sr = sc.getBoundingClientRect(), margin = Math.max(200, sr.height);
-    const tileH = TILE_ROWS * g.lineCss, last = Math.max(0, Math.ceil(L!.starts.length / TILE_ROWS) - 1);
+    const tileH = TILE_ROWS * g.lineCss, last = Math.max(0, Math.ceil(totalRows() / TILE_ROWS) - 1);
     const a = Math.max(0, Math.min(last, Math.floor((sr.top - margin - lr.top) / tileH))), b = Math.max(0, Math.min(last, Math.floor((sr.bottom + margin - lr.top) / tileH)));
     for (const [i, t] of tiles) if (i < a || i > b) { release(t); tiles.delete(i); }
     for (let i = a; i <= b; i++) paintTile(tileFor(i));
@@ -257,7 +262,8 @@ export function createLcd(d: LcdDeps): Lcd {
     const cs = getComputedStyle(ta), tr = ta.getBoundingClientRect(), hr = host.getBoundingClientRect();
     const left = tr.left - hr.left - host.clientLeft + ta.clientLeft + (parseFloat(cs.paddingLeft) || 0) - lead * g!.dotCss;
     const top = tr.top - hr.top - host.clientTop + ta.clientTop + (parseFloat(cs.paddingTop) || 0);
-    const st = layer.style, w = `${total * g!.dotCss}px`, h = `${L!.starts.length * g!.lineCss}px`;
+    fillRows = dots && screen === "matrix" && d.fillPage?.() ? Math.max(0, Math.floor((host.clientHeight - top - (parseFloat(getComputedStyle(host).paddingBottom) || 0)) / g!.lineCss + 1e-6)) : 0;
+    const st = layer.style, w = `${total * g!.dotCss}px`, h = `${totalRows() * g!.lineCss}px`;
     if (st.left !== `${left}px`) st.left = `${left}px`;
     if (st.top !== `${top}px`) st.top = `${top}px`;
     if (st.width !== w) st.width = w;

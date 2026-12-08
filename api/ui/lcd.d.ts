@@ -20,6 +20,8 @@ export interface LcdDeps {
     lead?(): number;
     /** 哪种屏。 */
     screen(): PixelScreen;
+    /** 整面点阵屏（matrix）开着液晶屏时，没有字的地方也铺上没亮的点，一直到纸（文本框的定位祖先）的底边（user 12-08「12864的话像素不应该是只到行末尾」）。不给 = 不铺。 */
+    fillPage?(): boolean;
     /** 点阵来源；字体还没解析好 → null。 */
     glyphs(): PixelGlyphs | null;
     /** 画不画液晶屏的点阵（没亮的点 + 缝）。 */

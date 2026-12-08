@@ -545,6 +545,7 @@ const lcdScreenPref = (): boolean => prefs.getItem<boolean>("lcdScreen") !== fal
 const lcd = createLcd({
   textarea: editorEl, scroller: () => scroller(),
   grid: () => pixelNow, width: () => pixelCols * CELL_DOTS, screen: pixelScreen, glyphs: () => pixelGlyphs,
+  fillPage: () => true,
   dots: () => document.body.classList.contains("lcd-screen"),
   inkColor: () => getComputedStyle(editorEl).color, paperColor: () => getComputedStyle(pageEl).backgroundColor,
   onMode: (on, reason, detail) => {
