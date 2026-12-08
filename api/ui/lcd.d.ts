@@ -1,4 +1,4 @@
-import { type PixelGrid } from "./pixel-grid.ts";
+import { type PixelGrid, type PixelScreen } from "./pixel-layout.ts";
 import { type PixelGlyphs } from "./pixel-glyphs.ts";
 /** 字模台主液晶屏的三个色：底、没亮的点、亮的点。 */
 export declare const LCD_COLORS: {
@@ -14,20 +14,20 @@ export interface LcdDeps {
     scroller(): HTMLElement;
     /** 现在的格子；不是像素字体 → null。 */
     grid(): PixelGrid | null;
-    /** 一行几格（字排在这些格里）。 */
-    cols(): number;
-    /** 字左边还要多画几格没亮的点（章节名：字居中，左右两边都画点）。不给 = 0。 */
+    /** 一行多少个点宽（字排在这个宽度里）。 */
+    width(): number;
+    /** 字左边还要多画多少个点宽的屏（章节名：字居中，左右两边都画点；cells 屏给 6 的倍数）。不给 = 0。 */
     lead?(): number;
+    /** 哪种屏。 */
+    screen(): PixelScreen;
     /** 点阵来源；字体还没解析好 → null。 */
     glyphs(): PixelGlyphs | null;
-    /** 这段文字是不是每个字都占一格；不是 → 头一个不占一格的字符。 */
-    check(text: string): string | null;
     /** 画不画液晶屏的点阵（没亮的点 + 缝）。 */
     dots(): boolean;
     /** 不画点阵时字的颜色、底色（CSS 颜色串）。 */
     inkColor(): string;
     paperColor(): string;
-    /** 这一层开 / 收的时候报一次。reason：char = 有不占一格的字符（detail = 那个字符）；rows = 和文本框的行数对不上。 */
+    /** 这一层开 / 收的时候报一次。reason：char = 有不知道宽度的字符（detail = 那个字符）；rows = 和文本框的行数对不上。 */
     onMode?(on: boolean, reason?: "char" | "rows", detail?: string): void;
 }
 export interface Lcd {

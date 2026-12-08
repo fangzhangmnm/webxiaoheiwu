@@ -95,11 +95,13 @@ body[data-font="pinyin"] { --font-editor: "XHW Pinyin", "XHW Sans", var(--font-f
    --editor-font-base 只是「大概多大」的基准（桌面 24、手机 16），实际字号取最近的整数倍。缺字方框字体排在后面：没画的汉字显示方框、照样占一格。 */
 body[data-font="pixel"] {
   --font-editor: "XHW Pixel", "XHW Pixel Tofu", "XHW Sans", var(--font-fallback); --editor-font-base: 24px;
-  /* 纸宽 = 每行格数 × 一格（0.75 个字号）+ 半格余量 + 两边留白 */
-  --box-max: calc(var(--target-chars) * var(--editor-font) * 0.75 + var(--editor-font) * 0.375 + 2 * var(--page-pad-x) + 8px);
+  /* 纸宽 = 每行格数 × 一格（0.75 个字号）+ 1 个字像素的余量（0.125 个字号，pixel-layout.ts lineWidthFor）+ 两边留白 */
+  --box-max: calc(var(--target-chars) * var(--editor-font) * 0.75 + var(--editor-font) * 0.125 + 2 * var(--page-pad-x) + 8px);
 }
+/* 3 宽那一款（TinyChinese 3w，12864 那种整面点阵屏）：只换字体，别的同上 */
+body[data-font="pixel"][data-pxw="3"] { --font-editor: "XHW Pixel 3w", "XHW Pixel Tofu", "XHW Sans", var(--font-fallback); }
 @media (max-device-width: 499px), (max-device-height: 499px) { body[data-font="pixel"] { --editor-font-base: 16px; } }
-/* 按格子硬折：每个字后面都能断，空格不悬挂，不挤标点、不自动加空、不合字——文本框折出来的行和 pixel-grid.ts layoutRows 算的一模一样 */
+/* 按格子硬折：每个字后面都能断，空格不悬挂，不挤标点、不自动加空、不合字——文本框折出来的行和 pixel-layout.ts layoutPixel 算的一模一样 */
 body[data-font="pixel"] .body {
   white-space: break-spaces; line-break: anywhere; overflow-wrap: anywhere; word-break: break-all;
   font-kerning: none; font-variant-ligatures: none; font-synthesis: none; font-feature-settings: normal; letter-spacing: 0; word-spacing: 0;

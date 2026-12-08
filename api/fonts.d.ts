@@ -1,4 +1,6 @@
-export type FontId = "sans" | "pinyin" | "pixel";
+export type FontId = "sans" | "pinyin" | "pixel" | "pixel3w";
+/** 是不是像素字体（两款都算）。 */
+export declare const isPixelFont: (id: FontId) => boolean;
 /** CSS / canvas 里用的 family 名。按角色起名，不带品牌。 */
 export declare const FONT_FAMILY: Record<FontId, string>;
 export declare const FONT_IDS: readonly FontId[];

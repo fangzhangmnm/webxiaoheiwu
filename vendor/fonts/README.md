@@ -63,4 +63,5 @@ user 2026-12-07「小黑屋把原来的像素字体换成新的5x7像素字体�
 - **出处**：私有仓 `~/jupyter/20261204 Fonts and Glyphs/20261204 TinyChinese/`，它的 `scripts/build_font.py` 从字模台导出生成 `dist/`。
 - **换新版 = 一条命令**：字体仓那边重跑流程之后，这里 `node tools/pull-pixel-font.mjs`（拷 `dist/TinyChinese.ttf` → gzip、拷缺字方框、重写 `pixel.json`），再 build、提交。旧版不留。
 - **许可**：汉字字形是作者（fangzhangmnm）自己画的；其余字形取自 k6x8（© 門真なむ，littlelimit.net，原文「Unlimited permission is granted to use, copy, and distribute them, with or without modification, either commercially or noncommercially」）。设置页「维护」一节有署名行。公开范围 = 公开内测（user 12-05 在读书那边定的：以后可以更新或者拿掉）。
-- **怎么用**：格子的算法在 `src/ui/pixel-grid.ts`（一个字像素占整数个物理像素；字号、行高、每行几格都从它出）；正文由 `src/ui/lcd.ts` 按物理像素直接画，不靠浏览器排字的抗锯齿。
+- **3 宽那一份（2026-12-08，Claude Fable 5.2）**：`pixel-3w.ttf.gz` = 字体仓 `dist/TinyChinese-3w.ttf`（西文字母数字标点占 4 个字像素，别的字和 5 宽那份一样占 6 个）；同一条命令一起拉，版本同记在 `pixel.json`。
+- **怎么用**：排版在 `src/ui/pixel-layout.ts`（一个字像素占整数个物理像素；字号、行高、一行多少个点、每个字多宽都从它和字体出）；正文由 `src/ui/lcd.ts` 按物理像素直接画，不靠浏览器排字的抗锯齿。

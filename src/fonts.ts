@@ -9,10 +9,14 @@
 //   不留字节：装进文档那一路用完就放手；PDF 要字节时再取一次（SW / HTTP 缓存里有）。
 import { gunzipSync } from "../vendor/fflate/fflate.esm.js";
 
-export type FontId = "sans" | "pinyin" | "pixel";
+//   pixel3w = TinyChinese 3w（同一套字，西文字母数字标点换成 3 宽字形、占 4 个字像素；2026-12-08 user「两个app都加两种模式，分别用3宽和5宽」）。
+//            pixel = 1602 那种字符屏（一格一个字），pixel3w = 12864 那种整面点阵屏。两款共用缺字方框。
+export type FontId = "sans" | "pinyin" | "pixel" | "pixel3w";
+/** 是不是像素字体（两款都算）。 */
+export const isPixelFont = (id: FontId): boolean => id === "pixel" || id === "pixel3w";
 /** CSS / canvas 里用的 family 名。按角色起名，不带品牌。 */
-export const FONT_FAMILY: Record<FontId, string> = { sans: "XHW Sans", pinyin: "XHW Pinyin", pixel: "XHW Pixel" };
-export const FONT_IDS: readonly FontId[] = ["sans", "pinyin", "pixel"];
+export const FONT_FAMILY: Record<FontId, string> = { sans: "XHW Sans", pinyin: "XHW Pinyin", pixel: "XHW Pixel", pixel3w: "XHW Pixel 3w" };
+export const FONT_IDS: readonly FontId[] = ["sans", "pinyin", "pixel", "pixel3w"];
 export const SANS_FAMILY = FONT_FAMILY.sans;
 /** 缺字方框字体的 family（只跟着像素字体装；CSS 和 canvas 的字体栈里排在像素字体后面）。 */
 export const PIXEL_TOFU_FAMILY = "XHW Pixel Tofu";
@@ -30,7 +34,7 @@ async function gunzip(b: Uint8Array): Promise<Uint8Array> {
 /** 取字体字节（TTF）。拿不到（文件不在 / 离线且没缓存）→ null。每次调用都重新取——调用方自己决定留不留。 */
 export async function loadFontBytes(id: FontId): Promise<Uint8Array | null> {
   try {
-    const r = id === "pinyin" ? await fetch("./vendor/fonts/pinyin.ttf.gz") : id === "pixel" ? await fetch("./vendor/fonts/pixel.ttf.gz") : await fetch("./vendor/fonts/sans.ttf.gz");   // 相对路径写成字面量（红线守卫认这个）
+    const r = id === "pinyin" ? await fetch("./vendor/fonts/pinyin.ttf.gz") : id === "pixel" ? await fetch("./vendor/fonts/pixel.ttf.gz") : id === "pixel3w" ? await fetch("./vendor/fonts/pixel-3w.ttf.gz") : await fetch("./vendor/fonts/sans.ttf.gz");   // 相对路径写成字面量（红线守卫认这个）
     if (!r.ok) return null;
     const b = new Uint8Array(await r.arrayBuffer());
     return b[0] === 0x1f && b[1] === 0x8b ? await gunzip(b) : b;   // 有的主机会替 .gz 加 Content-Encoding 先解掉：看魔数，别解两次
@@ -47,7 +51,7 @@ export function installFont(id: FontId): Promise<boolean> {
       try {
         const face = new FontFace(FONT_FAMILY[id], bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
         await face.load(); document.fonts.add(face);
-        if (id === "pixel") {   // 缺字方框跟着装；它没到，像素字体本身照样能用（没画的字落到黑体）
+        if (isPixelFont(id)) {   // 缺字方框跟着装；它没到，像素字体本身照样能用（没画的字落到黑体）
           const tb = await loadTofuBytes();
           if (tb) { const tofu = new FontFace(PIXEL_TOFU_FAMILY, tb.buffer.slice(tb.byteOffset, tb.byteOffset + tb.byteLength) as ArrayBuffer); await tofu.load(); document.fonts.add(tofu); }
         }
@@ -70,7 +74,7 @@ export async function installFontsInto(doc: Document): Promise<void> {
     try {
       const face = new W.FontFace(FONT_FAMILY[id], bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
       await face.load(); doc.fonts.add(face);
-      if (id === "pixel") {
+      if (isPixelFont(id)) {
         const tb = await loadTofuBytes();
         if (tb) { const tofu = new W.FontFace(PIXEL_TOFU_FAMILY, tb.buffer.slice(tb.byteOffset, tb.byteOffset + tb.byteLength) as ArrayBuffer); await tofu.load(); doc.fonts.add(tofu); }
       }

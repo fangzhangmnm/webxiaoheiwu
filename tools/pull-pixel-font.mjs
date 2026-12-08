@@ -3,7 +3,8 @@
 //   user 12-07「小黑屋把原来的像素字体换成新的5x7像素字体。这个字体一直在更新所以不应该留旧的」「记得取最新的字模」。
 //   方向 = 小黑屋来拉（字体仓不推）。字体仓那边先跑它自己的 scripts/build_font.py，这里只拷 dist/ 里现成的三样：
 //     TinyChinese.ttf        → vendor/fonts/pixel.ttf.gz   （gzip；编辑器装字体、PDF 取子集都要原始 TTF 表）
-//     TinyChinese-Tofu.woff2 → vendor/fonts/pixel-tofu.woff2（缺字方框，原样）
+//     TinyChinese-3w.ttf     → vendor/fonts/pixel-3w.ttf.gz（3 宽那一份：西文占 4 个字像素，别的字同上；2026-12-08 加，Claude Fable 5.2）
+//     TinyChinese-Tofu.woff2 → vendor/fonts/pixel-tofu.woff2（缺字方框，原样；两份字体共用）
 //     BUILD.txt + 字体仓的提交号 + 各文件的 sha256 → vendor/fonts/pixel.json（现在用的是哪一版，只记在这一处）
 //     字体仓 scripts/build_font.py 里的 TOFU_RANGES（缺字方框盖住哪些码位）→ src/pixel-font.gen.ts（程序要知道哪些字占一格）
 //   用法：node tools/pull-pixel-font.mjs [字体仓 TinyChinese 的路径]
@@ -18,7 +19,7 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(process.argv[2] ?? join(here, "../../../20261204 Fonts and Glyphs/20261204 TinyChinese"));
 const dist = join(repo, "dist"), out = join(here, "../vendor/fonts");
-for (const f of ["TinyChinese.ttf", "TinyChinese-Tofu.woff2", "BUILD.txt"]) if (!existsSync(join(dist, f))) { console.error(`[pull-pixel-font] missing ${join(dist, f)}`); process.exit(1); }
+for (const f of ["TinyChinese.ttf", "TinyChinese-3w.ttf", "TinyChinese-Tofu.woff2", "BUILD.txt"]) if (!existsSync(join(dist, f))) { console.error(`[pull-pixel-font] missing ${join(dist, f)}`); process.exit(1); }
 
 const sha = (b) => createHash("sha256").update(b).digest("hex");
 const git = (...a) => execFileSync("git", ["-C", repo, ...a], { encoding: "utf8" }).trim();
@@ -26,8 +27,10 @@ const dirty = git("status", "--porcelain", "--", "dist").length > 0;
 if (dirty) console.warn("[pull-pixel-font] warning: the font repo has uncommitted changes under dist/ — the commit recorded below does not describe these bytes");
 
 const ttf = readFileSync(join(dist, "TinyChinese.ttf")), tofu = readFileSync(join(dist, "TinyChinese-Tofu.woff2")), build = readFileSync(join(dist, "BUILD.txt"), "utf8");
+const ttf3 = readFileSync(join(dist, "TinyChinese-3w.ttf")), gz3 = gzipSync(ttf3, { level: 9 });
 const gz = gzipSync(ttf, { level: 9 });   // Node 写的 gzip 头没有时间戳、没有文件名：同样的字节进来，出去的也一样
 writeFileSync(join(out, "pixel.ttf.gz"), gz);
+writeFileSync(join(out, "pixel-3w.ttf.gz"), gz3);
 writeFileSync(join(out, "pixel-tofu.woff2"), tofu);
 const info = {
   font: "TinyChinese",
@@ -36,6 +39,7 @@ const info = {
   build: build.trim().split("\n"),
   files: {
     "pixel.ttf.gz": { bytes: gz.length, sha256: sha(gz), from: "dist/TinyChinese.ttf", fromSha256: sha(ttf) },
+    "pixel-3w.ttf.gz": { bytes: gz3.length, sha256: sha(gz3), from: "dist/TinyChinese-3w.ttf", fromSha256: sha(ttf3) },
     "pixel-tofu.woff2": { bytes: tofu.length, sha256: sha(tofu), from: "dist/TinyChinese-Tofu.woff2" },
   },
 };

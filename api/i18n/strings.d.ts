@@ -437,23 +437,27 @@ export declare const S: {
         readonly en: "Pinyin";
     };
     readonly "ui.reading.fontPixel": {
-        readonly zh: "像素";
-        readonly en: "Pixel";
+        readonly zh: "像素 1602";
+        readonly en: "Pixel 1602";
+    };
+    readonly "ui.reading.fontPixel3w": {
+        readonly zh: "像素 12864";
+        readonly en: "Pixel 12864";
     };
     readonly "ui.reading.fontHint": {
-        readonly zh: "字体也跟书走；导出默认用同一款（导出面板里可以另选）。拼音 12 MB、像素 0.1 MB，选了才取。像素字体是 5×7 的 TinyChinese 内测版，还没画完，缺的字显示成方框。";
-        readonly en: "The font is saved with the book; exports use the same one by default (the export sheet can pick another). Pinyin is 12 MB and pixel 0.1 MB, fetched only when chosen. The pixel font is a TinyChinese beta with 5×7 glyphs; it is not finished, so missing characters show as boxes.";
+        readonly zh: "字体也跟书走；导出默认用同一款（导出面板里可以另选）。拼音 12 MB、像素 0.1 MB，选了才取。像素字体是 TinyChinese 内测版，还没画完，缺的字显示成方框。1602 = 一格一个字的字符屏（西文 5 宽）；12864 = 整面点阵屏（西文 3 宽，占半个汉字多一点）。";
+        readonly en: "The font follows the book too; exports use the same one by default (pick another in the export panel). Pinyin is 12 MB and Pixel 0.1 MB, fetched only when chosen. The pixel font is a TinyChinese preview and is not finished; missing characters show as boxes. 1602 = a character display, one cell per character (Latin 5 wide); 12864 = a full dot-matrix display (Latin 3 wide, a bit over half a Chinese character).";
     };
     readonly "ui.reading.lcd": {
         readonly zh: "像素字体用液晶屏显示";
         readonly en: "Show the pixel font on an LCD screen";
     };
     readonly "lcd.fallbackChar": {
-        readonly zh: "这一页有像素字体排不进格子的字符「{char}」，先按普通方式显示。";
+        readonly zh: "这一页有像素字体排不了的字符「{char}」，先按普通方式显示。";
         readonly en: "This page has a character the pixel grid cannot place (\"{char}\"); showing it the ordinary way for now.";
     };
     readonly "lcd.fallbackRows": {
-        readonly zh: "像素格子和文本框排出来的行数对不上，这一页先按普通方式显示。";
+        readonly zh: "像素排版和文本框排出来的行数对不上，这一页先按普通方式显示。";
         readonly en: "The pixel grid and the text box disagree on the line count; showing this page the ordinary way for now.";
     };
     readonly "ui.reading.advLines": {
@@ -2877,8 +2881,12 @@ export declare const S: {
         readonly en: "Pinyin";
     };
     readonly "export.font.pixel": {
-        readonly zh: "像素";
-        readonly en: "Pixel";
+        readonly zh: "像素 1602";
+        readonly en: "Pixel 1602";
+    };
+    readonly "export.font.pixel3w": {
+        readonly zh: "像素 12864";
+        readonly en: "Pixel 12864";
     };
     readonly "export.fontLoading": {
         readonly zh: "取字体（拼音 12 MB、像素 0.1 MB，取过就不用再取）…";

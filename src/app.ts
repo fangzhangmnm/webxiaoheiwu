@@ -28,7 +28,7 @@ import { nodeDisplayName } from "./project/naming.ts";
 import { packProject, emptyProject, nodeExt, nodeKind, readNodeText, IMAGE_MIME } from "./project/format.ts";
 import { decodeToRgba, encodePng, encodeJpeg, probeSize, createTextMeasurer, paintScene } from "./image/codec.ts";   // 导出图片页到剪贴板：非 PNG 经唯一 canvas 点转 PNG（剪贴板只认 PNG）；长图：量字宽 + 落像素
 import { parseTtf, NotTrueTypeError, type TtfFont } from "./export/ttf.ts";
-import { installSansFont, installFont, installFontsInto, loadFontBytes, FONT_FAMILY, FONT_IDS, PIXEL_TOFU_FAMILY, type FontId } from "./fonts.ts";
+import { installSansFont, installFont, installFontsInto, loadFontBytes, FONT_FAMILY, FONT_IDS, PIXEL_TOFU_FAMILY, isPixelFont, type FontId } from "./fonts.ts";
 import { createPip, pipSupported, type Pip } from "./pip.ts";
 import { shieldDocument } from "./no-browser-assist.ts";
 import { embedTextPng, embedTextJpeg } from "./image/embed-text.ts";
@@ -68,7 +68,7 @@ import { createImeDock } from "./input/dock.ts";
 import type { MicKeyState } from "./input/soft-keyboard.ts";
 import { asTextField, type TextField } from "./input/field.ts";
 import { createPaper } from "./ui/paper.ts";
-import { pixelGrid, columnsFor, makeGridCheck, PIXEL_LINE_DOTS, type PixelGrid } from "./ui/pixel-grid.ts";
+import { pixelGrid, lineWidthFor, PIXEL_LINE_DOTS, CELL_DOTS, type PixelGrid, type PixelScreen } from "./ui/pixel-layout.ts";
 import { createPixelGlyphs, type PixelGlyphs } from "./ui/pixel-glyphs.ts";
 import { createLcd } from "./ui/lcd.ts";
 import { enableDragReorder } from "./ui/drag-reorder.ts";
@@ -491,10 +491,14 @@ let tocChildren: string[] = [];
 // 稿纸几何（行高 / 写字线 / 矮屏档）：src/ui/paper.ts。（「宽稿纸」档与 device-kv paperWidth 2026-09-30 撤了，user「加宽可以撤了」；旧值不读不删。）
 const dockHeightNow = (): number => parseFloat(document.documentElement.style.getPropertyValue("--dock-h")) || 0;
 // ── 像素字体的格子 + 液晶屏（v3.1.6，user 2026-12-07「小黑屋把原来的像素字体换成新的5x7像素字体」「液晶屏的效果看一下怎么做」）：
-//   格子的算法 = ui/pixel-grid.ts（一个字像素 = 整数个物理像素；字号、行高、一行几格都从它出），正文由 ui/lcd.ts 按物理像素画，文本框的字填成透明、只管光标 / 选区 / 输入法。
+//   排版 = ui/pixel-layout.ts（2026-12-08 重写：一个字像素 = 整数个物理像素；一行 = 若干个点宽的字依次排，字宽从字体读；两种屏 1602 / 12864），正文由 ui/lcd.ts 按物理像素画，文本框的字填成透明、只管光标 / 选区 / 输入法。
 //   这里只做接线：每次量稿纸之前（paper 的 beforeMeasure）把字号和右边垫的宽度写进 CSS；点阵从解析好的像素字体里取。
 let pixelNow: PixelGrid | null = null, pixelCols = 1;
-let pixelGlyphs: PixelGlyphs | null = null, pixelCheck: ((text: string) => string | null) | null = null;
+/** 两款像素字体各自的点阵和字宽（选了才解析）；pixelGlyphs = 现在这一款的。 */
+const pixelGlyphSets = new Map<FontId, PixelGlyphs>();
+let pixelGlyphs: PixelGlyphs | null = null;
+/** 哪种屏跟着字体走：5 宽 = 1602 那种字符屏，3 宽 = 12864 那种整面点阵屏。 */
+const pixelScreen = (): PixelScreen => (document.body.dataset.pxw === "3" ? "matrix" : "cells");
 function layoutPixelGrid(): void {
   if (document.body.dataset.font !== "pixel") {
     if (pixelNow) { pixelNow = null; document.body.style.removeProperty("--editor-font"); pageEl.style.removeProperty("--px-pad"); alignPixelTitle(); }
@@ -509,8 +513,8 @@ function layoutPixelGrid(): void {
   });
   document.body.style.setProperty("--editor-font", `${g.fontCss}px`);
   if (editorEl.clientWidth === 0) return;   // 文本框还没显示出来（开机的罩、锁卡、图片页）：先不算，显示出来时宽度变了会再来
-  const { cols, padRight } = columnsFor(editorEl.clientWidth, g.cellCss);   // clientWidth 含左右垫的宽度：就是文本框的整宽
-  pageEl.style.setProperty("--px-pad", `${Math.floor((padRight / 2) * 64) / 64}px`);   // 多出来的宽度左右各垫一半，字块居中
+  const { cols, pad } = lineWidthFor(editorEl.clientWidth, g.dotCss);   // clientWidth 含左右垫的宽度：就是文本框的整宽
+  pageEl.style.setProperty("--px-pad", `${Math.floor((pad / 2) * 64) / 64}px`);   // 多出来的宽度左右各垫一半，字块居中
   pixelNow = g; pixelCols = cols;
   alignPixelTitle();
 }
@@ -524,14 +528,15 @@ function alignPixelTitle(): void {
   if (!g || el.getClientRects().length === 0) { el.style.removeProperty("padding-left"); el.style.removeProperty("padding-right"); titleLead = 0; return; }
   el.style.paddingLeft = "0px"; el.style.paddingRight = "0px";
   const er = editorEl.getBoundingClientRect(), tr = el.getBoundingClientRect();
-  const x0 = er.left + editorEl.clientLeft + (parseFloat(getComputedStyle(editorEl).paddingLeft) || 0), cell = g.cellCss;
+  const x0 = er.left + editorEl.clientLeft + (parseFloat(getComputedStyle(editorEl).paddingLeft) || 0), cell = g.dotCss * CELL_DOTS;
   const first = Math.ceil((tr.left - x0) / cell - 1e-6), last = Math.floor((tr.right - x0) / cell + 1e-6);   // 框里能放下的整格 [first, last)
-  const n = Array.from(el.value || el.placeholder).length;
+  let dots = 0; for (const ch of el.value || el.placeholder) dots += pixelGlyphs?.adv(ch.codePointAt(0)!) || CELL_DOTS;
+  const n = Math.ceil(dots / CELL_DOTS);   // 章节名占几格（3 宽字体的西文不满一格：按总点数折成格，居中仍然落在正文的格子线上）
   let start = first;
   if (n <= last - first) start = Math.min(last - n, Math.max(first, Math.floor((pixelCols - n) / 2)));
   const padL = Math.max(0, x0 + start * cell - tr.left);
-  const { cols, padRight } = columnsFor(tr.width - padL, cell);
-  el.style.paddingLeft = `${Math.floor(padL * 64) / 64}px`; el.style.paddingRight = `${padRight}px`;
+  const { cols, pad } = lineWidthFor(tr.width - padL, g.dotCss);
+  el.style.paddingLeft = `${Math.floor(padL * 64) / 64}px`; el.style.paddingRight = `${pad}px`;
   titleCols = cols; titleLead = start - first;   // 字左边那几格（框里第一个整格到字之间）液晶层照样画没亮的点
   if (cols > last - start) titleCols = Math.max(1, last - start);
 }
@@ -539,8 +544,7 @@ function alignPixelTitle(): void {
 const lcdScreenPref = (): boolean => prefs.getItem<boolean>("lcdScreen") !== false;
 const lcd = createLcd({
   textarea: editorEl, scroller: () => scroller(),
-  grid: () => pixelNow, cols: () => pixelCols, glyphs: () => pixelGlyphs,
-  check: (text) => (pixelCheck ? pixelCheck(text) : null),
+  grid: () => pixelNow, width: () => pixelCols * CELL_DOTS, screen: pixelScreen, glyphs: () => pixelGlyphs,
   dots: () => document.body.classList.contains("lcd-screen"),
   inkColor: () => getComputedStyle(editorEl).color, paperColor: () => getComputedStyle(pageEl).backgroundColor,
   onMode: (on, reason, detail) => {
@@ -582,8 +586,7 @@ const nodeTitleEl = $<HTMLTextAreaElement>("nodeTitle");
 /** 章节名也用液晶层画（user 2026-12-07「标题的对齐和液晶效果也记得做」）；排不进格子时不出声，照常由浏览器排字。 */
 const titleLcd = createLcd({
   textarea: nodeTitleEl, scroller: () => scroller(),
-  grid: () => pixelNow, cols: () => titleCols, lead: () => titleLead, glyphs: () => pixelGlyphs,
-  check: (text) => (pixelCheck ? pixelCheck(text) : null),
+  grid: () => pixelNow, width: () => titleCols * CELL_DOTS, lead: () => titleLead * CELL_DOTS, screen: pixelScreen, glyphs: () => pixelGlyphs,
   dots: () => document.body.classList.contains("lcd-screen"),
   inkColor: () => getComputedStyle(nodeTitleEl).color, paperColor: () => getComputedStyle(pageEl).backgroundColor,
 });
@@ -762,7 +765,7 @@ function setExportChars(n: number): void {
   else draftExportChars = follow ? null : n;
 }
 /** 导出排版：像素字体每个字都是 0.75 个字号宽（PDF 和长图都按这个算行宽）。draftExportFont 在下面声明，所以这里是函数不是常量。 */
-function currentTypeset(): ExportTypeset { const ts = typesetFor(exportCharsPref()); return exportFontPref() === "pixel" ? { ...ts, charEm: PIXEL_CHAR_EM } : ts; }
+function currentTypeset(): ExportTypeset { const ts = typesetFor(exportCharsPref()); const f = exportFontPref(); return isPixelFont(f) ? { ...ts, charEm: PIXEL_CHAR_EM, narrowCell: f === "pixel3w" ? 4 / 6 : 1 } : ts; }
 // ── 导出字体（v2.3.21，user 2026-10-01「萌神拼音也vendor进去吧，导出的时候还蛮需要的（需要导出和编辑分开配置吗？）」）：
 //   编辑器永远是黑体，不给选；**只有导出**（长图 / PDF）可以换成萌神拼音（汉字头上带拼音）。和导出行宽同一套：导出面板里选，记进这本书 editor-state 的 `exportFont`
 //   （没有 = 黑体；算正经改动、标脏——2026-10-21 F-23），txt 稿只记到这次打开为止。拼音字体 12 MB，选了、真要导出时才取。
@@ -828,7 +831,7 @@ async function exportSheetFlow(): Promise<void> {
   // 第三条 = 导出的字体：黑体 / 拼音（萌神）。点了就记（setExportFont）；字体本身到真导出时才取
   const extras = [
     { label: t("export.widthLabel"), options: CHARS_PRESETS.map((n) => ({ label: String(n), value: n })), initial: exportCharsPref(), onChange: (n: number) => setExportChars(n) },
-    { label: t("export.fontLabel"), options: [{ label: t("export.font.sans"), value: "sans" as FontId }, { label: t("export.font.pinyin"), value: "pinyin" as FontId }, { label: t("export.font.pixel"), value: "pixel" as FontId }], initial: exportFontPref(), onChange: (id: FontId) => setExportFont(id) },
+    { label: t("export.fontLabel"), options: [{ label: t("export.font.sans"), value: "sans" as FontId }, { label: t("export.font.pinyin"), value: "pinyin" as FontId }, { label: t("export.font.pixel"), value: "pixel" as FontId }, { label: t("export.font.pixel3w"), value: "pixel3w" as FontId }], initial: exportFontPref(), onChange: (id: FontId) => setExportFont(id) },
   ];
   // 第四条 = TXT 正文里自己的 # 标题（v2.3.57）：书才有（txt 稿没有页名，正文原样）
   const headingsRow = { label: t("export.bodyHeadingsLabel"), options: (["shift", "escape", "raw"] as const).map((v) => ({ label: t(`export.bodyHeadings.${v}`), value: v as BodyHeadings })), initial: exportBodyHeadingsPref(), onChange: (v: BodyHeadings) => setExportBodyHeadings(v) };
@@ -904,7 +907,7 @@ function scopeStats(scope: LongImageScope): { cjk: number; en: number; pages: nu
   return { cjk, en, pages, images, pdfPages: estimatePdfPages(src.items, currentTypeset(), src.front), img };
 }
 /** 长图用的排版：像素字体字号 32（8 的倍数才不糊），别的 30。 */
-function longImageTypeset(): ExportTypeset { return exportFontPref() === "pixel" ? { ...currentTypeset(), pxPerChar: PIXEL_FONT_PX, pxStep: 8 } : currentTypeset(); }
+function longImageTypeset(): ExportTypeset { return isPixelFont(exportFontPref()) ? { ...currentTypeset(), pxPerChar: PIXEL_FONT_PX, pxStep: 8 } : currentTypeset(); }
 /** 这份东西的纯文字：正文页按顺序拼，页与页之间空一行（「复制文字」和嵌进长图的是同一份）。 */
 function plainTextOf(src: ExportSource): string {
   return src.items.flatMap((it) => (it.kind === "text" ? [it.text.replace(/\s+$/, "")] : [])).join("\n\n") + "\n";
@@ -1009,7 +1012,7 @@ async function collectLongImage(scope: LongImageScope): Promise<LongImageSpec | 
   const sections: LongImageSection[] = [];
   for (const it of src.items) sections.push(it.kind === "text" ? it : { kind: "image", heading: null, image: await imageRef(it.bytes) });
   const look = editorLook(); const fid = exportFontPref(); const custom = fid === "sans" ? null : await builtinFont(fid);
-  look.family = `"${FONT_FAMILY[fid]}", ${fid === "pixel" ? `"${PIXEL_TOFU_FAMILY}", ` : ""}"${FONT_FAMILY.sans}", ${look.family}`;   // 导出的字体不看编辑器此刻是哪一款（导出可以另选）；这款字体里没有的字落回黑体 / 系统字体
+  look.family = `"${FONT_FAMILY[fid]}", ${isPixelFont(fid) ? `"${PIXEL_TOFU_FAMILY}", ` : ""}"${FONT_FAMILY.sans}", ${look.family}`;   // 导出的字体不看编辑器此刻是哪一款（导出可以另选）；这款字体里没有的字落回黑体 / 系统字体
   const pin = custom && custom.font.contextual ? custom : null;   // 注音字体（按词选读音）才要标注
   // canvas 画字不做「按词选读音」那一步（实测）→ 用自己的排字结果把读音写成变体选择符，canvas 认这个
   const ctxOf = pin ? { annotate: (before: string, line: string, after: string): string => pin.font.annotate(line, before, after) } : {};
@@ -2224,8 +2227,13 @@ function applyEditorChars(n: number): void {
 function defaultFontPref(): FontId { return asFontId(prefs.getItem<string>("font")) ?? "sans"; }
 function bookFont(): FontId | null { return project.active() ? asFontId(project.session()?.project.editorState.font) : null; }
 function editorFontPref(): FontId { return bookFont() ?? defaultFontPref(); }
+let editorFontNow: FontId | null = null;
 function applyEditorFont(id: FontId): void {
-  document.body.dataset.font = id;
+  editorFontNow = id;
+  // 两款像素字体在 body 上都是 data-font="pixel"（样式、别处的判断只问「是不是像素字体」），哪一款另记在 data-pxw（3 / 5）
+  document.body.dataset.font = isPixelFont(id) ? "pixel" : id;
+  if (isPixelFont(id)) document.body.dataset.pxw = id === "pixel3w" ? "3" : "5"; else delete document.body.dataset.pxw;
+  pixelGlyphs = pixelGlyphSets.get(id) ?? null;
   for (const opt of document.querySelectorAll<HTMLElement>("#editorFontPicker .reading-mode-option")) {
     const sel = opt.dataset.font === id; opt.classList.toggle("is-selected", sel);
     const input = opt.querySelector("input"); if (input) input.checked = sel;
@@ -2235,10 +2243,12 @@ function applyEditorFont(id: FontId): void {
   relayout();
   if (id !== "sans") void installFont(id).then(async (ok) => {
     if (!ok) { setStatus(t("export.fontFailed"), { error: true }); return; }
-    if (id === "pixel" && !pixelGlyphs) {   // 液晶屏要的点阵：从同一份字体的轮廓里取（解析好的字体和 PDF 导出共用）
-      const f = await builtinFont("pixel");
-      if (f) { pixelGlyphs = createPixelGlyphs(f.font); pixelCheck = makeGridCheck(pixelGlyphs.has); }
+    if (isPixelFont(id) && !pixelGlyphSets.has(id)) {   // 液晶屏要的点阵和字宽：从同一份字体里取（解析好的字体和 PDF 导出共用）
+      const f = await builtinFont(id);
+      if (f) pixelGlyphSets.set(id, createPixelGlyphs(f.font));
     }
+    if (editorFontNow !== id) return;   // 等字体的这一下里又换了一款
+    if (isPixelFont(id)) pixelGlyphs = pixelGlyphSets.get(id) ?? null;
     relayout();
   });
 }
@@ -2272,7 +2282,7 @@ applyTheme(themePref());
 window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", () => { if (themePref() === "auto" && pixelNow) { paper.refresh(); syncBodyHeight(); } });
 lcdScreenToggle.addEventListener("change", () => { prefs.setItem("lcdScreen", lcdScreenToggle.checked); applyLcdScreen(); paper.refresh(); syncBodyHeight(); });
 prefs.onChange("lcdScreen", () => { applyLcdScreen(); paper.refresh(); syncBodyHeight(); });
-function syncEditorFont(): void { const id = editorFontPref(); if (document.body.dataset.font !== id) applyEditorFont(id); }
+function syncEditorFont(): void { const id = editorFontPref(); if (editorFontNow !== id) applyEditorFont(id); }
 $("editorFontPicker").addEventListener("change", (event) => {
   const v = asFontId((event.target as HTMLInputElement | null)?.value); if (!v) return;
   const s = project.active() ? project.session() : null;

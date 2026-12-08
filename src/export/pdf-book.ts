@@ -97,8 +97,8 @@ export function fontMeasurer(font: TtfFont): TextMeasurer {
  *  纯汉字的稿子和真排出来一样；夹英文、避头尾会差一点，所以界面上写「约」。 */
 export function estimatePdfPages(sections: { kind: "text" | "image"; heading?: string | null; text?: string; toc?: { label: string }[] }[], typeset: ExportTypeset, front: boolean): number {
   const per = pdfPageGeometry(typeset).linesPerPage, chars = typeset.charsPerLine;
-  const mono = typeset.charEm != null;   // 像素字体每个字都占一格
-  const cells = (t: string): number => { let n = 0; for (const ch of t) n += (mono || ch.codePointAt(0)! >= 0x2e80 ? 1 : 0.5); return n; };
+  const narrow = typeset.narrowCell ?? (typeset.charEm != null ? 1 : 0.5);   // 5 宽像素字体每个字都占一格；3 宽的西文 4/6 格
+  const cells = (t: string): number => { let n = 0; for (const ch of t) n += (ch.codePointAt(0)! >= 0x2e80 ? 1 : narrow); return n; };
   const linesOf = (t: string, width: number): number => Math.max(1, Math.ceil(cells(t) / Math.max(1, width) - 1e-9));
   let pages = front ? 1 : 0;
   for (const sec of sections) {

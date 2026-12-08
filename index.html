@@ -428,10 +428,14 @@
             </label>
             <label class="reading-mode-option" data-font="pixel">
               <input type="radio" name="editorFont" value="pixel" />
-              <span data-i18n="ui.reading.fontPixel">像素</span>
+              <span data-i18n="ui.reading.fontPixel">像素 1602</span>
+            </label>
+            <label class="reading-mode-option" data-font="pixel3w">
+              <input type="radio" name="editorFont" value="pixel3w" />
+              <span data-i18n="ui.reading.fontPixel3w">像素 12864</span>
             </label>
           </div>
-          <p class="reading-mode-hint" data-i18n="ui.reading.fontHint">字体也跟书走；导出默认用同一款（导出面板里可以另选）。拼音 12 MB、像素 0.1 MB，选了才取。像素字体是 5×7 的 TinyChinese 内测版，还没画完，缺的字显示成方框。</p>
+          <p class="reading-mode-hint" data-i18n="ui.reading.fontHint">字体也跟书走；导出默认用同一款（导出面板里可以另选）。拼音 12 MB、像素 0.1 MB，选了才取。像素字体是 TinyChinese 内测版，还没画完，缺的字显示成方框。1602 = 一格一个字的字符屏（西文 5 宽）；12864 = 整面点阵屏（西文 3 宽，占半个汉字多一点）。</p>
           <!-- 液晶屏（v3.1.6，user 2026-12-07）：只在像素字体时露；跟人走（synced prefs lcdScreen，缺 = 开） -->
           <label class="voice-config-toggle" id="lcdScreenRow" hidden>
             <input type="checkbox" id="lcdScreenToggle" checked />
@@ -715,6 +719,6 @@
     <wp-reference-window id="referenceWindow" no-cloud></wp-reference-window>
     <input type="file" id="referenceFileInput" accept="image/*,text/plain,.txt,.md" multiple hidden />
 
-    <script type="module" src="./dist/xiaoheiwu-53007eabe619.mjs"></script>
+    <script type="module" src="./dist/xiaoheiwu-54319820e231.mjs"></script>
   </body>
 </html>
