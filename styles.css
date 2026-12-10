@@ -136,6 +136,38 @@ body.lcd-screen .page {
   box-shadow: 0 16px 40px rgba(58, 40, 24, 0.12), inset 0 0 36px rgba(29, 42, 18, 0.30), inset 0 2px 8px rgba(29, 42, 18, 0.30);
 }
 body.lcd-screen.ruled-lines .page-body { background-image: none; }
+/* 塑料壳（v3.1.15，user 12-10「液晶模式的主题参考jrb做一下简单塑料壳的效果」；颜色和做法照读书 0.2.43 的外框，user 在那边说的是「浅色塑料掌机…只是色彩和质感（比如立体之类的），不抢注意力」「按键和计算器上面的字的样子」）：
+   纸外面（body、顶栏）换成塑料；纸 = 屏，外面一道深色下陷框（左上暗、右下亮）；顶栏的钮做成凸起的键，按下去往下沉。屏本身不跟配色。
+   白天 = 浅色塑料；夜间（设置里选了夜间，或跟系统且系统是暗的）= 深色塑料（user 12-10「然后应该是跟着昼夜分两种」）。颜色挂在 html 上，html 的底色也用它。 */
+:root:has(> body.lcd-screen) {
+  --shell: #DAD7CE; --shell-key-hi: #E8E5DD; --shell-key: #CDC9BE; --shell-edge: #A6A295; --shell-ink: #3B3E38; --shell-ink-soft: #6C6E65; --shell-frame: #4F524C;
+  --shell-bevel-dark: rgba(40, 38, 30, 0.22); --shell-bevel-light: rgba(255, 255, 255, 0.7); --shell-key-shine: rgba(255, 255, 255, 0.7); --shell-key-drop: rgba(40, 38, 30, 0.16);
+}
+:root[data-theme="night"]:has(> body.lcd-screen) {
+  --shell: #2C2C29; --shell-key-hi: #3B3B37; --shell-key: #31312D; --shell-edge: #161615; --shell-ink: #D6D3C9; --shell-ink-soft: #8F8C82; --shell-frame: #0E0E0D;
+  --shell-bevel-dark: rgba(0, 0, 0, 0.55); --shell-bevel-light: rgba(255, 255, 255, 0.10); --shell-key-shine: rgba(255, 255, 255, 0.10); --shell-key-drop: rgba(0, 0, 0, 0.45);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"]:has(> body.lcd-screen) {
+    --shell: #2C2C29; --shell-key-hi: #3B3B37; --shell-key: #31312D; --shell-edge: #161615; --shell-ink: #D6D3C9; --shell-ink-soft: #8F8C82; --shell-frame: #0E0E0D;
+    --shell-bevel-dark: rgba(0, 0, 0, 0.55); --shell-bevel-light: rgba(255, 255, 255, 0.10); --shell-key-shine: rgba(255, 255, 255, 0.10); --shell-key-drop: rgba(0, 0, 0, 0.45);
+  }
+}
+html:has(> body.lcd-screen:not(.ime-docked)) { background-color: var(--shell); }
+body.lcd-screen:not(.pip-body), body.lcd-screen .top-bar { background: var(--shell); }
+body.lcd-screen .top-bar { box-shadow: 0 1px 0 var(--shell-edge); color: var(--shell-ink); }
+body.lcd-screen:not(.pip-body) .page {
+  border: 0; border-radius: 4px;
+  box-shadow: 0 0 0 6px var(--shell-frame), -1px -1px 0 7px var(--shell-bevel-dark), 1px 1px 0 7px var(--shell-bevel-light),
+    inset 0 0 36px rgba(29, 42, 18, 0.30), inset 0 2px 8px rgba(29, 42, 18, 0.30);
+}
+body.lcd-screen .top-bar :is(.menu-button, .auth-action) {
+  color: var(--shell-ink); border: 0; background: linear-gradient(var(--shell-key-hi), var(--shell-key));
+  box-shadow: inset 0 1px 0 var(--shell-key-shine), 0 2px 0 var(--shell-edge), 0 3px 4px var(--shell-key-drop); margin-bottom: 2px;
+  transition: transform 60ms ease, box-shadow 60ms ease;
+}
+body.lcd-screen .top-bar :is(.menu-button, .auth-action):active { transform: translateY(2px); box-shadow: inset 0 1px 0 var(--shell-key-shine), 0 0 0 var(--shell-edge); }
+body.lcd-screen .top-bar :is(.status, .book-title, .doc-title) { color: var(--shell-ink-soft); }
 body[data-chars="14"] { --target-chars: 14; --editor-line-height: 1.9; }
 body[data-chars="28"] { --target-chars: 28; --editor-line-height: 1.6; }
 
