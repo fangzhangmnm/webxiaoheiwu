@@ -94,6 +94,15 @@ for (const c of CASES) {
   // 光标：在西文字前面 = 3 个点宽
   const caret = await page.evaluate(() => { const e = document.querySelector("#editor"); const at = e.value.indexOf("Hello"); e.focus(); e.setSelectionRange(at, at); e.dispatchEvent(new Event("select", { bubbles: true })); const c = document.querySelector(".lcd-layer .lcd-caret"); const k = Math.round(parseFloat(getComputedStyle(e).fontSize) * devicePixelRatio / 8); return { hidden: c.hidden, dots: c.width / k }; });
   check(`${tag}：光标在西文字前面 = 3 个点宽的下划线`, !caret.hidden && caret.dots === 3, JSON.stringify(caret));
+  // 没亮的点铺到纸底，但不盖到页脚那一行（‹ 字数 ›）上（user 12-10 截图）
+  await setText("短稿一行。Catsup");
+  const foot = await page.evaluate(() => {
+    const L = document.querySelector(".page > .lcd-layer"), f = document.querySelector(".page-foot-row"), e = document.querySelector("#editor");
+    if (!L || !f || f.getBoundingClientRect().height === 0) return null;
+    return { layerBottom: L.getBoundingClientRect().bottom, footTop: f.getBoundingClientRect().top, textBottom: e.getBoundingClientRect().bottom };
+  });
+  check(`${tag}：短稿时点铺过正文、停在页脚上面`, foot && foot.layerBottom <= foot.footTop + 0.5 && foot.layerBottom > foot.textBottom + 1, JSON.stringify(foot));
+  await page.screenshot({ path: join(SHOTS, `lcd3w-short-dpr${c.dpr}.png`) });
   check(`${tag}：没有报错`, errors.length === 0, errors.slice(0, 3).join(" | "));
   await browser.close();
 }

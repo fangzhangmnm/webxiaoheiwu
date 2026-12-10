@@ -262,7 +262,19 @@ export function createLcd(d: LcdDeps): Lcd {
     const cs = getComputedStyle(ta), tr = ta.getBoundingClientRect(), hr = host.getBoundingClientRect();
     const left = tr.left - hr.left - host.clientLeft + ta.clientLeft + (parseFloat(cs.paddingLeft) || 0) - lead * g!.dotCss;
     const top = tr.top - hr.top - host.clientTop + ta.clientTop + (parseFloat(cs.paddingTop) || 0);
-    fillRows = dots && screen === "matrix" && d.fillPage?.() ? Math.max(0, Math.floor((host.clientHeight - top - (parseFloat(getComputedStyle(host).paddingBottom) || 0)) / g!.lineCss + 1e-6)) : 0;
+    fillRows = 0;
+    if (dots && screen === "matrix" && d.fillPage?.()) {
+      // 铺到纸底 = 铺到文本框后面第一个显示出来的东西（子节目录、页脚那一行 ‹ 字数 ›）的上沿；都没有才到纸的内容底
+      let bottom = host.clientHeight - (parseFloat(getComputedStyle(host).paddingBottom) || 0);
+      for (let el: Element | null = ta; el && el !== host; el = el.parentElement)
+        for (let s = el.nextElementSibling; s; s = s.nextElementSibling) {
+          const r = s.getBoundingClientRect(), pos = getComputedStyle(s).position;
+          if (r.height <= 0 || pos === "absolute" || pos === "fixed") continue;   // 液晶层自己、章节名那一份、浮着的钮不算
+          const y = r.top - hr.top - host.clientTop;
+          if (y >= top) bottom = Math.min(bottom, y);
+        }
+      fillRows = Math.max(0, Math.floor((bottom - top) / g!.lineCss + 1e-6));
+    }
     const st = layer.style, w = `${total * g!.dotCss}px`, h = `${totalRows() * g!.lineCss}px`;
     if (st.left !== `${left}px`) st.left = `${left}px`;
     if (st.top !== `${top}px`) st.top = `${top}px`;
