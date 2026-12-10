@@ -161,13 +161,14 @@ body.lcd-screen:not(.pip-body) .page {
   box-shadow: 0 0 0 6px var(--shell-frame), -1px -1px 0 7px var(--shell-bevel-dark), 1px 1px 0 7px var(--shell-bevel-light),
     inset 0 0 36px rgba(29, 42, 18, 0.30), inset 0 2px 8px rgba(29, 42, 18, 0.30);
 }
-body.lcd-screen .top-bar :is(.menu-button, .auth-action) {
+body.lcd-screen .top-bar :is(.menu-button, .auth-action, .lock-toggle, .crypto-toggle) {
   color: var(--shell-ink); border: 0; background: linear-gradient(var(--shell-key-hi), var(--shell-key));
   box-shadow: inset 0 1px 0 var(--shell-key-shine), 0 2px 0 var(--shell-edge), 0 3px 4px var(--shell-key-drop); margin-bottom: 2px;
   transition: transform 60ms ease, box-shadow 60ms ease;
 }
-body.lcd-screen .top-bar :is(.menu-button, .auth-action):active { transform: translateY(2px); box-shadow: inset 0 1px 0 var(--shell-key-shine), 0 0 0 var(--shell-edge); }
+body.lcd-screen .top-bar :is(.menu-button, .auth-action, .lock-toggle, .crypto-toggle):active { transform: translateY(2px); box-shadow: inset 0 1px 0 var(--shell-key-shine), 0 0 0 var(--shell-edge); }
 body.lcd-screen .top-bar :is(.status, .book-title, .doc-title) { color: var(--shell-ink-soft); }
+body.lcd-screen .top-bar :is(.lock-toggle[data-locked="true"], .crypto-toggle[data-encrypted="true"]) { color: var(--accent); }   /* 锁上 / 加密着照旧用强调色 */
 body[data-chars="14"] { --target-chars: 14; --editor-line-height: 1.9; }
 body[data-chars="28"] { --target-chars: 28; --editor-line-height: 1.6; }
 
