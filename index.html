@@ -11,7 +11,7 @@
     <meta name="theme-color" content="#d8c8a8" />
     <meta name="color-scheme" content="light" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- 不写 apple-mobile-web-app-status-bar-style：iOS 26/27 上 black-translucent 让视口矮一截、状态栏底下加模糊带。见家族根 ai-docs/20261210-ios-standalone-top-blur-bottom-gap-survey.md -->
     <title data-i18n="ui.appTitle">网页版小黑屋</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
@@ -719,6 +719,6 @@
     <wp-reference-window id="referenceWindow" no-cloud></wp-reference-window>
     <input type="file" id="referenceFileInput" accept="image/*,text/plain,.txt,.md" multiple hidden />
 
-    <script type="module" src="./dist/xiaoheiwu-3f1e5b0e1fea.mjs"></script>
+    <script type="module" src="./dist/xiaoheiwu-a3def3287489.mjs"></script>
   </body>
 </html>
