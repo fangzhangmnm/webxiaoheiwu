@@ -1,34 +1,34 @@
 {
   "font": "TinyChinese",
-  "version": "0.1.7",
-  "sourceCommit": "110432b",
+  "version": "0.1.8",
+  "sourceCommit": "7a79da4",
   "build": [
-    "TinyChinese 0.1.7",
-    "导出：data/glyphs/tinychinese-glyphs-20261208-1644.json",
-    "sha256：b8fa4a8753c328f93088f543a0447b5f9fc4d4fe1f7779a933cad0f547fadb03",
-    "字形：3982（画的 3353，k6x8 629），借字形的码位 0",
-    "3500 字表：收 3185，缺 315",
+    "TinyChinese 0.1.8",
+    "导出：data/glyphs/tinychinese-glyphs-20261212-1916.json",
+    "sha256：198ad43991f810eda476d9d8a9d723b12c45094df214a720d049b58bb7b9daad",
+    "字形：4184（画的 3678，k6x8 506），借字形的码位 0",
+    "3500 字表：收 3312，缺 188",
     "符号缺 75",
-    "自检：3982 个码位 轮廓和位图逐像素一致",
-    "TTF 461 KB，WOFF2 88 KB，缺字方框 WOFF2 0.6 KB",
-    "3 宽：130 个字用 3 宽字形（占 4 列）→ TinyChinese-3w；自检 3982 个码位轮廓、占的列数都对；TTF 467 KB，WOFF2 88 KB"
+    "自检：4184 个码位 轮廓和位图逐像素一致",
+    "TTF 485 KB，WOFF2 93 KB，缺字方框 WOFF2 0.6 KB",
+    "3 宽：130 个字用 3 宽字形（占 4 列）→ TinyChinese-3w；自检 4184 个码位轮廓、占的列数都对；TTF 491 KB，WOFF2 93 KB"
   ],
   "files": {
     "pixel.ttf.gz": {
-      "bytes": 146703,
-      "sha256": "6e575aa37a53f71e3a46fcf24e74e5599dfb0bd9afc0f340d1fb7ba57fbdee5c",
+      "bytes": 154683,
+      "sha256": "fa284f527889a5316db99899d06fec43ab8705d6a73d7839d6716e83d7d4e9e5",
       "from": "dist/TinyChinese.ttf",
-      "fromSha256": "231681fd4edd22613e30400bdf14e36660aedae68dde8d0490dcb7675958ae6c"
+      "fromSha256": "6a80be78d2ee6f2205e713875c5a56073c370eb6becdbb35e244c92d9b8adb9b"
     },
     "pixel-3w.ttf.gz": {
-      "bytes": 146865,
-      "sha256": "831617aeb987e431692c0f093b5d1267a8df5ec6735cb04650be54a41e4442be",
+      "bytes": 154794,
+      "sha256": "5d29ca4fc10bb0f48a759538de14cc13a2db351faa78d0d97b3d7c905011eb05",
       "from": "dist/TinyChinese-3w.ttf",
-      "fromSha256": "d9c4a912d3d6e5577e98d72f7237e4fc585447096d84011c65feb5444977180d"
+      "fromSha256": "b612947409b29b8917388f30037f36bf837c9a2237ccaec249f0d29c38c25892"
     },
     "pixel-tofu.woff2": {
-      "bytes": 628,
-      "sha256": "c0a96fc07001d3cde6346d01892b2d8c3b2c258d747b2d1fa8beb29c8dec71de",
+      "bytes": 652,
+      "sha256": "8658f416a0db8041326544a346eec8e1c86a159c4800157f62526a11bd8ce513",
       "from": "dist/TinyChinese-Tofu.woff2"
     }
   },
