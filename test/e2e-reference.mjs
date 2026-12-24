@@ -51,7 +51,8 @@ try {
 
   // ── 侧栏页行 ⋯ → 发到参考窗（第一章）──
   await A.eval(() => window.__xhw.setSidebar(true)); await A.wait(400);
-  const rowOk = await A.eval((n) => { const rows = [...document.querySelectorAll("#edgeSidebar .edge-row")]; const li = rows.find((r) => r.querySelector(".edge-name")?.textContent === n && r.querySelector(".edge-more")); const b = li?.querySelector(".edge-more"); if (!b) return false; b.click(); return true; }, ch1.replace(/\.txt$/, ""));
+  // 按 data-name（页的路径）认行：侧栏的字 v3.1.1 起会收起页名开头的日期，和页名不再逐字相同（2026-12-24 Claude Fable 5.2）
+  const rowOk = await A.eval((n) => { const rows = [...document.querySelectorAll("#edgeSidebar .edge-row")]; const li = rows.find((r) => r.dataset.name === n && r.querySelector(".edge-more")); const b = li?.querySelector(".edge-more"); if (!b) return false; b.click(); return true; }, ch1);
   check("侧栏找到「第一章」那一行的 ⋯", rowOk);
   await pickMenu(A, "toRef"); await A.wait(400);
   s = await refState(A);
@@ -65,6 +66,8 @@ try {
   check("改了第一章 → 卡上的文字跟着换（invalidate → 重取）", s.text.includes("续写一句"), s.text);
 
   // ── 改名 → target 跟着改 ──
+  // 先点进章节名框再改：v3.1.2 起框外面显示的是收起日期的名字，没点进去时 commitTitle 不读框（2026-12-24 Claude Fable 5.2）
+  await A.page.click("#nodeTitle"); await A.wait(200);
   await A.eval(() => { const t = document.getElementById("nodeTitle"); t.value = "第一章·改名"; window.__xhw.project.commitTitle(); }); await A.wait(400);
   const cur = await A.eval(() => window.__xhw.project.current());
   s = await refState(A);
