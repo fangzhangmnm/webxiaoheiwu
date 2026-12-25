@@ -1,4 +1,4 @@
-// 排好版的 Markdown 页（锁着的成品 v4.0.4、所见即所得 v4.0.8）：地址认页、行首前缀和回车的纯函数 + 「两个包用到才取」「两个编辑面不同时活着」的结构守卫。
+// 排好版的 Markdown 页（锁着的成品 v4.0.4、所见即所得 v4.0.9）：地址认页、行首前缀和回车的纯函数 + 「两个包用到才取」「两个编辑面不同时活着」的结构守卫。
 //   画出来的样子和真的打字在 probe/md-locked、probe/md-wysiwyg。created 2026-12-24 by Claude Code（会话 wxhw-md5；前缀、回车、编辑面 = wxhw-md7）
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";

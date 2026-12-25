@@ -1952,6 +1952,114 @@ export declare const S: {
         readonly zh: "更多候选";
         readonly en: "More candidates";
     };
+    readonly "fk.name": {
+        readonly zh: "公式键盘";
+        readonly en: "Formula keyboard";
+    };
+    readonly "fk.faces": {
+        readonly zh: "字母表";
+        readonly en: "Alphabet";
+    };
+    readonly "fk.face.it": {
+        readonly zh: "斜体";
+        readonly en: "Italic";
+    };
+    readonly "fk.face.bf": {
+        readonly zh: "粗体";
+        readonly en: "Bold";
+    };
+    readonly "fk.face.cal": {
+        readonly zh: "花体";
+        readonly en: "Calligraphic";
+    };
+    readonly "fk.face.bb": {
+        readonly zh: "黑板粗体";
+        readonly en: "Blackboard bold";
+    };
+    readonly "fk.face.frak": {
+        readonly zh: "哥特体";
+        readonly en: "Fraktur";
+    };
+    readonly "fk.greek": {
+        readonly zh: "希腊";
+        readonly en: "Greek";
+    };
+    readonly "fk.symbols": {
+        readonly zh: "符号";
+        readonly en: "Symbols";
+    };
+    readonly "fk.copy": {
+        readonly zh: "复制此式";
+        readonly en: "Copy formula";
+    };
+    readonly "fk.paste": {
+        readonly zh: "粘贴";
+        readonly en: "Paste";
+    };
+    readonly "fk.undo": {
+        readonly zh: "撤销";
+        readonly en: "Undo";
+    };
+    readonly "fk.leave": {
+        readonly zh: "回正文";
+        readonly en: "Back to text";
+    };
+    readonly "fk.toggle": {
+        readonly zh: "收起 / 展开公式键盘";
+        readonly en: "Hide / show the formula keyboard";
+    };
+    readonly "fk.hide": {
+        readonly zh: "收起";
+        readonly en: "Hide";
+    };
+    readonly "fk.sup": {
+        readonly zh: "上标";
+        readonly en: "Sup";
+    };
+    readonly "fk.sub": {
+        readonly zh: "下标";
+        readonly en: "Sub";
+    };
+    readonly "fk.ownSub": {
+        readonly zh: "另列下标";
+        readonly en: "New sub";
+    };
+    readonly "fk.fraction": {
+        readonly zh: "分数";
+        readonly en: "Frac";
+    };
+    readonly "fk.root": {
+        readonly zh: "根号";
+        readonly en: "Square root";
+    };
+    readonly "fk.out": {
+        readonly zh: "退出一层";
+        readonly en: "Out one level";
+    };
+    readonly "fk.left": {
+        readonly zh: "左移（按住连走）";
+        readonly en: "Left (hold to repeat)";
+    };
+    readonly "fk.right": {
+        readonly zh: "右移（按住连走）";
+        readonly en: "Right (hold to repeat)";
+    };
+    readonly "fk.up": {
+        readonly zh: "上移（按住连走）";
+        readonly en: "Up (hold to repeat)";
+    };
+    readonly "fk.down": {
+        readonly zh: "下移（按住连走）";
+        readonly en: "Down (hold to repeat)";
+    };
+    readonly "fk.backspace": {
+        readonly zh: "退格（按住连删）";
+        readonly en: "Backspace (hold to repeat)";
+    };
+    readonly "fk.titleKey": {
+        readonly zh: "{name}　实体键盘：{key}";
+        readonly en: "{name} — on a hardware keyboard: {key}";
+    };
     readonly "ui.ime.useSystem": {
         readonly zh: "改用系统输入法（关闭内置输入法；系统/云端输入法可能上传击键）";
         readonly en: "Use the system IME instead (disables the built-in one; system/cloud IMEs may upload keystrokes)";

@@ -284,7 +284,7 @@ scenario("书 · 干净快进的下载途中打字：字不被静默吞掉，云
   await A.close(); await B.close();
 });
 
-// ── Markdown 页的「所见即所得」开着时，云端把正文换掉（v4.0.8，工单 markdown-epoch 第 7 刀，Claude Code 2026-12-24）：真相是正文框，编辑面得跟着换，不许拿旧的字写回来 ──
+// ── Markdown 页的「所见即所得」开着时，云端把正文换掉（v4.0.9，工单 markdown-epoch 第 7 刀，Claude Code 2026-12-24）：真相是正文框，编辑面得跟着换，不许拿旧的字写回来 ──
 /** 编辑面现在的样子：开着没有、里面的字、和正文框是不是只活着一个。 */
 const wysiwygView = (D) => D.eval(() => { const c = document.querySelector("#markdownPage .cm-content"); return { on: document.body.classList.contains("md-editing"), text: c ? [...c.querySelectorAll(".cm-line")].map((l) => l.textContent).join("\n") : null, raw: getComputedStyle(document.getElementById("editor")).visibility }; });
 async function untilWysiwyg(D, want, timeout = 6000) { const t0 = Date.now(); for (;;) { const v = await wysiwygView(D); if (want(v) || Date.now() - t0 > timeout) return v; await D.wait(50); } }

@@ -201,8 +201,8 @@
 - 「源码 / 所见即所得」切换钮；记在这台设备上（`device-kv` 加键要登记持久层白名单表）。
 - 验收：无头探针（打字、组字、撤销、跨段选中删除、切模式字不变、锁上解锁、云端快进时编辑面跟着换）；`e2e:sync -- --changed`；结构守卫（两个编辑面不同时活着）。
 
-**做了（2026-12-24，Claude Code，v4.0.8）**：没锁的 `.md` 页（书里的页、单篇稿）可以切成「所见即所得」。`src/markdown/edit.ts`（编辑面，CodeMirror 6）、`view-host.ts`（原文 / 成品 / 编辑面三种显示什么时候换、怎么和正文框来回）、`prefix.ts`（行首前缀和回车，纯函数）；画法和锁着的成品同一份 `view.ts`。
-- 测试。升版本号之前的同一份源码上跑过：`npm run check` 615；smoke；`e2e:sync` 整套 96 个场景 660 项（新加两个：开着编辑面时干净快进、推送冲突选云端）；`e2e:ref` 32 项；`e2e:no-assist`；探针 `md-wysiwyg` 138 项、`md-locked` 71 项、`md-preview` 48 项、`md-pages` 28 项、`md-docs` 23 项。升号之后又跑了 check 和 smoke。`tools/ui-audit.mjs`、`tools/ruled-audit.mjs` 有红，和改动前的 main 逐条相同（ui-audit 走到「挪到…」超时；ruled-audit 是像素字体 20 字档两处）。没跑 `kb-audit`（输入管线没改，只加了「焦点在编辑面里就让开」）。小窗用同源弹窗顶替测的，没开真的。没在 iPad、头显上跑；组字是用 Chromium 的调试接口模拟的，没用真的系统输入法。
+**做了（2026-12-24，Claude Code，v4.0.9）**：没锁的 `.md` 页（书里的页、单篇稿）可以切成「所见即所得」。`src/markdown/edit.ts`（编辑面，CodeMirror 6）、`view-host.ts`（原文 / 成品 / 编辑面三种显示什么时候换、怎么和正文框来回）、`prefix.ts`（行首前缀和回车，纯函数）；画法和锁着的成品同一份 `view.ts`。
+- 测试。升版本号之前的同一份源码上跑过：`npm run check` 615；smoke；`e2e:sync` 整套 96 个场景 660 项（新加两个：开着编辑面时干净快进、推送冲突选云端）；`e2e:ref` 32 项；`e2e:no-assist`；探针 `md-wysiwyg` 138 项、`md-locked` 71 项、`md-preview` 48 项、`md-pages` 28 项、`md-docs` 23 项。和「新键盘」第 3 刀（v4.0.8）合到一起、升到 v4.0.9 之后又跑了一遍：`npm run check` 632；smoke；`e2e:sync -- --changed=main` 96 个场景 660 项；探针 `md-wysiwyg`、`md-preview`、`md-locked`、`formula-keyboard`（75 项）。`tools/ui-audit.mjs`、`tools/ruled-audit.mjs` 有红，和改动前的 main 逐条相同（ui-audit 走到「挪到…」超时；ruled-audit 是像素字体 20 字档两处）。没跑 `kb-audit`（输入管线没改，只加了「焦点在编辑面里就让开」）。小窗用同源弹窗顶替测的，没开真的。没在 iPad、头显上跑；组字是用 Chromium 的调试接口模拟的，没用真的系统输入法。
 - 施工定的（user 没说过）：
   - 缺省是原文。原因：内置输入法和软键盘到第 8 刀才接得进来，现在在里面只能用系统输入法；切过去时提示一句。
   - 切换钮在侧栏顶行（图标 `wysiwyg`，图标库新画的，标记为 AI 画的），只在写得了的 `.md` 页露。像素字体、逐段里点它只提示，不切。

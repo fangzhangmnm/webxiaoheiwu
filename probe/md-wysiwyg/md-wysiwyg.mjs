@@ -1,4 +1,4 @@
-// 没锁的 Markdown 页「所见即所得」（v4.0.8，工单 markdown-epoch 第 7 刀）的无头实测。created 2026-12-24 by Claude Code（会话 wxhw-md7）
+// 没锁的 Markdown 页「所见即所得」（v4.0.9，工单 markdown-epoch 第 7 刀）的无头实测。created 2026-12-24 by Claude Code（会话 wxhw-md7）
 //   核：两个编辑面不同时活着；打字、组字、撤销、跨段选中删除都写回正文框；切显示字和光标不变；露原文和收起；点公式、表格、链接、方框；回车续行；
 //       锁上解锁、换页、云端快进、重载、规整标点、贴图；逐段 / 像素字体 / 小窗照原文；单篇 Markdown 稿；加密稿锁上之后页上不留字；取不到包退回原文。
 //   用法：在仓目录里 node probe/md-wysiwyg/md-wysiwyg.mjs [截图目录]

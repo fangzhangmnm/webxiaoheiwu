@@ -192,7 +192,7 @@ for (const id of VERSION_TAGS) $(id).textContent = APP_VERSION;
 
 const editorEl = $<HTMLTextAreaElement>("editor");
 const advInput = $<HTMLTextAreaElement>("advInput");   // 对话框模式的框（v3.0.0，src/adv/box.ts）：正文里当前这一段的一扇窗
-let mdPage: MarkdownDisplay | null = null;   // Markdown 页的另外两种显示：锁着的成品（v4.0.4）、能写的所见即所得（v4.0.8）。建在稿纸几何之后；显示它的时候正文框看不见，焦点给它
+let mdPage: MarkdownDisplay | null = null;   // Markdown 页的另外两种显示：锁着的成品（v4.0.4）、能写的所见即所得（v4.0.9）。建在稿纸几何之后；显示它的时候正文框看不见，焦点给它
 let mdEditOn = deviceKvGet("mdEdit") === "wysiwyg";   // 没锁的 Markdown 页用哪一种写：缺省 = 原文。记在这台设备上
 let textSeat = 0;   // 正文框里的字被整个换过几次（换稿、换页、重载、锁上）
 const textLoaded = (): void => { textSeat++; };
@@ -625,7 +625,7 @@ function fitTitle(): void {
 }
 window.addEventListener("resize", () => { titleFitKey = ""; fitTitle(); });
 // ── Markdown 页的另外两种显示（工单 markdown-epoch 第 5、7 刀；.md ∧ 不是像素屏 ∧ 不在逐段 / 小窗里）：
-//   修改锁锁着 = 成品（v4.0.4）；没锁 ∧ 这台设备选了所见即所得 = 能写的那一种（v4.0.8）；其余 = 正文框里的原文。真相一直只有正文框。──
+//   修改锁锁着 = 成品（v4.0.4）；没锁 ∧ 这台设备选了所见即所得 = 能写的那一种（v4.0.9）；其余 = 正文框里的原文。真相一直只有正文框。──
 /** 现在开着一页写得了的 Markdown（书里没锁的 .md 页，或者 Markdown 稿）。 */
 function markdownWritable(): boolean {
   if (project.active()) return !project.locked() && !project.readOnly() && project.currentKind() === "md";
@@ -1733,7 +1733,7 @@ function renderWysiwygEntry(): void {
   const entry = document.getElementById("edgeWysiwyg");   // 侧栏建好之前也可能被调
   if (entry) { entry.hidden = !markdownWritable(); entry.setAttribute("aria-pressed", mdEditOn && !wysiwygBlocked() ? "true" : "false"); }
 }
-/** 没锁的 Markdown 页：原文 ⇄ 所见即所得（v4.0.8）。字、光标、停在哪都不变，只换显示。 */
+/** 没锁的 Markdown 页：原文 ⇄ 所见即所得（v4.0.9）。字、光标、停在哪都不变，只换显示。 */
 function setMdEdit(on: boolean): void {
   if (!markdownWritable()) return;
   const blocked = wysiwygBlocked();

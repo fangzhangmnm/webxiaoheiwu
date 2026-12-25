@@ -14,7 +14,7 @@ export interface EdgeSidebarDeps {
     onPip: () => void;
     /** 对话框模式开 / 关（v3.0.2 从顶栏搬来，同 Alt+T）。可见 / 按下态由宿主直接改 #edgeAdv。 */
     onAdv: () => void;
-    /** Markdown 页「所见即所得」开 / 关（v4.0.8）。可见 / 按下态由宿主直接改 #edgeWysiwyg。 */
+    /** Markdown 页「所见即所得」开 / 关（v4.0.9）。可见 / 按下态由宿主直接改 #edgeWysiwyg。 */
     onWysiwyg: () => void;
     pipSupported: () => boolean;
     onSettings: () => void;
