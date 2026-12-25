@@ -26,6 +26,10 @@ export interface EditorDeps {
   /** 纸的滚动容器（main.surface；v2.1.26 一张纸模型：正文框自己不滚，打开落在开头 = 纸滚回顶）。 */
   /** 纸在哪滚：只用 scrollTop（换页回到开头 / 重载放回原位）。平时 = main.surface，小窗开着 = 小窗的 body（v2.3.60，app.ts paperScroll）。 */
   sheet: { scrollTop: number };
+  /** 编辑框里的字被整个换过了（换稿、重载、锁上）。所见即所得靠它知道要整篇重取，不靠比字：两篇都是空的也算换过。 */
+  onTextLoaded?: () => void;
+  /** 焦点还给正在写的地方。不给 = 编辑框自己。 */
+  focusText?: () => void;
   setStatus: (text: string, opts?: StatusOpts) => void;   // 瞬时事件 → toast
   setState: (text: string, opts?: StatusOpts) => void;    // 粘性稿态 → 顶栏（空 = 留白）
   isSignedIn: () => boolean;
@@ -134,7 +138,7 @@ export function createEditor(d: EditorDeps) {
     st.name = next.name; st.pendingDate = next.pendingDate ?? null; st.pendingTitle = null; st.pendingKind = next.pendingKind ?? "txt";
     if (next.pendingDir !== undefined) st.pendingDir = next.pendingDir;
     st.encrypted = !!next.encrypted; st.locked = !!next.locked; st.unavailable = !!next.unavailable; st.readOnly = false;
-    d.editor.value = next.text; savedText = next.text; holds = next.name;
+    d.editor.value = next.text; savedText = next.text; holds = next.name; d.onTextLoaded?.();
     setActiveDoc(next.name); deviceKvSet(KV_LAST_OPEN, next.name);
     switching = null;
     applyGuards(); d.onDocChanged();
@@ -518,7 +522,7 @@ export function createEditor(d: EditorDeps) {
     show({ name: null, text: "", pendingDate: formatDate(Date.now()), pendingDir: dir, pendingKind: opts.kind, encrypted: !!opts.encrypted });
     d.setState(st.encrypted ? t("st.pendingEncrypted") : "");
     if (leaveNote) { d.setStatus(leaveNote); leaveNote = null; }
-    d.editor.focus();
+    (d.focusText ?? (() => d.editor.focus()))();
     return true;
   }
 

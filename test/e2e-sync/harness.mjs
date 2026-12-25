@@ -30,7 +30,7 @@ export async function buildBundle() {
   s = `import { createBridgeProvider } from "./e2e-bridge.ts";\n` + s;
   await writeFile(p, s);
   execFileSync(join(ROOT, "tools/esbuild/esbuild"), [join(WORK, "src/app.ts"), "--bundle", "--format=esm", "--target=es2020", "--log-level=warning", `--outfile=${join(WORK, "app.mjs")}`], { cwd: ROOT, stdio: "inherit" });
-  execFileSync(join(ROOT, "tools/esbuild/esbuild"), [join(ROOT, "src/markdown/view.ts"), "--bundle", "--format=esm", "--target=es2020", "--log-level=warning", `--outfile=${join(WORK, "markdown-view.mjs")}`], { cwd: ROOT, stdio: "inherit" });   // 锁着的 Markdown 页才取的那个包
+  execFileSync(join(ROOT, "tools/esbuild/esbuild"), [join(ROOT, "src/markdown/bundle.ts"), "--bundle", "--format=esm", "--target=es2020", "--log-level=warning", `--outfile=${join(WORK, "markdown-view.mjs")}`], { cwd: ROOT, stdio: "inherit" });   // 锁着的 Markdown 页才取的那个包
 }
 
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".png": "image/png", ".webmanifest": "application/manifest+json" };

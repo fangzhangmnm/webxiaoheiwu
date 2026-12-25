@@ -2,9 +2,8 @@
 //   两个包都随离线壳预缓存，断网也有。取不到就抛，说什么由调用方定；下一次叫会真的再取。
 import { loadClassicScript } from "../load-script.ts";
 import type { MathEngine } from "./math-render.ts";
-import type { createMathPreview, renderFinished } from "./view.ts";
 
-export interface ViewModule { renderFinished: typeof renderFinished; createMathPreview: typeof createMathPreview }
+export type ViewModule = typeof import("./bundle.ts");
 
 const KATEX_DIR = "./vendor/katex/";
 const katex = (): MathEngine | undefined => (globalThis as unknown as { katex?: MathEngine }).katex;

@@ -605,12 +605,12 @@ export declare const S: {
         readonly en: "Grid";
     };
     readonly "ui.reading.rowAlign": {
-        readonly zh: "Markdown 成品上下对行";
+        readonly zh: "排好版的 Markdown 上下对行";
         readonly en: "Keep formatted Markdown on the lines";
     };
     readonly "ui.reading.rowAlignHint": {
-        readonly zh: "锁着的 Markdown 页里，标题、公式、表格、图都占整数行，字始终落在稿纸的线上。关掉 = 各按自己的高度排，更紧一点，画着线时线会从字中间过去。跟账号走。";
-        readonly en: "On a locked Markdown page, headings, formulas, tables and pictures take whole rows, so the text always sits on the paper’s lines. Off: everything keeps its own height and the page is a little tighter; if the paper has lines, they will cut through the text. Follows your account.";
+        readonly zh: "Markdown 页排好版的时候（锁着的成品、所见即所得），标题、公式、表格、图都占整数行，字始终落在稿纸的线上。关掉 = 各按自己的高度排，更紧一点，画着线时线会从字中间过去。跟账号走。";
+        readonly en: "When a Markdown page is shown formatted (locked, or in live preview), headings, formulas, tables and pictures take whole rows, so the text always sits on the paper’s lines. Off: everything keeps its own height and the page is a little tighter; if the paper has lines, they will cut through the text. Follows your account.";
     };
     readonly "ui.reading.wordCount": {
         readonly zh: "字数统计";
@@ -659,6 +659,30 @@ export declare const S: {
     readonly "md.imageBroken": {
         readonly zh: "这张图打不开：{src}";
         readonly en: "Cannot open this image: {src}";
+    };
+    readonly "md.imageDraft": {
+        readonly zh: "单篇稿没有放图的地方，这张图显示不了：{src}";
+        readonly en: "A single draft has nowhere to keep images: {src}";
+    };
+    readonly "md.wysiwyg": {
+        readonly zh: "所见即所得";
+        readonly en: "Live preview";
+    };
+    readonly "md.editAria": {
+        readonly zh: "正文（所见即所得）";
+        readonly en: "Text (live preview)";
+    };
+    readonly "md.wysiwygIme": {
+        readonly zh: "这里先用系统输入法：内置的还没接进来";
+        readonly en: "Use the system input method here: the built-in one is not connected yet";
+    };
+    readonly "md.wysiwygNoPixel": {
+        readonly zh: "像素字体照原文显示。换成别的字体才有所见即所得";
+        readonly en: "Pixel fonts show the source. Switch to another font for live preview";
+    };
+    readonly "md.wysiwygNoAdv": {
+        readonly zh: "逐段里照原文写。回到整页才有所见即所得";
+        readonly en: "Paragraph mode shows the source. Go back to the full page for live preview";
     };
     readonly "md.viewFailed": {
         readonly zh: "Markdown 的排版没取到，先照原文显示";
@@ -1927,6 +1951,114 @@ export declare const S: {
     readonly "kb.nextPage": {
         readonly zh: "更多候选";
         readonly en: "More candidates";
+    };
+    readonly "fk.name": {
+        readonly zh: "公式键盘";
+        readonly en: "Formula keyboard";
+    };
+    readonly "fk.faces": {
+        readonly zh: "字母表";
+        readonly en: "Alphabet";
+    };
+    readonly "fk.face.it": {
+        readonly zh: "斜体";
+        readonly en: "Italic";
+    };
+    readonly "fk.face.bf": {
+        readonly zh: "粗体";
+        readonly en: "Bold";
+    };
+    readonly "fk.face.cal": {
+        readonly zh: "花体";
+        readonly en: "Calligraphic";
+    };
+    readonly "fk.face.bb": {
+        readonly zh: "黑板粗体";
+        readonly en: "Blackboard bold";
+    };
+    readonly "fk.face.frak": {
+        readonly zh: "哥特体";
+        readonly en: "Fraktur";
+    };
+    readonly "fk.greek": {
+        readonly zh: "希腊";
+        readonly en: "Greek";
+    };
+    readonly "fk.symbols": {
+        readonly zh: "符号";
+        readonly en: "Symbols";
+    };
+    readonly "fk.copy": {
+        readonly zh: "复制此式";
+        readonly en: "Copy formula";
+    };
+    readonly "fk.paste": {
+        readonly zh: "粘贴";
+        readonly en: "Paste";
+    };
+    readonly "fk.undo": {
+        readonly zh: "撤销";
+        readonly en: "Undo";
+    };
+    readonly "fk.leave": {
+        readonly zh: "回正文";
+        readonly en: "Back to text";
+    };
+    readonly "fk.toggle": {
+        readonly zh: "收起 / 展开公式键盘";
+        readonly en: "Hide / show the formula keyboard";
+    };
+    readonly "fk.hide": {
+        readonly zh: "收起";
+        readonly en: "Hide";
+    };
+    readonly "fk.sup": {
+        readonly zh: "上标";
+        readonly en: "Sup";
+    };
+    readonly "fk.sub": {
+        readonly zh: "下标";
+        readonly en: "Sub";
+    };
+    readonly "fk.ownSub": {
+        readonly zh: "另列下标";
+        readonly en: "New sub";
+    };
+    readonly "fk.fraction": {
+        readonly zh: "分数";
+        readonly en: "Frac";
+    };
+    readonly "fk.root": {
+        readonly zh: "根号";
+        readonly en: "Square root";
+    };
+    readonly "fk.out": {
+        readonly zh: "退出一层";
+        readonly en: "Out one level";
+    };
+    readonly "fk.left": {
+        readonly zh: "左移（按住连走）";
+        readonly en: "Left (hold to repeat)";
+    };
+    readonly "fk.right": {
+        readonly zh: "右移（按住连走）";
+        readonly en: "Right (hold to repeat)";
+    };
+    readonly "fk.up": {
+        readonly zh: "上移（按住连走）";
+        readonly en: "Up (hold to repeat)";
+    };
+    readonly "fk.down": {
+        readonly zh: "下移（按住连走）";
+        readonly en: "Down (hold to repeat)";
+    };
+    readonly "fk.backspace": {
+        readonly zh: "退格（按住连删）";
+        readonly en: "Backspace (hold to repeat)";
+    };
+    readonly "fk.titleKey": {
+        readonly zh: "{name}　实体键盘：{key}";
+        readonly en: "{name} — on a hardware keyboard: {key}";
     };
     readonly "ui.ime.useSystem": {
         readonly zh: "改用系统输入法（关闭内置输入法；系统/云端输入法可能上传击键）";

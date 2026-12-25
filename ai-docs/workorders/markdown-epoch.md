@@ -13,7 +13,7 @@
 | 4 | done | 1 | 编译：Markdown 原文到每个字的去向和每行的角色，纯函数加单测 |
 | 5 | done | 2,4 | vendor CodeMirror 6 和 KaTeX；锁着的 Markdown 页显示成品 |
 | 6 | done | 5 | 源码模式里光标所在的公式旁边显示渲染结果 |
-| 7 | todo | 5 | 所见即所得的编辑：CodeMirror 6 当正文框上面的一个框 |
+| 7 | done | 5 | 所见即所得的编辑：CodeMirror 6 当正文框上面的一个框 |
 | 8 | todo | 7 | 所见即所得里接内置输入法、软键盘、语音、标点规整、小窗 |
 | 9 | later | 13 | 左右对格，和按格子画的稿纸（田字格） |
 | 10 | later | 4 | 像素屏上的 Markdown：同一份编译，像素能画哪几种 |
@@ -200,6 +200,24 @@
 - 接：修改锁（锁着走第 5 刀的只读）、落盘节律（经文本框的 `input`，不另接）、云端快进 / 重载整篇重取、`focusWriting()` / `writingFocused()`、光标跟随和一张纸的滚动、`no-browser-assist` 的那张单子（CodeMirror 的可编辑区是 `contenteditable`）、系统输入法组字。
 - 「源码 / 所见即所得」切换钮；记在这台设备上（`device-kv` 加键要登记持久层白名单表）。
 - 验收：无头探针（打字、组字、撤销、跨段选中删除、切模式字不变、锁上解锁、云端快进时编辑面跟着换）；`e2e:sync -- --changed`；结构守卫（两个编辑面不同时活着）。
+
+**做了（2026-12-24，Claude Code，v4.0.9）**：没锁的 `.md` 页（书里的页、单篇稿）可以切成「所见即所得」。`src/markdown/edit.ts`（编辑面，CodeMirror 6）、`view-host.ts`（原文 / 成品 / 编辑面三种显示什么时候换、怎么和正文框来回）、`prefix.ts`（行首前缀和回车，纯函数）；画法和锁着的成品同一份 `view.ts`。
+- 测试。升版本号之前的同一份源码上跑过：`npm run check` 615；smoke；`e2e:sync` 整套 96 个场景 660 项（新加两个：开着编辑面时干净快进、推送冲突选云端）；`e2e:ref` 32 项；`e2e:no-assist`；探针 `md-wysiwyg` 138 项、`md-locked` 71 项、`md-preview` 48 项、`md-pages` 28 项、`md-docs` 23 项。和「新键盘」第 3 刀（v4.0.8）合到一起、升到 v4.0.9 之后又跑了一遍：`npm run check` 632；smoke；`e2e:sync -- --changed=main` 96 个场景 660 项；探针 `md-wysiwyg`、`md-preview`、`md-locked`、`formula-keyboard`（75 项）。`tools/ui-audit.mjs`、`tools/ruled-audit.mjs` 有红，和改动前的 main 逐条相同（ui-audit 走到「挪到…」超时；ruled-audit 是像素字体 20 字档两处）。没跑 `kb-audit`（输入管线没改，只加了「焦点在编辑面里就让开」）。小窗用同源弹窗顶替测的，没开真的。没在 iPad、头显上跑；组字是用 Chromium 的调试接口模拟的，没用真的系统输入法。
+- 施工定的（user 没说过）：
+  - 缺省是原文。原因：内置输入法和软键盘到第 8 刀才接得进来，现在在里面只能用系统输入法；切过去时提示一句。
+  - 切换钮在侧栏顶行（图标 `wysiwyg`，图标库新画的，标记为 AI 画的），只在写得了的 `.md` 页露。像素字体、逐段里点它只提示，不切。
+  - 行首的 `#`、`-`、`>` 这类前缀，光标挨着才露：按 Home 先到字的开头，再按一次到行首，前缀露出来。
+  - 公式的预览贴在公式下面，浮着，会盖住下面一两行。
+  - 点链接就打开，光标不动；点任务的方框就勾上、去掉。
+  - 在列表、任务、引用里回车接着下一项，空的一项再回车就退出来一层；Shift + 回车换行但还在这一项里。
+  - LaTeX 和表格的原文用等宽字。公式引擎取不到时露原文，隔 15 秒以上再改字才再试。
+  - 两个编辑面各有各的撤销，切换时清掉。
+- 给第 8 刀和「新键盘」第 4 刀：
+  - 编辑面对外的口 = `edit.ts EditingPage`：`focus`、`select`、`adopt`、`caretRow`、`freeze`；app 那边拿 `mdPage`。
+  - 从外面改字不用碰 CodeMirror：对正文框 `replaceRange`，编辑面当场跟上，算一步撤销。选区读正文框的就是现在的。内置输入法的落字可以先走这条路，只是 `src/input/field.ts` 的 `focused()` 得认编辑面。
+  - 整个换掉正文框的字，要叫 `onTextLoaded`；换稿、锁上、外部刷新之后旧选区不会写到新稿上，靠的是它。
+  - 编辑面里敲的键现在不算「见到实体键盘」（`app.ts` 的 `onKeydown`），接上软键盘之后要重看。
+  - 光标跟随 = `followCaret()`，编辑面里那一行由 `mdPage.caretRow()` 量。公式的位置问 `math-at.ts mathAt(原文, 选区)`。
 
 ## 第 8 刀：所见即所得里接输入的那几样
 

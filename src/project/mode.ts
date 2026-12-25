@@ -44,6 +44,10 @@ export interface ProjectModeDeps {
   /** 云端新版正在换掉本地这一本（干净快进）：true = 开始，false = 新版已载入 / 没换成。app 据此升 / 收整屏等待（user 2026-09-29「快进的时候就 waiting，这样稳一点」）。 */
   onReplacing?: (on: boolean) => void;
   editorEl: HTMLTextAreaElement;
+  /** 编辑框里的字被整个换过了（换页、重载、锁上）。所见即所得靠它知道要整篇重取。 */
+  onTextLoaded?: () => void;
+  /** 焦点还给正在写的地方（章节名框按回车 / Esc）。不给 = 编辑框自己。 */
+  focusText?: () => void;
   /** 纸的滚动容器（main.surface；v2.1.26 一张纸模型：正文框自己不滚）。换页滚回顶；重载后放回原位。 */
   /** 纸在哪滚：只用 scrollTop（换页回到开头 / 重载放回原位）。平时 = main.surface，小窗开着 = 小窗的 body（v2.3.60，app.ts paperScroll）。 */
   sheet: { scrollTop: number };
@@ -129,10 +133,11 @@ export function createProjectMode(d: ProjectModeDeps) {
   const currentTextExt = (): TextExt => (currentKind() === "md" ? "md" : "txt");
   const stemOf = (n: string): string => { const i = n.lastIndexOf("."); return i > 0 ? n.slice(0, i) : n; };
   /** 章节名框 = 窄接口（v2.1.13）：合成态里 Enter/Esc 不是命令；回写只在值真变时写、光标放回原处。 */
+  const focusText = (): void => { if (d.focusText) d.focusText(); else d.editorEl.focus(); };
   const titleField = bindTextField(d.titleEl, {
     onInput: () => { if (!canEdit()) { syncTitle(); return; } d.onTitleResize?.(); d.setState(stateText(), { unsynced: d.isSignedIn() && home?.kind === "store" }); },   // 打字中途**不提交不回写**（以前 500ms 就改名 + 回写 .value → iOS 系统输入法删字时光标跳 / 空格被吃 / 组字被打断；user 2026-09-26）
-    onEnter: () => { if (commitTitle()) d.editorEl.focus(); },
-    onEscape: () => { syncTitle(); d.editorEl.focus(); },
+    onEnter: () => { if (commitTitle()) focusText(); },
+    onEscape: () => { syncTitle(); focusText(); },
     onBlur: () => { if (!commitTitle()) syncTitle(); },   // 离开框 = 提交；没落成（撞名 / 非法）→ 回显真名，别留个假名字在屏上
   });
   // 收起显示（v3.1.2）：不在编辑时框里可以是收起日期的名字；titleFolded = 框里现在不是完整页名 → commitTitle 绝不拿它当改名（落盘 / 换页的 commitEditor 在框外也会调）。
@@ -314,6 +319,7 @@ export function createProjectMode(d: ProjectModeDeps) {
     const cur = s.current();
     if (cur && nodeKind(cur) === "image") { d.editorEl.value = ""; showImage(cur, s.currentBytes() ?? new Uint8Array(0)); }
     else { hideImage(); d.editorEl.value = s.currentText(); }
+    d.onTextLoaded?.();
     applyReadOnly();
     syncTitle();
     try { d.editorEl.selectionStart = d.editorEl.selectionEnd = 0; } catch { /* ignore */ }
@@ -371,7 +377,7 @@ export function createProjectMode(d: ProjectModeDeps) {
     encrypted = true; locked = true; back = []; forward = []; pushPending = false; viewSaved = null;
     setActiveDoc(projectName); deviceKvSet(KV_LAST_OPEN, projectName);
     hideImage();
-    d.editorEl.value = ""; d.editorEl.readOnly = true; d.editorEl.classList.add("locked");
+    d.editorEl.value = ""; d.onTextLoaded?.(); d.editorEl.readOnly = true; d.editorEl.classList.add("locked");
     d.titleEl.value = ""; d.titleEl.readOnly = true; d.titleEl.classList.add("locked");
     d.setState(""); d.onChanged();
   }

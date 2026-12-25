@@ -11,6 +11,10 @@ export interface EditorDeps {
     sheet: {
         scrollTop: number;
     };
+    /** 编辑框里的字被整个换过了（换稿、重载、锁上）。所见即所得靠它知道要整篇重取，不靠比字：两篇都是空的也算换过。 */
+    onTextLoaded?: () => void;
+    /** 焦点还给正在写的地方。不给 = 编辑框自己。 */
+    focusText?: () => void;
     setStatus: (text: string, opts?: StatusOpts) => void;
     setState: (text: string, opts?: StatusOpts) => void;
     isSignedIn: () => boolean;

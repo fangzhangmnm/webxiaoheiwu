@@ -25,6 +25,10 @@ export interface ProjectModeDeps {
     /** 云端新版正在换掉本地这一本（干净快进）：true = 开始，false = 新版已载入 / 没换成。app 据此升 / 收整屏等待（user 2026-09-29「快进的时候就 waiting，这样稳一点」）。 */
     onReplacing?: (on: boolean) => void;
     editorEl: HTMLTextAreaElement;
+    /** 编辑框里的字被整个换过了（换页、重载、锁上）。所见即所得靠它知道要整篇重取。 */
+    onTextLoaded?: () => void;
+    /** 焦点还给正在写的地方（章节名框按回车 / Esc）。不给 = 编辑框自己。 */
+    focusText?: () => void;
     /** 纸的滚动容器（main.surface；v2.1.26 一张纸模型：正文框自己不滚）。换页滚回顶；重载后放回原位。 */
     /** 纸在哪滚：只用 scrollTop（换页回到开头 / 重载放回原位）。平时 = main.surface，小窗开着 = 小窗的 body（v2.3.60，app.ts paperScroll）。 */
     sheet: {

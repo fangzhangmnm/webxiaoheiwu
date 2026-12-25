@@ -1,4 +1,4 @@
-// 源码旁边的公式预览：画那一小块。什么时候该画由主包的 preview-host.ts 定。created 2026-12-24 by Claude Code（会话 wxhw-md6；工单 ai-docs/workorders/markdown-epoch.md 第 6 刀）
+// 公式预览：画那一小块。源码模式里什么时候该画由主包的 preview-host.ts 定，所见即所得里由 edit.ts 定。created 2026-12-24 by Claude Code（会话 wxhw-md6；工单 ai-docs/workorders/markdown-epoch.md 第 6 刀）
 //   住在 dist/markdown-view-<hash>.mjs 里（编译和 KaTeX 的用法都在那边），主包只准 import type。
 //   写到一半的公式大多画不出来，所以：
 //     · 先把没关的括号、环境、还缺的那一格补上再画；还画不出，就留着上一次画得出的样子。
@@ -18,8 +18,8 @@ export interface MathPreviewDeps {
   onGrown(height: number): void;
 }
 export interface MathPreview {
-  /** 照现在的字和选区对一遍：在公式里就画，不在就收。 */
-  update(text: string, start: number, end: number): void;
+  /** 照现在的字和选区对一遍：在公式里就画，不在就收。返回在哪条公式里。编译好的有就给，没有就自己编。 */
+  update(text: string, start: number, end: number, ready?: Compiled): MathHere | null;
   /** 收起来，连 DOM 一起。编译过的结果留着：光标只是走出了公式。 */
   hide(): void;
   /** 收起来，记着的原文也忘掉：换页、锁上、离开正文。 */
@@ -81,12 +81,13 @@ export function createMathPreview(root: HTMLElement, d: MathPreviewDeps): MathPr
   void document.fonts?.addEventListener?.("loadingdone", () => { if (!root.hidden) settle(); });   // 公式的字体晚到一步，宽高会变
 
   return {
-    update: (text, start, end) => {
-      if (text !== source || !compiled) { compiled = compile(text); source = text; }
+    update: (text, start, end, ready) => {
+      if (ready) { compiled = ready; source = text; } else if (text !== source || !compiled) { compiled = compile(text); source = text; }
       const here = mathAt(text, compiled, start, end);
-      if (!here) { hide(); return; }
+      if (!here) { hide(); return null; }
       progress = here.open ? 1 : Math.min(1, Math.max(0, (end - here.from) / (here.to - here.from)));
       if (drawn && drawn.from === here.from && drawn.tex === here.tex && drawn.display === here.display) settle(); else draw(here);
+      return here;
     },
     hide,
     forget: () => { hide(); source = null; compiled = null; },
