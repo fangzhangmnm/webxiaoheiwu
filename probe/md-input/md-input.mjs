@@ -11,15 +11,15 @@ const server = await startServer(), w = await createWorld(), J = JSON.stringify;
 const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Mobile Safari/537.36";
 const part = (name) => !ONLY || name.startsWith(ONLY);
 
-/** 开一台设备，进一篇新的 Markdown 稿；rich = 切到所见即所得。 */
+/** 开一台设备，进一篇新的 Markdown 稿；rich = 所见即所得（缺省），不然这台设备选了原文。 */
 async function start(tag, { rich = true, encrypted = false, before = null, ...opts } = {}) {
-  const D = await w.device(tag, { ime: true, ...opts });
+  const D = await w.device(tag, { ime: true, mdSource: !rich, ...opts });
   if (before) await D.ctx.addInitScript(before);
   await D.boot(server.url);
   if (opts.ime !== false) await D.page.waitForFunction(() => window.__xhw.ime.initialized && !window.__xhw.ime.initializeError, null, { timeout: 30000 });
   if (encrypted) { await D.eval(() => window.__xhw.setPassword("e2e-pw")); await D.wait(200); }
   await D.eval((e) => window.__xhw.newDraft({ kind: "md", ...(e ? { encrypted: true } : {}) }), encrypted); await D.wait(400);
-  if (rich) { await D.eval(() => document.getElementById("edgeWysiwyg").click()); await D.page.waitForFunction(() => document.body.classList.contains("md-editing"), null, { timeout: 8000 }); }
+  if (rich) await D.page.waitForFunction(() => document.body.classList.contains("md-editing"), null, { timeout: 8000 });
   await D.eval(() => window.__xhw.focusWriting()); await D.wait(150);
   return D;
 }

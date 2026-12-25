@@ -49,6 +49,8 @@ const book = new Uint8Array(await (await zipPack([
 ])).arrayBuffer());
 
 const w = await createWorld();
+/** 这几台设备的人选过原文，各段自己切过去；缺省那一种在「缺」段。 */
+const device = (tag, opts = {}) => w.device(tag, { mdSource: true, ...opts });
 async function open(dev) {
   dev.got = []; dev.page.on("request", (r) => { if (/markdown-view|katex/.test(r.url())) dev.got.push(r.url().split("/").pop()); });
   await dev.boot(server.url);
@@ -82,12 +84,21 @@ const part = (name) => !ONLY || name.startsWith(ONLY);
 const J = JSON.stringify;
 
 try {
+  if (part("缺")) {
+    const A = await w.device("A"); await open(A); await go(A, "混排.md"); let s = await editing(A); const on = () => A.eval(() => { const b = document.getElementById("edgeWysiwyg"); return [b.hidden, b.getAttribute("aria-pressed")].join(); });
+    check("没选过的设备：Markdown 页一打开就是所见即所得", alone(s) && s.value === MIX && (await on()) === "false,true", J([s.mode, await on()]));
+    await A.eval(() => window.__xhw.focusWriting()); await caret(A, "最后一行。"); await type(A, "写"); check("能写", (await look(A)).value.includes("最后一行。写"));
+    await toggle(A); await until(A, (x) => x.mode === ""); await A.page.reload(); await open(A); await go(A, "混排.md"); await A.wait(500); s = await look(A); check("切到原文：重开 app 还是原文", alone(s) && s.raw && (await on()) === "false,false", J(s.mode));
+    await toggle(A); await editing(A); await A.page.reload(); await open(A); await go(A, "混排.md"); s = await editing(A); check("切回来：重开 app 又是所见即所得", alone(s) && s.mode === "editing", J(s.mode));
+    check("缺省这一段没有页面报错", A.errors.length === 0, A.errors.join(" / ")); await A.close();
+  }
+
   if (part("切")) {
-    const A = await w.device("A"); await open(A); let s = await look(A);
+    const A = await device("A"); await open(A); let s = await look(A);
     const entry = () => A.eval(() => { const b = document.getElementById("edgeWysiwyg"); return { hidden: b.hidden, on: b.getAttribute("aria-pressed"), title: b.title }; });
     check("纯文本页：没有切换钮，照原文", (await entry()).hidden && s.raw && !s.rich);
     await go(A, "混排.md"); s = await look(A);
-    check("Markdown 页缺省照原文写，不取画法的包", !(await entry()).hidden && (await entry()).on === "false" && s.raw && !s.rich && !A.got.some((n) => /markdown-view/.test(n)), J([await entry(), A.got]));
+    check("选过原文的设备：照原文写，不取画法的包", !(await entry()).hidden && (await entry()).on === "false" && s.raw && !s.rich && !A.got.some((n) => /markdown-view/.test(n)), J([await entry(), A.got]));
     await A.eval(() => { const e = document.getElementById("editor"); e.focus(); const i = e.value.indexOf("最后"); e.setSelectionRange(i, i + 2); });
     await toggle(A); s = await editing(A); await A.wait(300); s = await look(A); await shot(A, "mix");
     check("切过去：能写的那一种，只有它活着，选区和焦点跟着走", alone(s) && s.focus === "rich" && s.value === MIX && s.value.slice(...s.sel) === "最后" && (await entry()).on === "true", J(s));
@@ -106,7 +117,7 @@ try {
   }
 
   if (part("写")) {
-    const A = await w.device("A"); await open(A); await go(A, "空.md"); await toggle(A); let s = await editing(A);
+    const A = await device("A"); await open(A); await go(A, "空.md"); await toggle(A); let s = await editing(A);
     await A.eval(() => window.__xhw.focusWriting()); await type(A, "# 标题\n正文 **粗** 和 $x^2$ 完\n"); s = await look(A);
     check("边打边排好版：光标走开的都收起", s.value === "# 标题\n正文 **粗** 和 $x^2$ 完\n" && s.marks === 0 && s.math === 1 && s.drawn[0] === "标题", J(s));
     const written = s.value;
@@ -132,7 +143,7 @@ try {
   }
 
   if (part("组")) {
-    const A = await w.device("A"); await open(A); await go(A, "空.md"); await toggle(A); await editing(A); await A.eval(() => window.__xhw.focusWriting()); await type(A, "# 题\n正文，$x$ 后");
+    const A = await device("A"); await open(A); await go(A, "空.md"); await toggle(A); await editing(A); await A.eval(() => window.__xhw.focusWriting()); await type(A, "# 题\n正文，$x$ 后");
     const cdp = await A.ctx.newCDPSession(A.page);
     const compose = async (text) => { await cdp.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length }); await A.wait(40); };
     const start = (await look(A)).value; await compose("n"); await compose("ni"); await compose("ni hao"); let s = await look(A);
@@ -150,7 +161,7 @@ try {
   }
 
   if (part("走")) {
-    const A = await w.device("A"); await open(A); await go(A, "混排.md"); await toggle(A); await editing(A); await A.wait(200); const at = (m, d = 0) => MIX.indexOf(m) + d;
+    const A = await device("A"); await open(A); await go(A, "混排.md"); await toggle(A); await editing(A); await A.wait(200); const at = (m, d = 0) => MIX.indexOf(m) + d;
     let s;
     await caret(A, "正文里"); check("光标在普通字里：什么都不露", (await look(A)).marks === 0);
     await caret(A, "**加"); s = await look(A); check("进加粗：露两头的 **", s.marks === 2, J(s.marks)); await shot(A, "bold");
@@ -183,7 +194,7 @@ try {
     check("走这一段没有页面报错", A.errors.length === 0, A.errors.join(" / ")); await A.close();
   }
   if (part("换")) {
-    const A = await w.device("A"); await open(A); await go(A, "空.md"); await toggle(A); await editing(A); let s;
+    const A = await device("A"); await open(A); await go(A, "空.md"); await toggle(A); await editing(A); let s;
     await A.eval(() => window.__xhw.focusWriting()); await type(A, "第一页的字"); await go(A, "另一页.md"); s = await editing(A);
     check("换页：编辑面跟着换，正文框是那一页的字", alone(s) && s.value === "另一页的字。\n" && s.drawn[0] === "另一页的字。", J(s)); await caret(A, "另一页的字。");
     await key(A, "Control+z", "Control+z"); check("换页之后撤销：不带上一页的字", (await look(A)).value === "另一页的字。\n", J((await look(A)).value));
@@ -215,22 +226,22 @@ try {
   }
 
   if (part("稿")) {
-    const A = await w.device("A"); await A.boot(server.url); await A.eval(() => window.__xhw.newDraft({ kind: "md" })); await A.wait(300); let s;
+    const A = await device("A"); await A.boot(server.url); await A.eval(() => window.__xhw.newDraft({ kind: "md" })); await A.wait(300); let s;
     await toggle(A); s = await editing(A); check("新的 Markdown 稿：空着就能切", alone(s) && s.value === "", J(s)); await A.eval(() => window.__xhw.focusWriting()); await type(A, "# 稿\n字 $a$ 与 ![图](x.png)\n"); await A.wait(700); await A.pushNow(); await A.wait(300);
     const name = await A.eval(() => window.__xhw.editor.state.name); check("落盘、推上去的是原文", (await w.cloudText(name)) === "# 稿\n字 $a$ 与 ![图](x.png)\n", J([name, await w.cloudText(name)]));
     check("单篇稿的图：写明没有放图的地方", await A.eval(() => /图/.test(document.querySelector("#markdownPage .md-image-note")?.textContent ?? "")));
     await A.eval(() => window.__xhw.newDraft({ kind: "txt" })); s = await until(A, (x) => x.mode === ""); check("新开纯文本稿：照原文", s.raw && s.value === "", J(s)); await A.eval((n) => window.__xhw.openAny(n), name); s = await editing(A); check("开回 Markdown 稿：又是所见即所得", alone(s) && s.value.startsWith("# 稿"), J(s));
     // 取不到包
-    const B = await w.device("B"); await B.ctx.route(/markdown-view/, (r) => r.abort()); await B.boot(server.url); await B.eval(() => window.__xhw.newDraft({ kind: "md" })); await B.type("字"); await toggle(B); s = await until(B, (x) => x.mode === "" && x.status !== ""); await B.wait(300); s = await look(B); check("画法的包取不到：说一句，照原文写", s.raw && !s.rich && s.value === "字", J(s)); console.log("    提示：" + s.status); await B.type("再写"); check("照样能写", (await look(B)).value === "字再写");
-    const C = await w.device("C"); await C.ctx.route(/katex\.min\.js/, (r) => r.abort()); await C.boot(server.url); await C.eval(() => window.__xhw.newDraft({ kind: "md" })); await C.type("设 $x$ 吧"); await toggle(C); s = await editing(C); check("公式引擎取不到：别的照画，公式露原文", alone(s) && s.math === 0 && s.drawn.join().includes("$x$"), J(s)); await C.eval(() => window.__xhw.focusWriting()); await type(C, "abc"); check("还能写", (await look(C)).value.includes("abc"));
+    const B = await device("B"); await B.ctx.route(/markdown-view/, (r) => r.abort()); await B.boot(server.url); await B.eval(() => window.__xhw.newDraft({ kind: "md" })); await B.type("字"); await toggle(B); s = await until(B, (x) => x.mode === "" && x.status !== ""); await B.wait(300); s = await look(B); check("画法的包取不到：说一句，照原文写", s.raw && !s.rich && s.value === "字", J(s)); console.log("    提示：" + s.status); await B.type("再写"); check("照样能写", (await look(B)).value === "字再写");
+    const C = await device("C"); await C.ctx.route(/katex\.min\.js/, (r) => r.abort()); await C.boot(server.url); await C.eval(() => window.__xhw.newDraft({ kind: "md" })); await C.type("设 $x$ 吧"); await toggle(C); s = await editing(C); check("公式引擎取不到：别的照画，公式露原文", alone(s) && s.math === 0 && s.drawn.join().includes("$x$"), J(s)); await C.eval(() => window.__xhw.focusWriting()); await type(C, "abc"); check("还能写", (await look(C)).value.includes("abc"));
     // 加密稿
-    const E = await w.device("E"); await E.boot(server.url); await E.eval(() => window.__xhw.setPassword("e2e-pw")); await E.wait(200); await E.eval(() => window.__xhw.newDraft({ kind: "md", encrypted: true })); await E.wait(400); await toggle(E); await editing(E); await E.eval(() => window.__xhw.focusWriting()); await type(E, "ZZSECRET $x$"); await E.wait(900); await E.eval(() => window.__xhw.editor.flushLocal()); await E.eval(() => window.__xhw.lockNow()); await E.wait(700);
+    const E = await device("E"); await E.boot(server.url); await E.eval(() => window.__xhw.setPassword("e2e-pw")); await E.wait(200); await E.eval(() => window.__xhw.newDraft({ kind: "md", encrypted: true })); await E.wait(400); await toggle(E); await editing(E); await E.eval(() => window.__xhw.focusWriting()); await type(E, "ZZSECRET $x$"); await E.wait(900); await E.eval(() => window.__xhw.editor.flushLocal()); await E.eval(() => window.__xhw.lockNow()); await E.wait(700);
     check("加密稿锁上：页上一个字都不留", !(await E.eval(() => document.documentElement.outerHTML.includes("ZZSECRET"))) && (await E.text()) === "" && (await look(E)).mode === "", J(await look(E)));
     check("稿这一段没有页面报错", A.errors.length + E.errors.length === 0, [...A.errors, ...E.errors].join(" / ")); for (const d of [A, B, C, E]) await d.close();
   }
 
   if (part("云")) {
-    const A = await w.device("A"), B = await w.device("B"); await A.boot(server.url); await A.eval(() => window.__xhw.newDraft({ kind: "md" })); await A.wait(200); await A.type("# 云\n甲写的 $x$\n"); await A.wait(500); await A.pushNow(); await A.wait(300); const name = await A.eval(() => window.__xhw.editor.state.name);
+    const A = await device("A"), B = await device("B"); await A.boot(server.url); await A.eval(() => window.__xhw.newDraft({ kind: "md" })); await A.wait(200); await A.type("# 云\n甲写的 $x$\n"); await A.wait(500); await A.pushNow(); await A.wait(300); const name = await A.eval(() => window.__xhw.editor.state.name);
     await B.boot(server.url); await B.wait(800); await B.eval((n) => window.__xhw.openAny(n), name); await B.wait(400); await toggle(B); let s = await editing(B); await B.eval(() => window.__xhw.focusWriting());
     await A.type("甲又写的\n"); await A.wait(500); await A.pushNow(); await A.wait(300); await B.eval(() => window.__xhw.editor.refreshIfClean()); s = await until(B, (x) => x.value.includes("甲又写的")); await B.wait(200); s = await look(B);
     check("云端快进：正文框和编辑面都是新的那一份", alone(s) && s.value === "# 云\n甲写的 $x$\n甲又写的\n" && s.drawn.some((l) => l === "甲又写的"), J(s)); await key(B, "Control+z"); check("撤销回不到快进之前", (await look(B)).value.includes("甲又写的"));
@@ -243,7 +254,7 @@ try {
 
   if (part("触")) {
     for (const [tag, width, height] of [["phone", 375, 667], ["tablet", 744, 1133]]) for (const ime of [true, false]) {
-      const T = await w.device(tag, { width, height, ime, context: { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } }); await open(T); await T.wait(900); await go(T, "混排.md"); await toggle(T); let s = await editing(T); await T.eval(() => window.__xhw.focusWriting()); await T.wait(400); s = await look(T);
+      const T = await device(tag, { width, height, ime, context: { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } }); await open(T); await T.wait(900); await go(T, "混排.md"); await toggle(T); let s = await editing(T); await T.eval(() => window.__xhw.focusWriting()); await T.wait(400); s = await look(T);
       const name = `${tag}${ime ? " · 内置输入法开着" : " · 系统输入法"}`, dock = await T.eval(() => document.body.classList.contains("ime-docked")); check(`${name}：app 的软键盘${ime ? "露着" : "不出来"}`, alone(s) && dock === ime, J([s.mode, dock, s.status]));   // 软键盘怎么打字在 probe/md-input
       const at = await T.eval(() => { const l = [...document.querySelectorAll("#markdownPage .cm-line")].find((x) => x.textContent.startsWith("正文里")).getBoundingClientRect(); return [l.left + 60, l.top + l.height / 2]; }); await T.page.touchscreen.tap(...at); await T.wait(300); s = await look(T); check(`${name}：点一下，光标到那里`, s.focus === "rich" && s.sel[0] >= MIX.indexOf("正文里") && s.sel[0] < MIX.indexOf("正文里") + 12, J([s.focus, s.sel]));
       if (!ime) { await T.page.keyboard.type("x"); await T.wait(100); check(`${name}：打得进去`, (await look(T)).value.length === MIX.length + 1); } const wide = await T.eval(() => document.documentElement.scrollWidth - innerWidth + document.querySelector("main.surface").scrollWidth - document.querySelector("main.surface").clientWidth); check(`${name}：没有撑宽`, wide <= 0, J(wide)); await caret(T, "\\frac"); await T.wait(250); await shot(T, `${tag}-${ime ? "ime" : "sys"}`);
@@ -252,7 +263,7 @@ try {
   }
 
   if (part("余")) {
-    const A = await w.device("A");
+    const A = await device("A");
     await A.ctx.addInitScript(() => { let up = null; const kit = { get window() { return up; }, requestWindow: async () => { up = window.open("about:blank", "_blank", "width=500,height=300"); return up; } }; try { Object.defineProperty(window, "documentPictureInPicture", { configurable: true, get: () => kit }); } catch { /* ignore */ } });   // 小窗用同源弹窗顶替：无头里没有真的
     await open(A); await go(A, "混排.md"); await toggle(A); let s = await editing(A);
     await A.eval(() => { document.documentElement.dataset.theme = "night"; }); await caret(A, "x^2"); await A.wait(300); s = await look(A); await shot(A, "night"); check("夜间：公式预览露着", s.card, J(s));
@@ -264,7 +275,7 @@ try {
   }
 
   if (part("长")) {
-    const A = await w.device("A"); await A.boot(server.url); await A.eval(() => window.__xhw.newDraft({ kind: "md" })); await A.wait(200); const long = Array.from({ length: 300 }, (_, i) => (i % 10 === 3 ? `设 $x_{${i}}^2$ 与 **第 ${i} 个** 相等。` : `第 ${i} 段，${"写字写字写字写字写字".repeat(5)}。`)).join("\n\n") + "\n\n尾";
+    const A = await device("A"); await A.boot(server.url); await A.eval(() => window.__xhw.newDraft({ kind: "md" })); await A.wait(200); const long = Array.from({ length: 300 }, (_, i) => (i % 10 === 3 ? `设 $x_{${i}}^2$ 与 **第 ${i} 个** 相等。` : `第 ${i} 段，${"写字写字写字写字写字".repeat(5)}。`)).join("\n\n") + "\n\n尾";
     await A.eval((v) => { const e = document.getElementById("editor"); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); }, long); await A.wait(400); await toggle(A); await editing(A); await A.wait(300); await caret(A, "\n\n尾"); await A.wait(300); let s = await look(A); check(`长稿 ${long.length} 字：只画屏幕附近的`, (await A.eval(() => document.querySelectorAll("#markdownPage .cm-line").length)) < 200, J(await A.eval(() => document.querySelectorAll("#markdownPage .cm-line").length)));
     await A.eval(() => { window.__ms = []; const c = document.querySelector("#markdownPage .cm-content"); let t = 0; addEventListener("keydown", () => { t = performance.now(); }, true); new MutationObserver(() => { if (t) { window.__ms.push(performance.now() - t); t = 0; } }).observe(c, { subtree: true, childList: true, characterData: true }); }); await type(A, "一二三四五六七八九十abcdefghij"); console.log("    每个键到字上屏（ms）：" + J(await A.eval(() => window.__ms.map((x) => Math.round(x)))));
     check("长稿末尾打字", (await look(A)).value === long + "一二三四五六七八九十abcdefghij"); check("长这一段没有页面报错", A.errors.length === 0, A.errors.join(" / ")); await A.close();

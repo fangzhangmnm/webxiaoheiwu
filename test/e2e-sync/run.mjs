@@ -288,14 +288,13 @@ scenario("书 · 干净快进的下载途中打字：字不被静默吞掉，云
 /** 编辑面现在的样子：开着没有、里面的字、和正文框是不是只活着一个。 */
 const wysiwygView = (D) => D.eval(() => { const c = document.querySelector("#markdownPage .cm-content"); return { on: document.body.classList.contains("md-editing"), text: c ? [...c.querySelectorAll(".cm-line")].map((l) => l.textContent).join("\n") : null, raw: getComputedStyle(document.getElementById("editor")).visibility }; });
 async function untilWysiwyg(D, want, timeout = 6000) { const t0 = Date.now(); for (;;) { const v = await wysiwygView(D); if (want(v) || Date.now() - t0 > timeout) return v; await D.wait(50); } }
-/** A 写一篇 Markdown 稿推上云，B 打开同一篇、切到所见即所得。 */
+/** A 写一篇 Markdown 稿推上云，B 打开同一篇（缺省就是所见即所得）。 */
 async function seedMarkdown(w, A, B, text) {
   await A.boot(server.url); await A.eval(() => window.__xhw.newDraft({ encrypted: false })); await A.wait(200);
   await A.eval(() => window.__xhw.editor.renameTo("排版稿")); await A.type(text); await A.wait(500);
   await A.eval(() => window.__xhw.editor.convertTo("md")); await A.wait(400); await A.pushNow(); await A.wait(400);
   if ((await w.cloudText("排版稿.md")) !== text) throw new Error("seed: Markdown draft did not reach the cloud");
   await B.boot(server.url); await B.wait(800); await B.eval(() => window.__xhw.openAny("排版稿.md")); await B.wait(400);
-  await B.eval(() => document.getElementById("edgeWysiwyg").click());
   const v = await untilWysiwyg(B, (x) => x.on && x.text != null);
   check("测试前提：B 用所见即所得开着这一篇，正文框藏着", v.on && v.raw === "hidden" && v.text.includes("原文"), JSON.stringify(v));
 }

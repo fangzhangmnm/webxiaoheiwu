@@ -609,8 +609,8 @@ export declare const S: {
         readonly en: "Keep formatted Markdown on the lines";
     };
     readonly "ui.reading.rowAlignHint": {
-        readonly zh: "Markdown 页排好版的时候（锁着的成品、所见即所得），标题、公式、表格、图都占整数行，字始终落在稿纸的线上。关掉 = 各按自己的高度排，更紧一点，画着线时线会从字中间过去。跟账号走。";
-        readonly en: "When a Markdown page is shown formatted (locked, or in live preview), headings, formulas, tables and pictures take whole rows, so the text always sits on the paper’s lines. Off: everything keeps its own height and the page is a little tighter; if the paper has lines, they will cut through the text. Follows your account.";
+        readonly zh: "Markdown 页排好版的时候（所见即所得），标题、公式、表格、图都占整数行，字始终落在稿纸的线上。关掉 = 各按自己的高度排，更紧一点，画着线时线会从字中间过去。跟账号走。";
+        readonly en: "When a Markdown page is shown formatted (in live preview), headings, formulas, tables and pictures take whole rows, so the text always sits on the paper’s lines. Off: everything keeps its own height and the page is a little tighter; if the paper has lines, they will cut through the text. Follows your account.";
     };
     readonly "ui.reading.wordCount": {
         readonly zh: "字数统计";

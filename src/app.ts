@@ -192,8 +192,8 @@ for (const id of VERSION_TAGS) $(id).textContent = APP_VERSION;
 
 const editorEl = $<HTMLTextAreaElement>("editor");
 const advInput = $<HTMLTextAreaElement>("advInput");   // 对话框模式的框（v3.0.0，src/adv/box.ts）：正文里当前这一段的一扇窗
-let mdPage: MarkdownDisplay | null = null;   // Markdown 页的另外两种显示：锁着的成品（v4.0.4）、能写的所见即所得（v4.0.9）。建在稿纸几何之后；显示它的时候正文框看不见，焦点给它
-let mdEditOn = deviceKvGet("mdEdit") === "wysiwyg";   // 没锁的 Markdown 页用哪一种写：缺省 = 原文。记在这台设备上
+let mdPage: MarkdownDisplay | null = null;   // Markdown 页的所见即所得：能写的（v4.0.9）、锁着的（成品，v4.0.4）。建在稿纸几何之后；显示它的时候正文框看不见，焦点给它
+let mdEditOn = deviceKvGet("mdEdit") !== "source";   // Markdown 页显示成哪一种：缺省 = 所见即所得，"source" = 原文；锁没锁都一样（user 2026-12-25）。记在这台设备上
 let textSeat = 0;   // 正文框里的字被整个换过几次（换稿、换页、重载、锁上）
 const textLoaded = (): void => { textSeat++; };
 let mathPreview: SourcePreview | null = null;   // 在 Markdown 原文里写公式时，候选条那一带的预览（v4.0.7）
@@ -625,22 +625,23 @@ function fitTitle(): void {
 }
 window.addEventListener("resize", () => { titleFitKey = ""; fitTitle(); });
 // ── Markdown 页的另外两种显示（工单 markdown-epoch 第 5、7 刀；.md ∧ 不是像素屏 ∧ 不在逐段 / 小窗里）：
-//   修改锁锁着 = 成品（v4.0.4）；没锁 ∧ 这台设备选了所见即所得 = 能写的那一种（v4.0.9）；其余 = 正文框里的原文。真相一直只有正文框。──
-/** 现在开着一页写得了的 Markdown（书里没锁的 .md 页，或者 Markdown 稿）。 */
-function markdownWritable(): boolean {
-  if (project.active()) return !project.locked() && !project.readOnly() && project.currentKind() === "md";
+//   这台设备选了所见即所得（缺省）= 排好的样子，不然 = 正文框里的原文。修改锁不影响选哪一种，只管能不能改：锁着画成品（v4.0.4），没锁画能写的那一种（v4.0.9），
+//   样子一样（user 2026-12-25「锁没锁以后不要特殊处理，保持原样就行」）。真相一直只有正文框。──
+/** 现在开着一页 Markdown（书里的 .md 页，或者 Markdown 稿）："write" = 能改，"read" = 修改锁锁着。不是 Markdown、或者没有字可看（密码锁着、没取下来）= null。 */
+function markdownOpen(): "write" | "read" | null {
+  if (project.active()) return project.locked() || project.currentKind() !== "md" ? null : project.readOnly() ? "read" : "write";
   const st = editor.state;
-  return !editor.isParked() && (!!st.name || !!st.pendingDate) && !st.locked && !st.unavailable && editor.kind() === "md";
+  return !editor.isParked() && (!!st.name || !!st.pendingDate) && !st.locked && !st.unavailable && editor.kind() === "md" ? "write" : null;
 }
 /** 所见即所得在这里用不了的原因（像素屏、逐段照原文写）；用得了 = null。 */
 function wysiwygBlocked(): "pixel" | "adv" | null { return document.body.dataset.font === "pixel" ? "pixel" : document.body.classList.contains("adv") ? "adv" : null; }
 mdPage = createMarkdownDisplay({
   host: $("markdownPage"), editor: editorEl,
   page: () => {
-    if (wysiwygBlocked()) return null;
+    const open = markdownOpen();
+    if (!mdEditOn || !open || wysiwygBlocked()) return null;
     const at = { id: pageKey(), seat: textSeat };
-    if (project.active() && !project.locked() && project.readOnly() && project.currentKind() === "md") return { ...at, version: project.session(), edit: false };
-    if (!mdEditOn || !markdownWritable()) return null;
+    if (open === "read") return { ...at, version: project.session(), edit: false };
     return { ...at, version: project.active() ? project.nodeNames().filter((n) => nodeKind(n) === "image").join("\n") : "", edit: true };   // 书里多了、少了图片页：写着的这一页要重画图
   },
   label: t("md.editAria"),
@@ -1728,18 +1729,19 @@ function applyAdv(): void {
   adv!.setActive(on);
   syncMarkdown();   // 逐段 / 小窗里照原文，出来再换回成品 / 所见即所得
 }
-/** 侧栏顶行的切换钮：写得了的 Markdown 页才有；按下 = 现在正用着。 */
+/** 侧栏顶行的切换钮：Markdown 页才有，锁着也能按；按下 = 现在正用着。 */
 function renderWysiwygEntry(): void {
   const entry = document.getElementById("edgeWysiwyg");   // 侧栏建好之前也可能被调
-  if (entry) { entry.hidden = !markdownWritable(); entry.setAttribute("aria-pressed", mdEditOn && !wysiwygBlocked() ? "true" : "false"); }
+  if (entry) { entry.hidden = !markdownOpen(); entry.setAttribute("aria-pressed", mdEditOn && !wysiwygBlocked() ? "true" : "false"); }
 }
-/** 没锁的 Markdown 页：原文 ⇄ 所见即所得（v4.0.9）。字、光标、停在哪都不变，只换显示。 */
+/** Markdown 页：所见即所得 ⇄ 原文（v4.0.9）。字、光标、停在哪都不变，只换显示。 */
 function setMdEdit(on: boolean): void {
-  if (!markdownWritable()) return;
+  const open = markdownOpen();
+  if (!open) return;
   const blocked = wysiwygBlocked();
   if (blocked) { setStatus(t(blocked === "pixel" ? "md.wysiwygNoPixel" : "md.wysiwygNoAdv"), { error: true }); return; }
-  mdEditOn = on; deviceKvSet("mdEdit", on ? "wysiwyg" : null);
-  focusWriting({ preventScroll: true });   // 先在这一边拿到焦点，换过去的时候跟着走
+  mdEditOn = on; deviceKvSet("mdEdit", on ? null : "source");
+  if (open === "write") focusWriting({ preventScroll: true });   // 先在这一边拿到焦点，换过去的时候跟着走
   applyAdv();
 }
 function setAdv(on: boolean): void {
@@ -2493,7 +2495,7 @@ function applyPaperStyle(v: PaperStyle): void {
 }
 $("paperPicker").addEventListener("change", (event) => { const v = asPaperStyle((event.target as HTMLInputElement | null)?.value); prefs.setItem("paperStyle", v); applyPaperStyle(v); });
 prefs.onChange("paperStyle", () => applyPaperStyle(paperStylePref()));
-// 上下对行（synced prefs rowAlign，缺 = 开）：锁着的 Markdown 页的成品，每一块占整数行（src/markdown/view.ts）。正文框天生每行一样高，不归它管。
+// 上下对行（synced prefs rowAlign，缺 = 开）：所见即所得的 Markdown 页，每一块占整数行（src/markdown/view.ts）。正文框天生每行一样高，不归它管。
 const rowAlignToggle = $<HTMLInputElement>("rowAlignToggle");
 const rowAlignPref = (): boolean => prefs.getItem<boolean>("rowAlign") !== false;
 function applyRowAlign(): void { rowAlignToggle.checked = rowAlignPref(); mdPage?.sync(); }

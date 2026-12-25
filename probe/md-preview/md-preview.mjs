@@ -25,7 +25,7 @@ const book = new Uint8Array(await (await zipPack([
   { path: ".webxiaoheiwu/editor-state.json", data: JSON.stringify({ version: 1, minor: 2, patch: 0, last: "纯文本.txt", back: [] }) },
 ])).arrayBuffer());
 
-const w = await createWorld();
+const w = await createWorld(), device = (tag, opts = {}) => w.device(tag, { mdSource: true, ...opts });   // 预览只在原文里有：这几台设备都选了原文
 const BAGS = /markdown-view|katex/;
 async function open(dev) {
   dev.got = []; dev.page.on("request", (r) => { if (BAGS.test(r.url())) dev.got.push(r.url().split("/").pop()); });
@@ -56,7 +56,7 @@ const holds = (dev, word) => dev.eval((x) => document.documentElement.outerHTML.
 const shot = async (dev, name) => { if (SHOTS) await dev.page.screenshot({ path: `${SHOTS}/${name}.png` }); };
 
 try {
-  const A = await w.device("A"); await open(A);
+  const A = await device("A"); await open(A);
   await caret(A, "$x^"); check(".txt 页：光标在 $ 里也不取包、不露", A.got.length === 0 && !(await look(A)).on, A.got.join());
   await go(A, "推导.md"); await caret(A, "第 30 行"); check(".md 页、光标附近没有公式：不取包", A.got.length === 0, A.got.join());
 
@@ -112,7 +112,10 @@ try {
   check("点预览：焦点、光标都还在正文里", (await look(A)).on && (await A.eval(() => document.activeElement?.id)) === "editor");
   await A.eval(() => window.__xhw.setSidebar(true)); await A.eval(() => document.getElementById("edgeSearch")?.focus()); await A.wait(150); await A.eval(() => window.__xhw.setSidebar(false));
   await caret(A, "$x^2"); await shown(A); await A.eval(() => window.__xhw.project.toggleReadOnly()); await A.wait(500);
-  check("锁上（修改锁）换成品：预览收了", !(await look(A)).on && (await A.eval(() => document.body.classList.contains("md-finished"))));
+  check("锁上（修改锁）：还是原文，预览还露着", (await look(A)).on && (await A.eval(() => document.getElementById("editor").readOnly && !["md-finished", "md-editing"].some((c) => document.body.classList.contains(c)))));
+  await A.eval(() => document.getElementById("edgeWysiwyg").click()); await A.page.waitForFunction(() => document.body.classList.contains("md-finished"), null, { timeout: 5000 }); await A.wait(150);
+  check("锁着切到所见即所得：预览收了", !(await look(A)).on);
+  await A.eval(() => document.getElementById("edgeWysiwyg").click()); await A.page.waitForFunction(() => !document.body.classList.contains("md-finished"), null, { timeout: 5000 });
   await A.eval(() => { document.querySelector('#editorFontPicker input[value="pixel"]').click(); }); await A.wait(700); await caret(A, "$x^2");
   check("锁着、像素字体照原文：光标进公式照样露", (await shown(A)).on); await shot(A, "pixel");
   await A.eval(() => window.__xhw.project.toggleReadOnly()); await A.eval(() => { document.querySelector('#editorFontPicker input[value="sans"]').click(); }); await A.wait(400);
@@ -129,14 +132,14 @@ try {
   await A.eval(() => window.__xhw.newDraft({ kind: "txt" })); await A.wait(400); await A.type("$z^2"); await A.wait(200); check("单篇 .txt 稿没有", !(await look(A)).on);
 
   // ── 加密稿锁上 ──
-  const E = await w.device("E"); E.got = []; await E.boot(server.url); await E.eval(() => window.__xhw.setPassword("e2e-pw")); await E.wait(200);
+  const E = await device("E"); E.got = []; await E.boot(server.url); await E.eval(() => window.__xhw.setPassword("e2e-pw")); await E.wait(200);
   await E.eval(() => window.__xhw.newDraft({ kind: "md", encrypted: true })); await E.wait(400); await E.type("$ZZSECRET$"); check("加密稿、解了锁：照画", (await shown(E, "ZZSECRET")).on);
   await E.wait(900); await E.eval(() => window.__xhw.editor.flushLocal()); await E.eval(() => window.__xhw.lockNow()); await E.wait(700);
   check("锁上：页上一个字都不留", !(await look(E)).on && !(await holds(E, "ZZSECRET")) && (await E.text()) === "");
   check("加密这一段没有页面报错", E.errors.length === 0, E.errors.join(" / "));
 
   // ── 包取不到 ──
-  const B = await w.device("B"); await open(B); await B.ctx.route(/katex\.min\.js/, (r) => r.abort());
+  const B = await device("B"); await open(B); await B.ctx.route(/katex\.min\.js/, (r) => r.abort());
   await go(B, "推导.md"); await caret(B, "$x^2"); await B.wait(500); const toast = () => B.eval(() => document.querySelector(".toast").textContent);
   check("包取不到：说一句，正文照写", !(await look(B)).on && /公式预览/.test(await toast()), await toast());
   const asked = B.got.length; await caret(B, "再设 $"); await caret(B, "$x^2"); check("这一次写作里不再试", B.got.length === asked, `${asked} ${B.got.length}`);
@@ -145,14 +148,14 @@ try {
   // ── 软键盘、候选条：不叠在一起 ──
   const FLOATS = ["#candidateBar", "#imeDock", "#micButton", "#voiceBackspaceButton", "#kbToggle", "header.top-bar"];
   for (const [tag, width, height] of [["phone", 375, 667], ["phone-wide", 667, 375], ["tablet", 744, 1133], ["tablet-wide", 1133, 744]]) {
-    const T = await w.device(tag, { width, height, ime: true, context: { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } }); await open(T); await T.wait(1200);
+    const T = await device(tag, { width, height, ime: true, context: { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } }); await open(T); await T.wait(1200);
     await go(T, "推导.md"); await caret(T, "第 40 行"); await caret(T, "\\frac{a}"); await T.wait(300); const docked = await T.eval(() => document.body.classList.contains("ime-docked")); s = await look(T);
     const hit = await overlaps(T, FLOATS), line = await caretBottom(T), lh = await T.eval(() => parseFloat(getComputedStyle(document.getElementById("editor")).lineHeight));
     check(`${tag}：软键盘露着；预览不叠别的，不盖光标行`, docked && hit.length === 0 && (tag === "phone-wide" || s.on) && (!s.on || (line <= s.t + 1 && line - lh >= 0 && s.l >= 0 && s.r <= width)), JSON.stringify({ docked, hit, line, s })); await shot(T, `${tag}-dock`);
     await T.page.keyboard.press("a"); await T.page.keyboard.press("Backspace"); await T.close();
   }
   for (const [tag, scale] of [["desk", "1"], ["desk-big", "1.3"]]) {
-    const D = await w.device(tag, { ime: true }); await open(D); await D.wait(1200); await D.eval((v) => { const n = document.getElementById("fontScaleSelect"); n.value = v; n.dispatchEvent(new Event("change", { bubbles: true })); }, scale); await D.wait(300);
+    const D = await device(tag, { ime: true }); await open(D); await D.wait(1200); await D.eval((v) => { const n = document.getElementById("fontScaleSelect"); n.value = v; n.dispatchEvent(new Event("change", { bubbles: true })); }, scale); await D.wait(300);
     await go(D, "推导.md"); await caret(D, "\\frac{a}"); await shown(D); const still = await look(D); await D.page.keyboard.type("ni"); await D.page.waitForFunction(() => { const b = document.getElementById("candidateBar"); return !b.classList.contains("hidden") && b.querySelector(".cand"); }, null, { timeout: 6000 }).catch(() => {}); await D.wait(150); s = await look(D);
     check(`${tag}：组字时候选条和预览上下排着，预览不挪`, s.on && s.b === still.b && (await overlaps(D, FLOATS)).length === 0 && (await D.eval(() => !document.getElementById("candidateBar").classList.contains("hidden"))), JSON.stringify([still.b, s.b, await overlaps(D, FLOATS)])); await shot(D, `${tag}-composing`);
     await D.page.keyboard.press("Escape"); await D.close();
@@ -160,7 +163,7 @@ try {
 
   // ── 截图：白天 / 夜间 × 桌面 / 手机宽 ──
   if (SHOTS) for (const [size, opts] of [["desk", { width: 1100, height: 760 }], ["narrow", { width: 390, height: 760 }]]) for (const theme of ["day", "night"]) {
-    const C = await w.device(size, opts); await open(C); await C.eval((v) => { document.querySelector(`#themePicker input[value="${v}"]`).click(); }, theme);
+    const C = await device(size, opts); await open(C); await C.eval((v) => { document.querySelector(`#themePicker input[value="${v}"]`).click(); }, theme);
     await go(C, "推导.md"); await caret(C, "\\frac{a}"); await shown(C); await C.wait(200); await shot(C, `${size}-${theme}`); await C.close();
   }
 } finally { await w.close?.(); await server.close?.(); }

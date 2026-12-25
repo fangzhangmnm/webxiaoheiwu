@@ -163,7 +163,7 @@ export const S = {
   "ui.reading.paperDots": { zh: "点阵", en: "Dots" },
   "ui.reading.paperSquares": { zh: "方格", en: "Grid" },
   "ui.reading.rowAlign": { zh: "排好版的 Markdown 上下对行", en: "Keep formatted Markdown on the lines" },
-  "ui.reading.rowAlignHint": { zh: "Markdown 页排好版的时候（锁着的成品、所见即所得），标题、公式、表格、图都占整数行，字始终落在稿纸的线上。关掉 = 各按自己的高度排，更紧一点，画着线时线会从字中间过去。跟账号走。", en: "When a Markdown page is shown formatted (locked, or in live preview), headings, formulas, tables and pictures take whole rows, so the text always sits on the paper’s lines. Off: everything keeps its own height and the page is a little tighter; if the paper has lines, they will cut through the text. Follows your account." },
+  "ui.reading.rowAlignHint": { zh: "Markdown 页排好版的时候（所见即所得），标题、公式、表格、图都占整数行，字始终落在稿纸的线上。关掉 = 各按自己的高度排，更紧一点，画着线时线会从字中间过去。跟账号走。", en: "When a Markdown page is shown formatted (in live preview), headings, formulas, tables and pictures take whole rows, so the text always sits on the paper’s lines. Off: everything keeps its own height and the page is a little tighter; if the paper has lines, they will cut through the text. Follows your account." },
   "ui.reading.wordCount": { zh: "字数统计", en: "Word count" },
   "foot.wordCount":      { zh: "{cjk} 字 {en} 词", en: "{cjk} chars · {en} words" },
   // ── 图片页 / 封面（2.1，ADR-0012/0013）──

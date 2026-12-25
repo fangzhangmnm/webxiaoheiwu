@@ -81,6 +81,8 @@ export async function createWorld() {
     const ctx = await browser.newContext({ viewport: { width: opts.width ?? 1100, height: opts.height ?? 800 }, deviceScaleFactor: 1, ...opts.context });   // context：触屏这类（探针用）
     await ctx.exposeFunction("__e2eCloud", handle);
     if (!opts.ime) await ctx.addInitScript((kv) => { try { localStorage.setItem(kv + "imeEnabled", "0"); } catch {} }, KV);   // 无头打字走裸字母
+    // mdSource：这台设备的人以前选过「原文」（缺省是所见即所得）。只种一次，之后 app 自己改了就听 app 的
+    if (opts.mdSource) await ctx.addInitScript((kv) => { try { if (!localStorage.getItem("e2eMdSource")) { localStorage.setItem("e2eMdSource", "1"); localStorage.setItem(kv + "mdEdit", "source"); } } catch {} }, KV);
     const page = await ctx.newPage();
     const errors = [];
     page.on("pageerror", (e) => errors.push(`[${tag}] pageerror: ${e.message}`));
@@ -105,7 +107,7 @@ export async function createWorld() {
       eval: (fn, arg) => page.evaluate(fn, arg),
       text: () => page.evaluate(() => document.getElementById("editor").value),
       /** 在编辑器末尾打字（真键盘事件 → input → 200ms 本地落盘）。 */
-      async type(s) { await page.evaluate(() => { const e = document.getElementById("editor"); e.focus(); e.setSelectionRange(e.value.length, e.value.length); }); await page.keyboard.type(s); },
+      async type(s) { await page.evaluate(() => { const e = document.getElementById("editor"); e.focus(); e.setSelectionRange(e.value.length, e.value.length); if (getComputedStyle(e).visibility === "hidden") window.__xhw.focusWriting(); }); await page.keyboard.type(s); },   // 所见即所得开着：正文框看不见，焦点给编辑面
       pushNow: () => page.evaluate(() => (window.__xhw.project.active() ? window.__xhw.project.pushNow() : window.__xhw.editor.pushNow())),
       /** 等冲突面出来并点某个按钮（按文案正则）。 */
       async resolveGate(labelRe, timeout = 8000) {

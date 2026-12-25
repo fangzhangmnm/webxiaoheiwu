@@ -94,10 +94,11 @@ describe("markdown 两个编辑面不同时活着", () => {
     eq([...host.matchAll(/replaceRange\(/g)].length, 1, "replaceRange call sites");
     assert(!/\.value\s*=(?!=)|localStorage|indexedDB/.test(read("src/markdown/edit.ts")), "edit.ts must not write anywhere itself");
   });
-  it("app 只经 syncMarkdown 对显示；锁着的页只有成品，锁着的稿、像素屏、逐段照原文", () => {
+  it("app 只经 syncMarkdown 对显示；原文还是所见即所得只看这台设备的选择，修改锁只决定能不能写；密码锁着、像素屏、逐段照原文", () => {
     eq([...app.matchAll(/mdPage\.sync\(\)/g)].length, 1, "mdPage.sync call sites");
-    assert(/if \(wysiwygBlocked\(\)\) return null;/.test(app) && /if \(!mdEditOn \|\| !markdownWritable\(\)\) return null;/.test(app), "page() no longer checks blocked / writable");
-    assert(/function markdownWritable\(\): boolean \{[\s\S]*?!project\.locked\(\) && !project\.readOnly\(\)[\s\S]*?!st\.locked/.test(app), "markdownWritable() must exclude locked books, read-only books and locked drafts");
+    assert(/if \(!mdEditOn \|\| !open \|\| wysiwygBlocked\(\)\) return null;[\s\S]{0,120}if \(open === "read"\) return \{[^}]*edit: false \};/.test(app), "page() must pick the display before looking at the edit lock");
+    assert(/function markdownOpen\(\)[^{]*\{\s*if \(project\.active\(\)\) return project\.locked\(\) \|\|[^;]*\? null : project\.readOnly\(\) \? "read" : "write";[\s\S]*?!st\.locked/.test(app), "markdownOpen() must exclude locked books and drafts, and report read-only pages as read");
+    assert(/let mdEditOn = deviceKvGet\("mdEdit"\) !== "source";/.test(app), "live preview is the default display");
   });
 });
 

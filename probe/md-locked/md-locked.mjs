@@ -1,5 +1,5 @@
 // 锁着的 Markdown 页显示成品（v4.0.4，工单 markdown-epoch 第 5 刀）的无头实测。created 2026-12-24 by Claude Code（会话 wxhw-md5）
-//   核：开机、.txt 页、没锁的 .md 页不取两个包；锁上换成品、解锁回原文、字一个不变；锁上 / 解锁停在读到的那一行；公式写错露原文；图从书里取、找不到说清楚；像素字体和逐段照原文；
+//   核：开机、.txt 页不取两个包；锁上、解锁样子不变，只差能不能写；选了原文的，锁上还是原文，锁着也能切；几种显示来回换都停在读到的那一行；公式写错露原文；图从书里取、找不到说清楚；像素字体和逐段照原文；
 //       全选复制 = 原文；长页只画看得见的一截；上下对行（v4.0.5，第 13 刀）：每一行、每一块都落在稿纸的格子上，稿纸换样子不动排版，关了对行就是各按自己的高度；书锁上（加密）后页上不留字；包取不到时照原文。
 //   用法：在仓目录里 node probe/md-locked/md-locked.mjs [截图目录]
 import fs from "node:fs";
@@ -52,15 +52,16 @@ async function open(dev) {
 const go = async (dev, name) => { await dev.eval((n) => window.__xhw.project.jump(n), name); await dev.wait(80); };
 const lock = async (dev, on) => { if ((await dev.eval(() => window.__xhw.project.readOnly())) !== on) await dev.eval(() => window.__xhw.project.toggleReadOnly()); };
 const drawn = async (dev) => { await dev.page.waitForFunction(() => document.body.classList.contains("md-finished"), null, { timeout: 5000 }); await dev.eval(() => document.fonts.ready.then(() => {})); await dev.wait(250); };
-const showing = (dev) => dev.eval(() => (document.body.classList.contains("md-finished") ? "finished" : "source"));
+const showing = (dev) => dev.eval(() => ["finished", "editing"].find((m) => document.body.classList.contains("md-" + m)) ?? "source");
+const until = async (dev, want) => { await dev.page.waitForFunction((v) => (["finished", "editing"].find((m) => document.body.classList.contains("md-" + m)) ?? "source") === v && !document.body.classList.contains("md-pending"), want, { timeout: 5000 }); await dev.wait(250); };
+const flip = (dev) => dev.eval(() => document.getElementById("edgeWysiwyg").click());
 const page = (dev, fn, arg) => dev.eval(fn, arg);
 const surface = (dev, y) => dev.eval((v) => { const s = document.querySelector("main.surface"); if (v != null) s.scrollTop = v; return s.scrollTop; }, y);
 
 try {
   const A = await w.device("A", { height: 2600 }); await open(A);   // 视口高：成品只画看得见的一截，前几项要整页都在
   check("开机 + .txt 页：两个包一个都没取", A.got.length === 0, A.got.join());
-  await go(A, "课堂.md"); check("没锁的 .md 页：照原文，也不取", (await showing(A)) === "source" && A.got.length === 0, A.got.join());
-  await go(A, "纯文本.txt"); await lock(A, true); await A.wait(200);
+  await lock(A, true); await A.wait(200);
   check("锁着的 .txt 页：照原文，也不取", (await showing(A)) === "source" && A.got.length === 0, A.got.join());
 
   await go(A, "课堂.md"); await drawn(A);
@@ -103,7 +104,7 @@ try {
   /** 顶栏之下第一条看得见的行里有哪个「第 N 行 / 节」。 */
   const at = () => page(A, () => {
     const s = document.querySelector("main.surface"), y = s.getBoundingClientRect().top + parseFloat(getComputedStyle(s).scrollPaddingTop);
-    if (document.body.classList.contains("md-finished")) { const l = [...document.querySelectorAll("#markdownPage .cm-line")].find((n) => n.getBoundingClientRect().bottom > y + 2); return { text: l?.textContent.slice(0, 12), off: Math.round(l.getBoundingClientRect().top - y) }; }
+    if (["md-finished", "md-editing"].some((c) => document.body.classList.contains(c))) { const l = [...document.querySelectorAll("#markdownPage .cm-line")].find((n) => n.getBoundingClientRect().bottom > y + 2); return { text: l?.textContent.slice(0, 12), off: Math.round(l.getBoundingClientRect().top - y) }; }
     const e = document.getElementById("editor"), lh = parseFloat(getComputedStyle(e).lineHeight), row = Math.floor((y + 2 - e.getBoundingClientRect().top) / lh);
     const m = document.querySelector(".body-mirror").cloneNode(); m.style.height = "0"; m.style.width = e.clientWidth + "px"; document.querySelector(".page").append(m);
     let a = 0, b = e.value.length; while (a < b) { const mid = (a + b) >> 1; m.value = e.value.slice(0, mid + 1); if (Math.round(m.scrollHeight / lh) - 1 >= row) b = mid; else a = mid + 1; } m.remove(); if (e.value[a] === "\n") a++;   // 量到的是上一行行尾的那个回车
@@ -111,9 +112,9 @@ try {
   });
   for (const y of [900, 14000, 41000]) {
     await surface(A, y); await A.wait(300);
-    const before = await at(); await lock(A, false); await A.wait(200); const source = await at();
-    const srcY = await surface(A); await lock(A, true); await drawn(A); await A.wait(200); const back = await at();
-    check(`滚到 ${y}：解锁、再锁上都停在同一行`, before.text && source.text?.slice(0, 8) === before.text.slice(0, 8) && back.text?.slice(0, 8) === before.text.slice(0, 8), JSON.stringify({ before, source, srcY, back }));
+    const before = await at(), seen = [];
+    for (const [go, want] of [[() => lock(A, false), "editing"], [() => lock(A, true), "finished"], [() => flip(A), "source"], [() => flip(A), "finished"]]) { await go(); await until(A, want); await A.wait(200); seen.push([want, (await at()).text?.slice(0, 8), await surface(A)]); }
+    check(`滚到 ${y}：解锁、锁上、锁着切原文、切回来，都停在同一行`, before.text && seen.every((s) => s[1] === before.text.slice(0, 8)), JSON.stringify({ before, seen }));
   }
 
   // ── 上下对行、稿纸的样子 ──
@@ -159,8 +160,16 @@ try {
   check("逐段：照原文", (await showing(A)) === "source" && (await page(A, () => document.body.classList.contains("adv"))));
   await A.page.keyboard.press("Alt+t"); await drawn(A);
   check("关掉逐段：又是成品", (await showing(A)) === "finished");
-  await lock(A, false); await A.wait(200);
-  check("解锁：原文，能写，页上没有留下成品", (await showing(A)) === "source" && (await page(A, () => !document.getElementById("editor").readOnly && document.getElementById("markdownPage").childElementCount <= 1 && !document.querySelector("#markdownPage .cm-editor"))));
+  // ── 选了原文：锁没锁都是原文，切换钮锁着也在 ──
+  const entry = () => page(A, () => { const b = document.getElementById("edgeWysiwyg"); return `${b.hidden} ${b.getAttribute("aria-pressed")}`; });
+  check("锁着：切换钮在，按下的样子", (await entry()) === "false true", await entry());
+  await flip(A); await until(A, "source");
+  check("锁着切到原文：写不进去，页上没有留下成品", (await entry()) === "false false" && (await page(A, () => document.getElementById("editor").readOnly && !document.querySelector("#markdownPage .cm-editor"))), await entry());
+  await lock(A, false); await A.wait(300); check("解锁：还是原文，能写", (await showing(A)) === "source" && (await page(A, () => !document.getElementById("editor").readOnly)));
+  await lock(A, true); await A.wait(300); check("再锁上：还是原文", (await showing(A)) === "source");
+  await go(A, "课堂.md"); await A.wait(300); check("锁着换一页：也是原文", (await showing(A)) === "source"); await go(A, "推导.md");
+  await flip(A); await until(A, "finished"); await lock(A, false); await until(A, "editing");
+  check("切回所见即所得、解锁：能写", await page(A, () => document.querySelector("#markdownPage .cm-content").isContentEditable));
   await A.type("加一句"); await lock(A, true); await drawn(A);
   check("改完再锁：成品是新的字", (await page(A, () => { const s = document.querySelector("main.surface"); s.scrollTop = s.scrollHeight; return new Promise((r) => setTimeout(() => r(document.querySelector("#markdownPage .cm-content").innerText.includes("加一句")), 300)); })));
   check("没有页面报错", A.errors.length === 0, A.errors.join(" / "));
