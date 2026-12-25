@@ -23,4 +23,3 @@ describe("稿纸的四种样子", () => {
     assert([...squares, ...dots].every((s) => s.x2 <= ROW.x1));
   });
   });
-  

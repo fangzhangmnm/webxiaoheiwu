@@ -237,7 +237,7 @@
 - 30 个常见公式量过高度：行内 18 个里 15 个一行放得下；独立成块的 12 个里 8 个在 1.3–1.9 行，补到两行；三行推导 5.1 行，补到 6 行。整页比自由排法长约 14%。
 - 横线纸上手写公式的常见排法：叠两行的括号占两格，线从中间过去，下一句回到线上。
 
-**做了（2026-12-24，Claude Code，v4.0.5，提交 @@SHA@@）**：纸 = `src/ui/paper.ts`（量格子、四种样子的名字）+ `styles.css`「稿纸几何」；对行 = `styles.css` 里 `.md-rows` 那一段 + `src/markdown/view.ts` 的 `Rows` 和 `giveRoom`；导出 = `src/export/paper-marks.ts`。在这个提交上跑过：`npm run check` 539 全绿（这一刀 3 条）；smoke；`e2e:no-assist`；`e2e:sync -- --changed` 94 个场景 647 项；探针 `probe/md-locked/md-locked.mjs`（四种宽度和字号 × 四篇：每一块都占整数行、每一段字都在线上；换纸样排版不动；关了再开一样）和 `probe/pixel-lcd/book.mjs`。截图看过：四种纸 × 白天 / 夜间，桌面和手机宽，逐段的框，长图和 PDF 的点阵、方格。对行关掉、不画线时和 v4.0.4 逐像素相同（五篇 × 两种宽度）。260 节、每节都有公式块、矩阵和表格的长页连着滚 160 次，没有一帧错位或跳动。没在 iPad、头显上跑。
+**做了（2026-12-24，Claude Code，v4.0.5，提交 75e4d86）**：纸 = `src/ui/paper.ts`（量格子、四种样子的名字）+ `styles.css`「稿纸几何」；对行 = `styles.css` 里 `.md-rows` 那一段 + `src/markdown/view.ts` 的 `Rows` 和 `giveRoom`；导出 = `src/export/paper-marks.ts`。在这个提交上跑过：`npm run check` 539 全绿（这一刀 3 条）；smoke；`e2e:no-assist`；`e2e:sync -- --changed` 94 个场景 647 项；探针 `probe/md-locked/md-locked.mjs`（四种宽度和字号 × 四篇：每一块都占整数行、每一段字都在线上；换纸样排版不动；关了再开一样）和 `probe/pixel-lcd/book.mjs`。截图看过：四种纸 × 白天 / 夜间，桌面和手机宽，逐段的框，长图和 PDF 的点阵、方格。对行关掉、不画线时和 v4.0.4 逐像素相同（五篇 × 两种宽度）。260 节、每节都有公式块、矩阵和表格的长页连着滚 160 次，没有一帧错位或跳动。没在 iPad、头显上跑。
 - `tools/ruled-audit.mjs` 有两项红，都是像素字体的；拿 v4.0.4 跑，同样两项红，这一刀没动它们。
 - `tools/ui-audit.mjs` 91 项过、15 项红，跑到 `#edgeMoveTo` 那一处超时停下，后面的和 400×800 那一轮没跑到；拿 v4.0.4 跑，逐行一样。红的多半是探针还按 v3.1.4 以前的页名（不带文件夹）比，这一刀没修它。
 - 施工定的（user 没说过）：
