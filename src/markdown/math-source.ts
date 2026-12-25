@@ -10,9 +10,13 @@ import { formulas } from "./math-at.ts";
 
 export interface Edit extends Range { insert: string }
 export interface MathSource extends Range {
+  /** write 照着算的那份原文：打开时的全文。 */
+  readonly source: string;
   /** 打开时的 tex。 */
   readonly tex: string;
   readonly display: boolean;
+  /** 独占整行。 */
+  readonly block: boolean;
   /** 换成 tex，要在打开时的原文上改哪里。tex 是空的 = 连定界符整条拿掉。写进去就不再是这一条公式了 = null。 */
   write(tex: string): Edit | null;
 }
@@ -65,7 +69,22 @@ export function mathSource(source: string, from: number, compiled: Compiled = co
     const full = source.slice(0, a) + text + source.slice(b);
     return holds(full, kept) ? difference(source, full, a, b) : null;
   };
-  return { from, to, tex: box.tex, display: box.display, write };
+  return { source, from, to, tex: box.tex, display: box.display, block: box.block, write };
+}
+
+/** 在 text 的第 at 个字处新开一条空公式。稿子先不动：交回的这一份照「那里已经写着一条」算（source 里垫了一个字），从空的写起；write("") 正好是 text 原样，所以什么都没写就走开，稿子里什么都不剩。
+ *  display：那一行没有别的字就独占一行，有就夹在字里。开不了（在代码、网址、别的公式里，或者开了会改掉别的公式）= null。 */
+export function blankSource(text: string, at: number, display: boolean): MathSource | null {
+  const old = [...formulas(compile(text).spans)];
+  for (const [opener, closer] of display ? [["$$", "$$"], ["\\[", "\\]"]] as const : [["$", "$"], ["\\(", "\\)"]] as const) {
+    const source = `${text.slice(0, at)}${opener}x${closer}${text.slice(at)}`, compiled = compile(source), now = [...formulas(compiled.spans)];
+    const here = now.find((s) => s.from <= at && at < s.to);
+    if (here?.box.tex !== "x" || here.box.display !== display || now.length !== old.length + 1) continue;
+    if (!now.filter((s) => s !== here).every((s, i) => s.box.tex === old[i]!.box.tex && s.box.display === old[i]!.box.display)) continue;
+    const made = mathSource(source, here.from, compiled), none = made?.write("");
+    if (made && none && source.slice(0, none.from) + none.insert + source.slice(none.to) === text) return made;
+  }
+  return null;
 }
 
 /** a 的 [from, to) 换过之后是 b：只留真正不一样的那一截。 */

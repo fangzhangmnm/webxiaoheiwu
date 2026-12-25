@@ -4,6 +4,7 @@
 //   · 光标在哪个东西里，那个东西露原文；没在写（焦点不在这里）全收起来。样子和行为照 CodeMirror 生态的惯例（Obsidian 的实时预览、Overleaf 的可视化编辑）。
 //   · 按着鼠标、正在组字的时候不换样子，只让已经画好的跟着字挪位：在手指、输入法底下改 DOM，选区会跳、组字会断。松开了、上屏了再画。
 //   · 打字的另外几路（内置输入法、软键盘、语音退格、打字时规整标点）经 field 进来：它是 src/input/field.ts 那个接口的一份实现，主包登记（view-host.ts）。
+//   · 公式在排好的样子上直接改（缺省关着）：edit-formula.ts。那时焦点在公式里，这边当成没在写。
 //   · 滚动不归它：滚的是外面那张纸，要滚的时候叫 hooks.onFollow，由 app 那一处定滚到哪。
 import { Annotation, Compartment, EditorSelection, EditorState, RangeSet, RangeValue, StateEffect, StateField, type Extension, type SelectionRange, type Text } from "@codemirror/state";
 import { Decoration, EditorView, keymap, runScopeHandlers, type DecorationSet, type KeyBinding, type ViewUpdate } from "@codemirror/view";
@@ -11,10 +12,11 @@ import { deleteCharBackwardStrict, history, isolateHistory, redo, standardKeymap
 import { diffEdit } from "../adv/paragraphs.ts";
 import type { Field } from "../input/field.ts";
 import { EDITABLE_ATTRS } from "../no-browser-assist.ts";
-import { compile, type Compiled, type Range } from "./compile.ts";
+import { compile, type Compiled, type Range, type Span } from "./compile.ts";
+import { bareAt, createFormulaDesk, fromDesk, type FormulaDesk } from "./edit-formula.ts";
 import { createMathPreview, type MathPreview } from "./math-preview.ts";
 import { newline } from "./prefix.ts";
-import { Rows, decorate, geometry, hasMath, type FinishedPage, type Layout, type Places, type Reveal, type Tools, type ViewDeps } from "./view.ts";
+import { Rows, decorate, geometry, hasMath, type FinishedPage, type Layout, type Places, type Reveal, type Seat, type Tools, type ViewDeps } from "./view.ts";
 
 /** 选区：从哪选到哪（head = 光标）。 */
 export interface Caret { anchor: number; head: number }
@@ -27,12 +29,15 @@ export interface EditHooks {
   onFollow(): void;
   /** 公式预览最高能到多少（px）。 */
   room(): number;
+  /** 公式开始在排好的样子上改了：给输入管线的那一面；改完了 = null。叫的时候还没给焦点。 */
+  onFormula(face: Field | null): void;
   /** 给读屏的名字。 */
   label: string;
 }
 export interface EditingPage extends FinishedPage {
   /** 给输入管线的那一面。一直是同一个。 */
   field: Field;
+  formula: FormulaDesk;
   /** 换成另一份字：换页、云端换过、重载。撤销清掉。 */
   reset(text: string, caret: Caret): void;
   /** 同一份字被别处改了一截（规整标点、拖进来的字）：跟上，能撤销。 */
@@ -64,7 +69,15 @@ const atom = new (class extends RangeValue {})();
 
 interface Asked extends Range { enters: boolean; answer: boolean }
 /** 现在画着的样子，和它是照什么画的。 */
-interface Drawing { doc: Text; source: string; compiled: Compiled; tools: Tools; layout: Layout; asked: Asked[]; deco: DecorationSet; blocks: Range[]; atoms: RangeSet<RangeValue> }
+interface Drawing {
+  doc: Text; source: string; compiled: Compiled; tools: Tools; layout: Layout; asked: Asked[]; deco: DecorationSet; blocks: Range[]; atoms: RangeSet<RangeValue>;
+  /** 正在排好的样子上改的那一条；哪些公式能那样改，第几版。 */
+  seat: Seat | null; version: number;
+  /** 能那样改、但是现在露着原文的那一条（起点）：人要手工修，或者正在手写它。光标离开就没了。 */
+  bare: number | null;
+  /** 按着鼠标、组字的时候改过字，还没重画。 */
+  typed: boolean;
+}
 
 /** 把一页开成能写的，画进 host。read = 现在的字和选区（等公式引擎的那一下里还可能在变，所以装上去的那一刻才读）。等的时候用不着了（stale）返回 null。 */
 export async function openEditing(host: HTMLElement, read: () => { text: string; caret: Caret }, deps: ViewDeps, first: Layout, hooks: EditHooks, stale: () => boolean): Promise<EditingPage | null> {
@@ -81,28 +94,57 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
 
   const points = (state: EditorState): number[] => { const { anchor, head } = state.selection.main; return focused ? [anchor, head] : []; };
   const answer = (at: readonly number[], r: Range, enters: boolean): boolean => at.some((p) => p >= r.from && (enters ? p < r.to : p <= r.to));
-  function draw(state: EditorState, before: Drawing | null): Drawing {
+  /** 哪一条公式露原文。was = 本来露着的，asked = 刚说要露的，typed = 人刚在正文里改过字（光标落在公式里 = 正在手写它）。 */
+  function bareIn(state: EditorState, spans: readonly Span[], was: number | null, asked: boolean, typed: boolean): number | null {
+    const at = points(state), touched = (s: Span, inside: boolean): boolean => {
+      const block = s.kind === "box" && s.box.type === "math" && s.box.block, from = block ? state.doc.lineAt(s.from).from : s.from, to = block ? state.doc.lineAt(s.to).to : s.to;
+      return at.some((p) => (inside && !block ? p > from && p < to : p >= from && p <= to));
+    };
+    const old = was === null ? undefined : spans.find((s) => s.from === was && desk.can(s));
+    if (old && (asked || touched(old, false))) return old.from;
+    return typed ? spans.find((s) => touched(s, true) && desk.can(s))?.from ?? null : null;
+  }
+  function draw(state: EditorState, before: Drawing | null, was: number | null = null, bareAsked = false, typed = false): Drawing {
     const same = before?.doc === state.doc, source = same ? before!.source : state.doc.toString(), compiled = same ? before!.compiled : compile(source);
     const at = points(state), asked: Asked[] = [], ask = (enters: boolean) => (r: Range): boolean => { const it = { from: r.from, to: r.to, enters, answer: answer(at, r, enters) }; asked.push(it); return it.answer; };
-    const reveal: Reveal = { touches: ask(false), enters: ask(true) }, places: Places = { blocks: [], prefixes: [] };
-    const deco = Decoration.set(decorate({ source, tools }, compiled, layout, reveal, places), true);
-    return { doc: state.doc, source, compiled, tools, layout, asked, deco, blocks: places.blocks, atoms: RangeSet.of(places.prefixes.map((p) => atom.range(p.from, p.to))) };
+    const seat = desk.seat(state), bare = bareIn(state, compiled.spans, was, bareAsked, typed);
+    const reveal: Reveal = { touches: ask(false), enters: ask(true), sealed: (s) => s.from !== bare && desk.can(s) }, places: Places = { blocks: [], prefixes: [] };
+    const deco = Decoration.set(decorate({ source, tools }, compiled, layout, reveal, places, seat), true);
+    return { doc: state.doc, source, compiled, tools, layout, asked, deco, blocks: places.blocks, atoms: RangeSet.of(places.prefixes.map((p) => atom.range(p.from, p.to))), seat, version: desk.version(), bare, typed: false };
   }
+  const sameSeat = (a: Seat | null, b: Seat | null): boolean => a?.widget === b?.widget && a?.from === b?.from && a?.empty === b?.empty;
   const drawing = StateField.define<Drawing>({
     create: (state) => draw(state, null),
     update: (now, tr) => {
-      if (pressed || composing) return tr.docChanged ? { ...now, deco: now.deco.map(tr.changes), atoms: now.atoms.map(tr.changes) } : now;   // doc 没跟着换，松手之后就认得出要重画
-      if (now.doc === tr.state.doc && now.tools === tools && now.layout === layout) {
+      const typed = now.typed || (tr.docChanged && !tr.annotation(external) && !fromDesk(tr.effects));
+      let bare = now.bare === null ? null : tr.changes.mapPos(now.bare, 1), asked = false;
+      for (const e of tr.effects) if (e.is(bareAt)) { bare = e.value; asked = true; }
+      if (pressed || composing) return tr.docChanged ? { ...now, deco: now.deco.map(tr.changes), atoms: now.atoms.map(tr.changes), bare, typed } : now;   // doc 没跟着换，松手之后就认得出要重画
+      if (now.doc === tr.state.doc && now.tools === tools && now.layout === layout && now.version === desk.version() && sameSeat(now.seat, desk.seat(tr.state)) && bareIn(tr.state, now.compiled.spans, bare, asked, typed) === now.bare) {
         const at = points(tr.state);
         if (now.asked.every((it) => answer(at, it, it.enters) === it.answer)) return now;
       }
-      return draw(tr.state, now);
+      return draw(tr.state, now, bare, asked, typed);
     },
     provide: (field) => [EditorView.decorations.from(field, (d) => d.deco), EditorView.atomicRanges.of((v) => v.state.field(field).atoms)],
   });
-  const refresh = (): void => { if (!gone) view.dispatch({ effects: look.of(null) }); };
+  const refresh = (): void => { if (gone) return; view.dispatch({ effects: look.of(null) }); desk.land(); };
   /** 现在的编译结果：按着鼠标、组字时画着的那份是旧的。 */
   const compiledNow = (state: EditorState): Compiled => { const d = state.field(drawing); return d.doc === state.doc ? d.compiled : compile(state.doc.toString()); };
+
+  /** 从 lineStart 开始的那一行，藏着的 - 、> 后面，字从哪开始。 */
+  function textStart(state: EditorState, lineStart: number): number {
+    let start = lineStart;
+    state.field(drawing).atoms.between(lineStart, state.doc.lineAt(lineStart).to, (from, to) => { if (from === start) start = to; });
+    return start;
+  }
+  const desk = createFormulaDesk(doc, {
+    view: () => view, tools: () => tools, compiled: compiledNow, textStart,
+    loadMath: () => loadMath(),
+    bare: (state) => state.field(drawing).bare,
+    busy: () => pressed || composing || frozen,
+    refresh, follow: () => follow(), strike: (key) => strike(key), onFormula: hooks.onFormula,
+  });
 
   // ── 键 ──
 
@@ -119,19 +161,19 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
     if (!extend && !main.empty) return false;
     const next = v.moveVertically(main, forward).head, { blocks } = v.state.field(drawing);
     const hit = forward ? blocks.find((b) => b.from > main.head && b.from <= next) : blocks.filter((b) => b.to < main.head && b.to >= next).pop();
-    return hit ? go(v, main, forward ? hit.from : v.state.doc.lineAt(hit.to).from, extend) : false;
+    if (!hit) return false;
+    return (!extend && desk.meet(hit, forward)) || go(v, main, forward ? hit.from : v.state.doc.lineAt(hit.to).from, extend);
   };
   /** Home：先到字的开头（藏着的 - 、> 后面），再按一次到这一行最前面，前缀就露出来。 */
   const home = (extend: boolean) => (v: EditorView): boolean => {
-    const { main } = v.state.selection, line = v.state.doc.lineAt(main.head);
-    let start = line.from;
-    v.state.field(drawing).atoms.between(line.from, line.to, (from, to) => { if (from === start) start = to; });
+    const { main } = v.state.selection, line = v.state.doc.lineAt(main.head), start = textStart(v.state, line.from);
     if (start === line.from || main.head === line.from) return false;
     if (main.head === start) return go(v, main, line.from, extend);
     const landed = v.moveToLineBoundary(main, false).head;
     return landed <= start ? go(v, main, start, extend) : false;   // 折行的后几行照常走
   };
   const keys: KeyBinding[] = [
+    ...desk.keys,
     { key: "Enter", run: enter(false), shift: enter(true) },
     { key: "Backspace", run: deleteCharBackwardStrict, shift: deleteCharBackwardStrict },   // 缺省那个会把行首的空格几个一删
     { key: "ArrowUp", run: vertical(false, false), shift: vertical(false, true) },
@@ -156,6 +198,12 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
       const line = v.state.doc.lineAt(v.posAtDOM(check)), box = compiledNow(v.state).spans.find((s) => s.from >= line.from && s.to <= line.to && s.kind === "box" && s.box.type === "check");
       if (box?.kind === "box" && box.box.type === "check" && !v.state.readOnly) v.dispatch({ changes: { from: box.from + 1, to: box.from + 2, insert: box.box.done ? " " : "x" }, userEvent: "input" });
       return true;
+    }
+    const ink = target.closest<HTMLElement>(".md-math, .md-math-block");
+    if (ink && !e.shiftKey && !anchorOf(e) && !target.closest(".md-table")) {   // 排好的公式：点哪改哪
+      pressed = false;
+      if (desk.press(e, ink, v.posAtDOM(block ?? ink))) { e.preventDefault(); return true; }
+      pressed = true;
     }
     if (!block || e.shiftKey || anchorOf(e) || target.closest(".md-picture")) return false;
     e.preventDefault();   // 整块换掉的公式、表格：里面的字不是原文，落在哪由格子上记着的位置定
@@ -217,12 +265,16 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
     }
     hooks.onChange(edit, { anchor, head });
   }
-  async function loadMath(): Promise<void> {
+  let loading: Promise<void> | null = null;
+  function loadMath(): Promise<void> {
     asked4math = true;
-    const engine = await deps.loadMath();
-    if (gone) return;
-    if (!engine) { win.setTimeout(() => { asked4math = false; }, RETRY_MS); return; }   // 没取到：露着原文，过一会儿再改字才再试
-    tools = { ...tools, math: engine }; preview = null; refresh(); later();
+    return loading ??= (async () => {
+      const engine = await deps.loadMath();
+      loading = null;
+      if (gone) return;
+      if (!engine) { win.setTimeout(() => { asked4math = false; }, RETRY_MS); return; }   // 没取到：露着原文，过一会儿再改字才再试
+      tools = { ...tools, math: engine }; preview = null; refresh(); later();
+    })();
   }
 
   // ── 公式预览：贴在公式下面 ──
@@ -234,7 +286,8 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
   function peek(): void {
     if (gone || composing || pressed) return;
     const { main } = view.state.selection, d = view.state.field(drawing);
-    if (!focused || !tools.math) { preview?.hide(); return; }
+    const shut = d.compiled.spans.some((s) => s.from <= main.to && s.to >= main.from && s.from !== d.bare && desk.can(s));   // 挨着的那一条没露原文，它自己就是排好的样子
+    if (!focused || !tools.math || shut) { preview?.hide(); shownAt = -1; return; }
     preview ??= createMathPreview(card, { math: tools.math, mathError: deps.mathError, room: hooks.room, onGrown: () => { place(); follow(); } });
     const inside = main.empty && d.compiled.spans.some((s) => s.kind === "box" && s.box.type === "math" && s.from === main.head) ? 1 : 0;   // 停在公式最前面也算：这时它已经露着原文了
     const here = preview.update(d.source, main.from + inside, main.to + inside, d.compiled);
@@ -262,7 +315,7 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
     EditorView.contentAttributes.of(() => ({ ...EDITABLE_ATTRS, "aria-label": hooks.label, ...(quiet ? { inputmode: "none" } : {}) })),
     EditorView.clipboardInputFilter.of((text) => text.replace(/\r\n?/g, "\n")),
     EditorView.scrollHandler.of(() => { follow(); return true; }),
-    EditorView.updateListener.of(changed),
+    EditorView.updateListener.of(changed), desk.extension,
     EditorView.domEventHandlers({
       pointerdown: down, mousedown: press, click: open,
       auxclick: (e) => !!anchorOf(e),
@@ -299,8 +352,9 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
       move: (dir) => strike(dir < 0 ? "ArrowLeft" : "ArrowRight"),
       composed: composedText,
     },
-    focus: () => view.focus(),
-    reset: (text, caret) => { composing = false; preview?.forget(); view.setState(create(text, caret)); later(); if (!asked4math && hasMath(compiledNow(view.state).spans)) void loadMath(); },
+    formula: desk.desk,
+    focus: () => { if (!desk.focus()) view.focus(); },
+    reset: (text, caret) => { desk.shut(true); composing = false; preview?.forget(); view.setState(create(text, caret)); later(); desk.land(); if (!asked4math && hasMath(compiledNow(view.state).spans)) void loadMath(); },
     adopt: (text, { anchor, head }) => {
       const edit = diffEdit(view.state.doc.toString(), text);
       view.dispatch({ ...(edit ? { changes: { from: edit.at, to: edit.at + edit.del, insert: edit.ins } } : {}), selection: { anchor: clamp(anchor, text), head: clamp(head, text) }, annotations: [external.of(true), isolateHistory.of("full")] });
@@ -309,20 +363,23 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
       const { main } = view.state.selection, size = view.state.doc.length;
       if (main.anchor !== anchor || main.head !== head) view.dispatch({ selection: { anchor: Math.min(anchor, size), head: Math.min(head, size) }, annotations: external.of(true) });
     },
-    freeze: (on) => { if (on !== frozen) { frozen = on; view.dispatch({ effects: readOnly.reconfigure(EditorState.readOnly.of(on)) }); } },
+    freeze: (on) => { if (on === frozen) return; if (on) desk.close(); frozen = on; view.dispatch({ effects: readOnly.reconfigure(EditorState.readOnly.of(on)) }); desk.land(); },
     renew: (next) => {
+      desk.close();   // 正在改的那一条照旧的尺寸排着：收掉，照新的画
       const old = rows;
       layout = next; rows = next.rows ? new Rows(next, next.rows) : null; tools = { ...tools, rows };
       host.classList.toggle("md-rows", !!rows); rows?.attach(view); refresh(); old?.destroy(); view.requestMeasure();
     },
     caretRow: () => {
+      const bar = desk.field()?.caretRect();
+      if (bar) { const middle = (bar.top + bar.bottom) / 2, half = Math.max(layout.lineHeight, bar.height) / 2; return { top: middle - half, bottom: middle + half, below: null }; }
       const { main } = view.state.selection, at = view.coordsAtPos(main.head, main.assoc || 1);
       if (!at) return null;
       const middle = (at.top + at.bottom) / 2, half = Math.max(layout.lineHeight, at.bottom - at.top) / 2;
       return { top: middle - half, bottom: middle + half, below: card.hidden ? null : card.getBoundingClientRect().bottom };
     },
     destroy: () => {
-      gone = true; clearTimeout(timers.composed); clearTimeout(timers.preview); preview?.forget(); card.remove();
+      desk.destroy(); gone = true; clearTimeout(timers.composed); clearTimeout(timers.preview); preview?.forget(); card.remove();
       for (const type of ["pointerup", "pointercancel", "dragend", "blur"]) win.removeEventListener(type, up);
       rows?.destroy(); view.destroy();
     },

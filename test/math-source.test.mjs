@@ -2,7 +2,7 @@
 import { describe, it, eq, assert } from "./runner.mjs";
 import { compile } from "../src/markdown/compile.ts";
 import { formulas } from "../src/markdown/math-at.ts";
-import { mathSource } from "../src/markdown/math-source.ts";
+import { blankSource, mathSource } from "../src/markdown/math-source.ts";
 import { apply, open, stops, texOf } from "../src/formula/edit.ts";
 import { act, formulas as randomFormulas, random } from "./formula-random.mjs";
 
@@ -96,5 +96,43 @@ describe("公式写回原文", () => {
       }
     }
     assert(wrote > 1500 && refused < wrote * 0.08, `wrote ${wrote}, refused ${refused}`);
+  });
+});
+
+// 「|」= 光标。新开一条空公式，写上 tex 之后的原文；插不了 = null。加于第 4 刀（会话 wxhw-kb4）
+const insert = (marked, tex, display = false) => {
+  const at = marked.indexOf("|"), text = marked.slice(0, at) + marked.slice(at + 1), m = blankSource(text, at, display);
+  if (!m) return null;
+  eq(patch(m.source, m.write("")), text, "什么都没写就走开");
+  const e = m.write(tex);
+  return e && patch(m.source, e);
+};
+describe("新开一条空公式", () => {
+  it("夹在字里、行首行尾、标题、列表、引用、粗体里", () => {
+    eq(insert("设数列|满足", "a_n"), "设数列$a_n$满足"); eq(insert("|甲", "x"), "$x$甲"); eq(insert("甲|", "x"), "甲$x$"); eq(insert("|", "x"), "$x$");
+    eq(insert("# 题|", "x"), "# 题$x$"); eq(insert("- |", "x"), "- $x$"); eq(insert("> 甲|\n> 乙", "x"), "> 甲$x$\n> 乙"); eq(insert("**粗|体**", "x"), "**粗$x$体**");
+  });
+  it("独立公式：空行上独占一行，有字就夹在字里", () => {
+    eq(insert("甲\n|\n乙", "x", true), "甲\n$$x$$\n乙"); eq(insert("> |", "x", true), "> $$x$$"); eq(insert("甲|乙", "x", true), "甲$$x$$乙");
+    const block = (marked) => { const at = marked.indexOf("|"); return blankSource(marked.replace("|", ""), at, true).block; };
+    eq(block("甲\n|\n乙"), true); eq(block("甲|乙"), false);
+  });
+  it("$ 在那里关不上（后面跟着数字、挨着别的 $）：换成 \\( \\)", () => { eq(insert("第|5 章", "x"), "第\\(x\\)5 章"); eq(insert("$a$| $b$", "x"), "$a$\\(x\\) $b$"); eq(insert("$a$|$b$", "x"), null, "插了会让后面那个 $b$ 变成公式"); });
+  it("代码、网址、公式里面插不了", () => { for (const t of ["`a|b`", "```\n|\n```", "$a|b$", "$$\na|\n$$", "[甲](http://a|.b)", "<http://a|.b>"]) eq(insert(t, "x"), null, t); });
+  it("随便插在哪：别的字一个不动，别的公式一条不变", () => {
+    const rnd = random(31), BITS = ["甲", "乙 ", "$x$", "$", "\\(", "\\)", "$$", "\n", "\n\n", "- ", "> ", "**", "`", "5", "a", "| ", "\\", "[", "](u)"];
+    let made = 0;
+    for (let i = 0; i < 1500; i++) {
+      const text = Array.from({ length: 1 + Math.floor(rnd() * 9) }, () => BITS[Math.floor(rnd() * BITS.length)]).join(""), at = Math.floor(rnd() * (text.length + 1)), display = rnd() < 0.4, m = blankSource(text, at, display);
+      if (!m) continue;
+      made++;
+      eq(patch(m.source, m.write("")), text);
+      const e = m.write("n+1");
+      if (!e) continue;
+      const next = patch(m.source, e), cut = next.length - (text.length - at), list = all(next).map((s) => s.box.tex), own = all(next).find((s) => s.from <= at && at < s.to);
+      eq(next.slice(0, at) + next.slice(cut), text); eq(own?.box.tex, "n+1", JSON.stringify(next));
+      list.splice(list.indexOf("n+1"), 1); eq(list.join(" "), all(text).map((s) => s.box.tex).join(" "), JSON.stringify([text, next]));
+    }
+    assert(made > 700, `made ${made}`);
   });
 });

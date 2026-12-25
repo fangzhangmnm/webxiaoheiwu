@@ -1,4 +1,5 @@
 import type { Field } from "../input/field.ts";
+import { type FormulaDesk } from "./edit-formula.ts";
 import { type FinishedPage, type Layout, type ViewDeps } from "./view.ts";
 /** 选区：从哪选到哪（head = 光标）。 */
 export interface Caret {
@@ -19,12 +20,15 @@ export interface EditHooks {
     onFollow(): void;
     /** 公式预览最高能到多少（px）。 */
     room(): number;
+    /** 公式开始在排好的样子上改了：给输入管线的那一面；改完了 = null。叫的时候还没给焦点。 */
+    onFormula(face: Field | null): void;
     /** 给读屏的名字。 */
     label: string;
 }
 export interface EditingPage extends FinishedPage {
     /** 给输入管线的那一面。一直是同一个。 */
     field: Field;
+    formula: FormulaDesk;
     /** 换成另一份字：换页、云端换过、重载。撤销清掉。 */
     reset(text: string, caret: Caret): void;
     /** 同一份字被别处改了一截（规整标点、拖进来的字）：跟上，能撤销。 */

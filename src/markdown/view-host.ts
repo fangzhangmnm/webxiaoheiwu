@@ -11,6 +11,7 @@ import { registerField, type Field } from "../input/field.ts";
 import { replaceRange } from "../text-edit.ts";
 import { loadKatex, loadView } from "./packages.ts";
 import type { Caret, EditingPage, Splice } from "./edit.ts";
+import type { FormulaDesk } from "./edit-formula.ts";
 import type { FinishedPage, Layout, PageImage, ViewDeps } from "./view.ts";
 
 export interface MarkdownDisplayDeps {
@@ -51,6 +52,12 @@ export interface MarkdownDisplay {
   focused(): boolean;
   /** 编辑面给输入管线的那一面；没在显示编辑面 = null。 */
   field(): Field | null;
+  /** f 是不是正文：编辑面那一面，或者里面正在排好的样子上改的那条公式。 */
+  owns(f: Field): boolean;
+  /** 公式在排好的样子上改（插入、进去、键面的每个键）。没在显示编辑面 = null。 */
+  formula(): FormulaDesk | null;
+  /** 光标走到公式上，是在排好的样子上改，还是露 LaTeX（缺省）。换一页照旧。 */
+  enableFormula(on: boolean): void;
   /** 焦点给成品 / 编辑面。编辑面的光标 = 正文框现在记着的选区。 */
   focus(options?: FocusOptions): void;
   /** 编辑面里光标那一行（视口坐标）；below = 底下那块公式预览的下沿。没在显示编辑面 = null。 */
@@ -71,6 +78,8 @@ export function createMarkdownDisplay(d: MarkdownDisplayDeps): MarkdownDisplay {
   let splicing = false;   // 正文框这一下的改动是编辑面写回去的
   let mirrored = "";      // 编辑面和正文框上一次对上的字
   let wrote = false;      // 编辑面写回过：正文框自己的撤销栈已经接不上了
+  let formulaOn = false;
+  let formulaFace: Field | null = null;   // 正在改的那条公式给输入管线的那一面
   let composing = false;  // 正文框里系统输入法正在组字：这时候换掉它，组着的字会断
   editor.addEventListener("compositionstart", () => { composing = true; });
   for (const type of ["compositionend", "blur"]) editor.addEventListener(type, () => { composing = false; });
@@ -136,6 +145,7 @@ export function createMarkdownDisplay(d: MarkdownDisplayDeps): MarkdownDisplay {
     }
     try { editor.setSelectionRange(Math.min(anchor, head), Math.max(anchor, head), head < anchor ? "backward" : "forward"); } catch { /* ignore */ }
   }
+  function onFormula(face: Field | null): void { formulaFace = face; if (face) registerField(face); }
   editor.addEventListener("input", () => {
     const page = live();
     if (!page || splicing) return;
@@ -188,7 +198,7 @@ export function createMarkdownDisplay(d: MarkdownDisplayDeps): MarkdownDisplay {
             if (made.kind === "image") pictures.set(src, made);
             return made;
           },
-        }, d.layout(), { onChange, onFollow: d.onFollow, room: d.room, label: d.label }, stale);
+        }, d.layout(), { onChange, onFollow: d.onFollow, room: d.room, onFormula, label: d.label }, stale);
         fresh = page && { edit: true, page };
       } else {
         const page = await view.renderFinished(holder, next.text, { ...deps, image: (src) => d.image(src, keep) }, d.layout(), stale);
@@ -201,7 +211,7 @@ export function createMarkdownDisplay(d: MarkdownDisplayDeps): MarkdownDisplay {
       drop();
       up = fresh; mirrored = read; urls = made?.urls ?? own;
       for (const [src, image] of made?.pictures ?? []) pictures.set(src, image);
-      if (fresh.edit) registerField(fresh.page.field);
+      if (fresh.edit) { registerField(fresh.page.field); fresh.page.formula.enable(formulaOn); }
       host.replaceChildren(holder); mode(next.edit ? "editing" : "finished"); d.onSwitched();
       if (focus) up.page.focus({ preventScroll: true });
       sync();   // 画的这一会儿里又变了的（字、只读），对上
@@ -239,6 +249,9 @@ export function createMarkdownDisplay(d: MarkdownDisplayDeps): MarkdownDisplay {
     editing: () => !!up?.edit && !host.hidden,
     focused: () => !!up?.edit && has(host),
     field: () => live()?.field ?? null,
+    owns: (f) => f === live()?.field || f === formulaFace,
+    formula: () => live()?.formula ?? null,
+    enableFormula: (on) => { formulaOn = on; live()?.formula.enable(on); },
     focus: (options) => { live()?.select(caretNow()); up?.page.focus(options); },
     caretRow: () => live()?.caretRow() ?? null,
   };

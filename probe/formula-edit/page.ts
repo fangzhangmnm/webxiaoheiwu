@@ -1,6 +1,6 @@
 // 公式编辑面的探针页：一段 Markdown 原文，其中一条公式换成编辑面，别的字照原文摆着。created 2026-12-24 by Claude Code（会话 wxhw-kb2；工单 keyboard 第 2 刀）
 //   只给 formula-edit.mjs 用，不进 app，也不是给人用的编辑器。
-import { stops, selection, texOf, type Action, type Caret } from "../../src/formula/edit.ts";
+import { stops, selection, texOf, type Action, type Caret, type FormulaState } from "../../src/formula/edit.ts";
 import { openField, type FormulaField } from "../../src/formula/field.ts";
 import { createFormulaKeyboard } from "../../src/formula/keyboard.ts";
 import { parse, type Row } from "../../src/formula/parse.ts";
@@ -11,15 +11,31 @@ import { mathSource } from "../../src/markdown/math-source.ts";
 
 const math = (window as unknown as { katex: MathEngine }).katex, paper = document.getElementById("paper")!;
 let text = "", field: FormulaField | null = null, log: string[] = [];
+/** 撤销归宿主：每次改字之前、之后的稿子和状态。 */
+interface Kept { text: string; state: FormulaState }
+let past: { before: Kept; after: Kept }[] = [], future: typeof past = [];
+const travel = (from: typeof past, to: typeof past, side: "before" | "after"): boolean => {
+  const turn = from.pop();
+  if (!turn) return false;
+  to.push(turn); text = turn[side].text;
+  return field!.restore(turn[side].state);
+};
 
 /** 第 n 条公式打开来改。接不了手 = false，整段照原文摆着。 */
 function open(source: string, n = 0, where: "start" | "end" | Caret = "end"): boolean {
   field?.destroy();
-  field = null; text = source; log = [];
+  field = null; text = source; log = []; past = []; future = [];
   const from = [...formulas(compile(source).spans)][n]?.from, m = from === undefined ? null : mathSource(source, from);
   field = m && openField(m.tex, where, {
     math, display: m.display,
-    write(tex) { const e = m.write(tex); if (e) text = source.slice(0, e.from) + e.insert + source.slice(e.to); return !!e; },
+    write(tex, next) {
+      const e = m.write(tex);
+      if (!e) return false;
+      const before = { text, state: field!.state };
+      text = source.slice(0, e.from) + e.insert + source.slice(e.to);
+      past.push({ before, after: { text, state: next } }); future = [];
+      return true;
+    },
     onChange: () => log.push("change"),
   });
   if (!m || !field) { paper.replaceChildren(source); return false; }
@@ -54,7 +70,7 @@ Object.assign(window, {
       row: ((e) => e && box(e.getBoundingClientRect()))(document.querySelector(".formula-row")), marks: [...document.querySelectorAll(".formula-picked")].map((e) => box(e.getBoundingClientRect())), holes: document.querySelectorAll(".formula-hole").length, el: box(f().el.getBoundingClientRect()), scroll: f().el.scrollLeft, log: log.length }),
     stops: () => stops(f().state.tex),
     press: (...actions: Action[]) => actions.map((a) => f().dispatch(a).did),
-    undo: () => f().undo(), redo: () => f().redo(), refresh: () => f().refresh(),
+    undo: () => travel(past, future, "before"), redo: () => travel(future, past, "after"), refresh: () => f().refresh(),
     place: (x: number, y: number) => { f().place(x, y); return f().state.caret; },
     /** 纸上每一处真能点到编辑面的地方，隔一个像素点一下：哪些停靠点点得到，各占几格。 */
     sweep(): Record<string, number> {
@@ -80,7 +96,7 @@ Object.assign(window, {
     /** 第 3 刀的键面接到这条公式上，钉在屏幕底下。 */
     keys() {
       const kb = createFormulaKeyboard({
-        state: () => f().state, onAction: (a) => { f().dispatch(a); }, onCommand: (c) => { if (c === "undo") f().undo(); },
+        state: () => f().state, onAction: (a) => { f().dispatch(a); }, onCommand: (c) => { if (c === "undo") travel(past, future, "before"); },
       });
       kb.el.style.cssText = "position: fixed; inset: auto 0 0"; document.body.append(kb.el);
       addEventListener("keydown", (e) => { kb.keydown(e); }); addEventListener("keyup", (e) => kb.keyup(e));

@@ -1,5 +1,6 @@
 import { type Field } from "../input/field.ts";
 import type { EditingPage } from "./edit.ts";
+import type { FormulaDesk } from "./edit-formula.ts";
 import type { Layout, PageImage, ViewDeps } from "./view.ts";
 export interface MarkdownDisplayDeps {
     /** 成品、编辑面都画在这里（正文框的兄弟）。 */
@@ -44,6 +45,12 @@ export interface MarkdownDisplay {
     focused(): boolean;
     /** 编辑面给输入管线的那一面；没在显示编辑面 = null。 */
     field(): Field | null;
+    /** f 是不是正文：编辑面那一面，或者里面正在排好的样子上改的那条公式。 */
+    owns(f: Field): boolean;
+    /** 公式在排好的样子上改（插入、进去、键面的每个键）。没在显示编辑面 = null。 */
+    formula(): FormulaDesk | null;
+    /** 光标走到公式上，是在排好的样子上改，还是露 LaTeX（缺省）。换一页照旧。 */
+    enableFormula(on: boolean): void;
     /** 焦点给成品 / 编辑面。编辑面的光标 = 正文框现在记着的选区。 */
     focus(options?: FocusOptions): void;
     /** 编辑面里光标那一行（视口坐标）；below = 底下那块公式预览的下沿。没在显示编辑面 = null。 */

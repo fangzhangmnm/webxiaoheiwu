@@ -2032,8 +2032,8 @@ function applyQuoteStyle(v: "curly" | "corner"): void { ime.quoteStyle = v; setQ
 /** 系统输入法下打字时自动规整（v2.3.58，user 2026-10-23「引号正则之类的有一个总体的开关，以后别的正则也一起控制。只有在用系统输入法的时候才有这个选项」）：跟人走（synced prefs），缺省开。 */
 const autoTidyPref = (): boolean => prefs.getItem<boolean>("autoTidy") !== false;
 let voiceMode = false;   // 语音模式 = 上一次输入来自语音、之后没敲过实体键——只有纯鼠标/手柄口述的人看得到退格钮（user 2026-09-04「纯鼠标语音模式可能需要一个退格键」）
-/** 这个框就是正文：照原文写的那个，或者所见即所得。 */
-const isBody = (f: Field | null): boolean => !!f && (f.el === editorEl || f === mdPage?.field());
+/** 这个框就是正文：照原文写的那个，或者所见即所得（连同里面正在改的公式）。 */
+const isBody = (f: Field | null): boolean => !!f && (f.el === editorEl || !!mdPage?.owns(f));
 const input = createInputPipeline({
   ime,
   canEdit: (f) => (isBody(f) || f.el === advInput ? canEditNow() : true),   // 对话框写的就是正文：同一把锁
@@ -2253,6 +2253,8 @@ voiceBackspaceButton.addEventListener("pointerdown", (e) => {
 });
 for (const ev of ["pointerup", "pointercancel", "pointerleave"]) voiceBackspaceButton.addEventListener(ev, stopBsRepeat);
 micButton.addEventListener("click", () => toggleMic());
+/** 语音从正文的光标起录：对话框开着时先把框里的光标写回正文；正在改公式就先回正文，说的话落在公式后面。 */
+function voiceToBody(): void { adv?.pushCaret(); mdPage?.formula()?.leave(); }
 /** 话筒：开 / 停口述（纸面悬浮钮与手机键盘的话筒键共用）。没包 = 下载 sheet。 */
 function toggleMic(): void {
   void (async () => {
@@ -2264,7 +2266,7 @@ function toggleMic(): void {
     if (!ready) { await offerVoicePack(); return; }
     if (ime.isComposing()) { ime.resetComposition(); renderImeState(); }
     focusWriting();
-    adv?.pushCaret();   // 语音从正文的光标起录：对话框开着时先把框里的光标写回正文
+    voiceToBody();
     backend.toggle(pickSpeechLang());
   })();
 }
@@ -2297,7 +2299,7 @@ function onPttKeydown(event: KeyboardEvent): void {
   if (known === undefined) { void asr.status(slug).catch(() => { /* 下次再判 */ }); return; }
   if (known === false) { if (pttIsToggle()) setStatus(t("voice.pack.missingHint")); else pttArmedNoPack = true; return; }
   pttBackend = backend; pttCommitted = pttIsToggle();   // 切换式没有 250ms 门：按了就是要说
-  adv?.pushCaret();   // 语音从正文的光标起录：对话框开着时先把框里的光标写回正文
+  voiceToBody();
   void backend.start(pickSpeechLang());
   if (pttIsToggle()) { if (pttBackend.state === "recording") onVoiceState("recording"); }
   else pttTimer = setTimeout(() => { pttTimer = null; pttCommitted = true; if (pttBackend?.state === "recording") onVoiceState("recording"); }, PTT_HOLD_MS);
@@ -3131,4 +3133,4 @@ window.addEventListener("unhandledrejection", (event) => {
 void boot();
 
 // 供 boot smoke / 调试台探针（非 API）
-(window as unknown as { __xhw?: unknown }).__xhw = { gateTune, focusWriting, encDict, rimeEncDict, encContainer: ENC_CONTAINER, exportSheet: exportSheetFlow, importDropped: importDroppedFiles, gate, cloudOnline, newProject: newProjectFlow, liftDraft: liftDraftToBook, looksEncrypted: (b: Blob | Uint8Array) => appEncryption.looksEncryptedContainer(b), version: APP_VERSION, fontReady, setExportFont, exportFontPref, editorFontPref, setPartCover, partCoverOf, setExportEmbed, exportEmbedPref, editor, drawer, project, reference: refHost, sidebar: edgeSidebar, setSidebar, sidebarOpen, openAny, copyPage: copyCurrentPage, exportLongImage: renderLongImageFiles, exportPdf: renderPdfFile, exportTxt: renderTxtFile, renderPageKin, openLocalBook: openLocalHome, exportBranchFlow, store: requireStore, hasVerifier, parseDocName, choice: openChoiceSheet, confirm: openConfirmSheet, asr, models: MODELS, factoryReset, changePassword: changePasswordFlow, verifyDocPassword, forgetFilePassword, deleteFolder, snapshotFolders, ime, setImeEnabled, voiceBackspace: deleteBeforeCaret, lockNow: lockCryptoNow, isUnlocked, remember: { until: rememberedUntil, forget: forgetRemembered }, smartSave, idle, resumeSync, setPassword: setCurrentPassword, newDraft: openNewDraft, setVoiceMode: (on: boolean) => { voiceMode = on; renderMicVisibility(); }, recoverEditorFocus, followCaret, pip: () => pip, shieldDocument };
+(window as unknown as { __xhw?: unknown }).__xhw = { gateTune, focusWriting, encDict, rimeEncDict, encContainer: ENC_CONTAINER, exportSheet: exportSheetFlow, importDropped: importDroppedFiles, gate, cloudOnline, newProject: newProjectFlow, liftDraft: liftDraftToBook, looksEncrypted: (b: Blob | Uint8Array) => appEncryption.looksEncryptedContainer(b), version: APP_VERSION, fontReady, setExportFont, exportFontPref, editorFontPref, setPartCover, partCoverOf, setExportEmbed, exportEmbedPref, editor, drawer, project, reference: refHost, sidebar: edgeSidebar, setSidebar, sidebarOpen, openAny, copyPage: copyCurrentPage, exportLongImage: renderLongImageFiles, exportPdf: renderPdfFile, exportTxt: renderTxtFile, renderPageKin, openLocalBook: openLocalHome, exportBranchFlow, store: requireStore, hasVerifier, parseDocName, choice: openChoiceSheet, confirm: openConfirmSheet, asr, models: MODELS, factoryReset, changePassword: changePasswordFlow, verifyDocPassword, forgetFilePassword, deleteFolder, snapshotFolders, ime, setImeEnabled, voiceBackspace: deleteBeforeCaret, lockNow: lockCryptoNow, isUnlocked, remember: { until: rememberedUntil, forget: forgetRemembered }, smartSave, idle, resumeSync, setPassword: setCurrentPassword, newDraft: openNewDraft, setVoiceMode: (on: boolean) => { voiceMode = on; renderMicVisibility(); }, recoverEditorFocus, followCaret, pip: () => pip, shieldDocument, formula: { enable: (on: boolean) => mdPage?.enableFormula(on), desk: () => mdPage?.formula() ?? null } };

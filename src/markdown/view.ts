@@ -13,6 +13,7 @@
 //     · 关着 = 各按自己的高度排，Rows 不建。
 //   滚动不归它：滚的是外面那张纸，CodeMirror 自己认得出外面的滚动容器，只画看得见的那一截。
 //   编辑时（第 7 刀）：光标在哪个东西里，那个东西就不藏、不换，露出原文（decorate 的 reveal）；别的照成品画。
+//   在排好的公式上直接改（keyboard 工单第 4 刀，edit-formula.ts）：接得了手的公式光标碰到也不露原文（reveal.sealed）；正在改的那一条整条换成编辑面自己的 DOM（seat），外面那一层和成品同一个搭法，字才不挪。
 import { EditorState, type Range as Placed } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, keymap } from "@codemirror/view";
 import { selectAll } from "@codemirror/commands";
@@ -231,6 +232,8 @@ function sealEnds(node: HTMLElement): void {
   };
   seal(pieces[0], "before"); seal(pieces.at(-1), "after");
 }
+/** 行内公式排好之后还要做的：撑行的占位、头尾粘住标点。 */
+export function dressInline(node: HTMLElement, rows: Rows | null): void { if (rows) giveRoom(node); sealEnds(node); }
 function mathNode(ink: Ink, span: Span, box: Extract<Box, { type: "math" }>): HTMLElement {
   const node = el(box.block ? "div" : "span", box.block ? "md-math-block" : "md-math");
   const { math, rows, deps } = ink.tools, raw = (): HTMLElement => el("span", "md-raw", ink.source.slice(span.from, span.to));
@@ -240,8 +243,7 @@ function mathNode(ink: Ink, span: Span, box: Extract<Box, { type: "math" }>): HT
     node.classList.add("is-wrong");
     node.replaceChildren(raw(), el(box.block ? "div" : "span", "md-why", deps.mathError(why)));
   } else if (!box.block) {
-    if (rows) giveRoom(node);
-    sealEnds(node);
+    dressInline(node, rows);
   }
   return node;
 }
@@ -335,12 +337,32 @@ function keepTogether(source: string, s: Span): Placed<Decoration>[] {
   return from < s.from || to > s.to ? [Decoration.mark({ class: "md-keep", inclusive: true }).range(from, to)] : [];
 }
 
+/** 一块的外框：左边让出引用、列表的缩进，画上它们的记号。 */
+function frame(line: Line, editing: boolean): HTMLElement {
+  const root = el("div", "md-block"), indent = indentOf(line);
+  if (indent) { root.style.marginLeft = ems(indent); root.append(prefix(line, null, editing)); }
+  return root;
+}
+/** 正在排好的样子上改的那一条公式。from = 它在原文里的起点；empty = 稿子里现在没有它（还没写、删空了），画在 from 那里。 */
+export interface Seat { from: number; empty: boolean; block: boolean; widget: SeatWidget }
+/** 编辑面坐的地方。一直是同一块 DOM：CodeMirror 重画多少次都不换，焦点和光标才留得住。里面的事件都归编辑面。 */
+export class SeatWidget extends WidgetType {
+  readonly root: HTMLElement;
+  /** line = 独占一行的公式在哪一行（要它的缩进和记号）；夹在字里的 = null。 */
+  constructor(line: Line | null, field: HTMLElement) { super(); this.root = line ? frame(line, true) : el("span", "md-math"); this.root.append(field); }
+  override eq(other: SeatWidget): boolean { return other === this; }
+  toDOM(): HTMLElement { return this.root; }
+  override ignoreEvent(): boolean { return true; }
+}
+
 /** 编辑时哪些东西露原文：看光标（选区的两头）在不在里面。成品里没有这一项，什么都不露。 */
 export interface Reveal {
   /** 挨着边也算（写完 **字** 停在后面，还露着）。 */
   touches(r: Range): boolean;
   /** 光标停在它后面不算：行首的前缀用。一般写字、按 Home 都停在那里，一露一收整行字会左右跳。 */
   enters(r: Range): boolean;
+  /** 这条公式在排好的样子上改，光标碰到也不露。 */
+  sealed(s: Span): boolean;
 }
 const blockOf = (mine: readonly Span[]): (Span & { kind: "box" }) | undefined => mine.find((s): s is Span & { kind: "box" } => s.kind === "box" && (s.box.type === "table" || (s.box.type === "math" && s.box.block)));
 
@@ -348,12 +370,13 @@ const blockOf = (mine: readonly Span[]): (Span & { kind: "box" }) | undefined =>
 export interface Places { blocks: Range[]; prefixes: Range[] }
 
 /** 去向 → 装饰。 */
-export function decorate(ink: Ink, { lines, spans }: Compiled, { lineHeight }: Layout, reveal: Reveal | null = null, places: Places | null = null): Placed<Decoration>[] {
+export function decorate(ink: Ink, { lines, spans }: Compiled, { lineHeight }: Layout, reveal: Reveal | null = null, places: Places | null = null, seat: Seat | null = null): Placed<Decoration>[] {
   const { source } = ink, { rows, editing } = ink.tools;
   const out: Placed<Decoration>[] = [];
   const key = (kind: string, span: Range & { attrs?: Attr[]; href?: string }): string => `${kind}\u0000${source.slice(span.from, span.to)}\u0000${span.attrs ?? ""}\u0000${span.href ?? ""}`;
   let next = 0;   // 下一个还没画的 span
   const pictures = new Set(spans.filter(isPicture).map((s) => source.lastIndexOf("\n", s.from - 1) + 1));   // 独占一行的图在哪几行（记行首的位置）
+  const seated = (s: Span): boolean => !!seat && !seat.empty && s.from === seat.from && s.kind === "box" && s.box.type === "math";
   const standsAlone = (line: Line | undefined): boolean => !!line && (ALONE.includes(line.role.type) || pictures.has(line.from));
   for (let l = 0; l < lines.length; l++) {
     const line = lines[l]!, mine: Span[] = [];
@@ -367,7 +390,8 @@ export function decorate(ink: Ink, { lines, spans }: Compiled, { lineHeight }: L
       const end = lines[l]!.to, guess = box.type === "table" ? (box.rows.length + 1) * lineHeight * (rows ? 1 : 1.1) : lineHeight * (rows ? 2 : 2.4);
       while (next < spans.length && spans[next]!.from <= end) next++;
       const whole = { from: line.from, to: end };
-      if (reveal?.touches(whole)) {   // 光标在里面：几行原文，连行首的前缀
+      if (seated(block)) { places?.blocks.push(whole); out.push(Decoration.replace({ block: true, widget: seat!.widget }).range(line.from, end)); continue; }
+      if (reveal?.touches(whole) && !reveal.sealed(block)) {   // 光标在里面：几行原文，连行首的前缀
         for (const at of lines.slice(top, l + 1)) {
           out.push(Decoration.line({ class: "md-source" }).range(at.from));
           if (at.to > at.from) out.push(TEXT.range(at.from, at.to));
@@ -376,8 +400,7 @@ export function decorate(ink: Ink, { lines, spans }: Compiled, { lineHeight }: L
       }
       places?.blocks.push(whole);
       out.push(Decoration.replace({ block: true, widget: new Drawn(ink, `${key(box.type, whole)}${JSON.stringify(line.in)}`, () => {
-        const root = el("div", "md-block"), indent = indentOf(line);
-        if (indent) { root.style.marginLeft = ems(indent); root.append(prefix(line, null, editing)); }
+        const root = frame(line, editing);
         const inner = box.type === "table" ? tableNode(ink, box, line.from) : mathNode(ink, block, box as Extract<Box, { type: "math" }>);
         if (box.type === "math") root.dataset.at = String(block.from - line.from + /^\S{2}\s*/.exec(source.slice(block.from, block.to))![0].length);   // 编辑时点公式：光标到定界符后面
         root.append(inner);
@@ -385,6 +408,12 @@ export function decorate(ink: Ink, { lines, spans }: Compiled, { lineHeight }: L
         return root;
       }, guess) }).range(line.from, end));
       continue;
+    }
+
+    // 正在改的那一条现在是空的：独占一行的占着这一行，夹在字里的在它的位置上留一处
+    if (seat?.empty && seat.from >= line.from && seat.from <= line.to) {
+      if (seat.block) { out.push(Decoration.replace({ block: true, widget: seat.widget }).range(line.from, line.to)); continue; }
+      out.push(Decoration.widget({ side: 1, widget: seat.widget }).range(seat.from));
     }
 
     // 任务列表的方框挪到圆点的位置：原文里的 [ ] 和后面那一格不再占地方
@@ -396,7 +425,7 @@ export function decorate(ink: Ink, { lines, spans }: Compiled, { lineHeight }: L
     if (lead.length && !bare) places?.prefixes.push(...lead);
 
     const role = line.role, classes: string[] = [];
-    const ruled = role.type === "rule" ? mine.find((s) => s.kind === "box" && s.box.type === "rule") : undefined, open = (s: Span): boolean => !!reveal?.touches(s.kind === "hide" ? s.of : s);
+    const ruled = role.type === "rule" ? mine.find((s) => s.kind === "box" && s.box.type === "rule") : undefined, open = (s: Span): boolean => !!reveal?.touches(s.kind === "hide" ? s.of : s) && !reveal.sealed(s);
     if (!editing && role.type === "blank" && (standsAlone(lines[l - 1]) || standsAlone(lines[l + 1]))) classes.push("md-gap");   // 编辑时空行都是整行：光标要待得住
     if (role.type === "heading") classes.push("md-heading", `md-h${role.level}`);
     if (role.type === "rule" && !(ruled && open(ruled))) classes.push("md-rule");
@@ -425,6 +454,7 @@ export function decorate(ink: Ink, { lines, spans }: Compiled, { lineHeight }: L
         const lang = s.mark === "fence" && role.type === "code" && role.part === "open" ? role.lang : "";
         out.push((lang ? swap(ink, `lang ${lang}`, () => el("span", "md-lang", lang)) : GONE).range(s.from, s.to));
       } else if (s.kind === "box") {
+        if (seated(s)) { out.push(Decoration.replace({ widget: seat!.widget }).range(s.from, s.to), ...keepTogether(source, s)); continue; }
         if (open(s)) {
           out.push(Decoration.mark({ class: s.box.type === "math" ? "md-tex" : "md-mark" }).range(s.from, s.to));
           if (isPicture(s)) out.push(Decoration.widget({ side: 1, block: true, widget: new Drawn(ink, key("picture below", s), () => { const root = el("div", "md-block md-picture"); root.append(inlineBox(ink, s)); return root; }) }).range(line.to));   // 图留在原文下面，光标经过时整页不会跳一大截

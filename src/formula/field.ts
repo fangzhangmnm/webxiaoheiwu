@@ -1,7 +1,8 @@
 // 排好的式子当编辑面：点一下放光标，拖着选一段，动作改原文，马上重新排好。created 2026-12-24 by Claude Code（会话 wxhw-kb2；工单 ai-docs/workorders/keyboard.md 第 2 刀）
-//   规矩都在 edit.ts，哪个字归谁在 dress.ts，位置在 measure.ts；这里只有画面、手势和撤回。样式在 styles.css「公式编辑面」。
+//   规矩都在 edit.ts，哪个字归谁在 dress.ts，位置在 measure.ts；这里只有画面和手势。样式在 styles.css「公式编辑面」。
 //   打开编辑，字一个都不挪：公式照成品那样排在原来的地方，光标和底色从一个不占地方的锚点画出去。所以先换上编辑面、再拿刚才点的坐标叫 place，落点是准的。
-//   不接键盘、不碰剪贴板、不认得稿纸：键面发 dispatch，稿子由 write 写回去（markdown/math-source.ts）。
+//   不接键盘、不碰剪贴板、不认得稿纸：键面发 dispatch，稿子由 write 写回去（markdown/math-source.ts）。稿纸里的宿主 = markdown/edit-formula.ts。
+//   撤销也归宿主（第 4 刀起）：一篇稿子只有一条撤销，这里不另记。宿主记下每次 write 前后的状态，撤的时候用 restore 画回去。
 //   接手的条件：原文读得准、KaTeX 画得出、画出来的每个字都认得是哪一项的。差一样 openField 就是 null，调用方用原文改。
 //   编辑到一半哪一下会弄得接不了手（粘进来一个 KaTeX 不认得的命令、稿子写不进去），那一下就不做：did = "refused"，状态、画面、稿子都不动。
 import { drawMath, type MathEngine } from "../markdown/math-render.ts";
@@ -13,25 +14,28 @@ export interface FieldDeps {
   math: MathEngine;
   /** 用独立公式的大样式。 */
   display: boolean;
-  /** 稿子里这条公式该是 tex（没填的空位已经去掉）。写不进去 = false。 */
-  write(tex: string): boolean;
+  /** 稿子里这条公式该是 tex（没填的空位已经去掉）；next = 写成之后编辑面的状态，这时 field.state 还是写之前的。写不进去 = false。 */
+  write(tex: string, next: FormulaState): boolean;
+  /** 每次重新排好、装进画面之前叫一次：宿主那边对排好的字还要做的事（行内公式的占位，markdown/view.ts）。只许包一层，不许换掉 KaTeX 的节点。 */
+  arrange?(ink: HTMLElement): void;
   /** 光标、选区或者字变了，已经画好。 */
   onChange?(): void;
 }
 export interface FormulaField {
+  /** 能拿焦点（tabindex），拿不拿归宿主。 */
   readonly el: HTMLElement;
   readonly state: FormulaState;
   /** 键面的每个键都走这里。"leave" 由调用方接着把光标放回正文；copy / cut 的字在 clip 里。 */
   dispatch(action: Action): Step;
-  /** 撤回一次改字，光标和选区回到那时候。没有可撤的 = false。 */
-  undo(): boolean;
-  redo(): boolean;
+  /** 画成以前的某个状态（宿主的撤销、重做：稿子已经由宿主改好了，这里不写）。画不出 = false，什么都没动。 */
+  restore(state: FormulaState): boolean;
   /** 光标放到屏幕上这一点（clientX / clientY）。extend = 从原来的光标选到这里。 */
   place(clientX: number, clientY: number, extend?: boolean): void;
   /** 光标现在在屏幕上哪里。 */
   caretRect(): DOMRect;
   /** 装进页面以后先叫一次，光标才画得出来。换了地方、前面的字变了（行内公式会换个地方折行）也要叫。纸变宽变窄、字体装好会自己来。 */
   refresh(): void;
+  /** 不再收手势，光标和底色收掉。排好的字留在原处，由宿主换掉。 */
   destroy(): void;
 }
 
@@ -47,8 +51,8 @@ export function openField(tex: string, where: "start" | "end" | Caret, deps: Fie
   const opened = open(tex, where);
   if (!opened) return null;
   const el = span(`formula-field${deps.display ? " is-display" : ""}`), anchor = span("formula-anchor", el), under = span("formula-under", anchor), bar = span("formula-caret", anchor);
-  let state = opened, layout: Layout | null = null;
-  const past: FormulaState[] = [], future: FormulaState[] = [];
+  el.tabIndex = -1;
+  let state = opened, layout: Layout | null = null, gone = false;
 
   /** 画成这样。接不了手 = null，什么都没动。 */
   function typeset(next: FormulaState): Drawn | null {
@@ -59,6 +63,7 @@ export function openField(tex: string, where: "start" | "end" | Caret, deps: Fie
     const root = ink.querySelector(".katex-html"), units = root && matchUp(root, tagged.querySelector(".katex-html")!, dressed.owners);
     if (!root || !units) return null;
     for (const { owner, node } of units) if (owner?.hole) node.classList.add("formula-hole");
+    deps.arrange?.(ink);
     return { dressed, ink, root, units };
   }
   const first = typeset(state);
@@ -67,7 +72,7 @@ export function openField(tex: string, where: "start" | "end" | Caret, deps: Fie
   el.append(drawn.ink);
 
   function paint(): void {
-    if (!el.isConnected) return;
+    if (gone || !el.isConnected) return;
     const at = layout = measure(drawn.dressed, drawn.units, drawn.root, anchor), { caret } = state, picked = selection(state), line = at.caret(caret);
     under.replaceChildren();
     const patch = (className: string, r: Rect): void => {
@@ -88,12 +93,12 @@ export function openField(tex: string, where: "start" | "end" | Caret, deps: Fie
     else if (left > el.scrollLeft + el.clientWidth - room) el.scrollLeft = left - el.clientWidth + room;
   }
 
-  /** 换成 next。画不出、写不进去 = false。 */
-  function become(next: FormulaState): boolean {
+  /** 换成 next。画不出、写不进去 = false。write = 连稿子一起改。 */
+  function become(next: FormulaState, write: boolean): boolean {
     const d = next.tex === state.tex && String(next.holes) === String(state.holes) ? drawn : typeset(next);
     if (!d) return false;
     const after = texOf(next);
-    if (after !== texOf(state) && !deps.write(after)) return false;
+    if (write && after !== texOf(state) && !deps.write(after, next)) return false;
     state = next;
     if (d !== drawn) { drawn.ink.replaceWith(d.ink); drawn = d; }
     paint();
@@ -102,19 +107,10 @@ export function openField(tex: string, where: "start" | "end" | Caret, deps: Fie
     return true;
   }
   function dispatch(action: Action): Step {
-    const before = state, step = apply(state, action);
+    const step = apply(state, action);
     if (step.state === state) return step;
-    if (!become(step.state)) return { state, did: "refused" };
-    if (step.did === "text") { past.push(before); future.length = 0; }
-    return step;
+    return become(step.state, true) ? step : { state, did: "refused" };
   }
-  const travel = (from: FormulaState[], to: FormulaState[]): boolean => {
-    const next = from.at(-1), here = state;
-    if (!next || !become(next)) return false;
-    from.pop();
-    to.push(here);
-    return true;
-  };
 
   function place(clientX: number, clientY: number, extend = false): void {
     if (!layout) paint();
@@ -134,14 +130,15 @@ export function openField(tex: string, where: "start" | "end" | Caret, deps: Fie
     return (picked ? layout.cover(picked) : [{ left: c.x, right: c.x, top: c.top, bottom: c.bottom }])
       .some((s) => x >= r.left + s.left - GRAB && x <= r.left + s.right + GRAB && y >= r.top + s.top - GRAB && y <= r.top + s.bottom + GRAB);
   };
-  el.addEventListener("pointerdown", (e) => {
+  const ears = new AbortController(), on = <K extends keyof HTMLElementEventMap>(type: K, then: (e: HTMLElementEventMap[K]) => void): void => el.addEventListener(type, then, { signal: ears.signal });
+  on("pointerdown", (e) => {
     if (press || (e.pointerType === "mouse" && e.button !== 0)) return;
     const touch = e.pointerType !== "mouse";
     press = { id: e.pointerId, x: e.clientX, y: e.clientY, touch, mode: "tap", scroll: el.scrollLeft };
     el.setPointerCapture(e.pointerId);
     if (!touch) place(e.clientX, e.clientY, e.shiftKey);
   });
-  el.addEventListener("pointermove", (e) => {
+  on("pointermove", (e) => {
     if (e.pointerId !== press?.id) return;
     if (press.mode === "tap") {
       if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < (press.touch ? SLOP : 2)) return;
@@ -151,23 +148,22 @@ export function openField(tex: string, where: "start" | "end" | Caret, deps: Fie
     if (press.mode === "pan") el.scrollLeft = press.scroll + press.x - e.clientX;
     else place(e.clientX, e.clientY, true);
   });
-  el.addEventListener("pointerup", (e) => {
+  on("pointerup", (e) => {
     if (e.pointerId !== press?.id) return;
     if (press.touch && press.mode === "tap") place(e.clientX, e.clientY, e.shiftKey);
     press = null;
   });
-  el.addEventListener("pointercancel", (e) => { if (e.pointerId === press?.id) press = null; });   // 页面滚走了
-  el.addEventListener("mousedown", (e) => e.preventDefault());   // 不抢焦点：键盘还开着
+  on("pointercancel", (e) => { if (e.pointerId === press?.id) press = null; });   // 页面滚走了
+  on("mousedown", (e) => e.preventDefault());   // 不抢焦点：键盘还开着
 
   const resized = new ResizeObserver(() => paint()), loaded = (): void => { forgetGlyphs(); paint(); };
   document.fonts.addEventListener("loadingdone", loaded);
   return {
     el, dispatch, place,
     get state() { return state; },
-    undo: () => travel(past, future),
-    redo: () => travel(future, past),
+    restore: (to) => become(to, false),
     caretRect: () => { if (!layout) paint(); return bar.getBoundingClientRect(); },
     refresh: () => { resized.disconnect(); if (el.parentElement) resized.observe(el.parentElement); paint(); reveal(); },
-    destroy: () => { resized.disconnect(); document.fonts.removeEventListener("loadingdone", loaded); el.remove(); },
+    destroy: () => { gone = true; ears.abort(); resized.disconnect(); document.fonts.removeEventListener("loadingdone", loaded); under.replaceChildren(); bar.hidden = true; },
   };
 }

@@ -63,10 +63,10 @@ describe("markdown 所见即所得里按回车", () => {
 const sources = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? sources(join(dir, e.name)) : e.name.endsWith(".ts") ? [join(dir, e.name)] : []));
 describe("markdown 的两个包用到才取", () => {
   const files = sources("src").map((path) => ({ path, text: readFileSync(path, "utf8") }));
-  it("CodeMirror 只有 src/markdown/ 的 view.ts、edit.ts 用；这两个和 bundle.ts 只在自己的包里互相引用，别处只当类型引用，进不了主包", () => {
-    const own = ["view.ts", "edit.ts", "bundle.ts"].map((f) => join("src", "markdown", f)), others = files.filter((f) => !own.includes(f.path));
-    eq(others.filter((f) => /from\s*"@codemirror\//.test(f.text)).map((f) => f.path).join(), "", "imports @codemirror outside view.ts / edit.ts");
-    const values = others.filter((f) => /^\s*(?:import|export)\s+(?!type\b)[^;]*from\s*"(?:[^"]*markdown\/|\.\/)(?:view|edit|bundle)\.ts"/m.test(f.text) && (/markdown\/(?:view|edit|bundle)\.ts"/.test(f.text) || f.path.startsWith(join("src", "markdown")))).map((f) => f.path);
+  it("CodeMirror 只有 src/markdown/ 的 view.ts、edit.ts、edit-formula.ts 用；这三个和 bundle.ts 只在自己的包里互相引用，别处只当类型引用，进不了主包", () => {
+    const own = ["view.ts", "edit.ts", "edit-formula.ts", "bundle.ts"].map((f) => join("src", "markdown", f)), others = files.filter((f) => !own.includes(f.path));
+    eq(others.filter((f) => /from\s*"@codemirror\//.test(f.text)).map((f) => f.path).join(), "", "imports @codemirror outside view.ts / edit.ts / edit-formula.ts");
+    const values = others.filter((f) => /^\s*(?:import|export)\s+(?!type\b)[^;]*from\s*"(?:[^"]*markdown\/|\.\/)(?:view|edit|edit-formula|bundle)\.ts"/m.test(f.text) && (/markdown\/(?:view|edit|edit-formula|bundle)\.ts"/.test(f.text) || f.path.startsWith(join("src", "markdown")))).map((f) => f.path);
     eq(values.join(), "", "value-imports the Markdown display package");
   });
   it("index.html 不直接带 KaTeX 和成品的包；离线壳都预缓存", () => {
@@ -114,7 +114,25 @@ describe("输入管线只认 Field", () => {
   it("所见即所得登记进来，在拿到焦点之前；它自己那个包不带第二份登记表", () => {
     const host = read("src/markdown/view-host.ts");
     assert(/registerField\(fresh\.page\.field\);[\s\S]{0,200}d\.onSwitched\(\);\s*if \(focus\)/.test(host), "register the surface, let the app set the input mode, then focus");
-    for (const f of ["view.ts", "edit.ts", "math-preview.ts", "bundle.ts"]) assert(!/^import (?!type\b)[^;]*\/input\//m.test(read(`src/markdown/${f}`)), `src/markdown/${f} must import src/input/ as types only`);
+    for (const f of ["view.ts", "edit.ts", "edit-formula.ts", "math-preview.ts", "bundle.ts"]) assert(!/^import (?!type\b)[^;]*\/input\//m.test(read(`src/markdown/${f}`)), `src/markdown/${f} must import src/input/ as types only`);
   });
   it("安卓上也走普通的 contenteditable：EditContext 的组字事件不到页面上来", () => assert(/\.EDIT_CONTEXT = false;/.test(read("src/markdown/edit.ts")), "EditorView.EDIT_CONTEXT must stay off"));
+});
+
+// 公式在排好的样子上改（工单 keyboard 第 4 刀，会话 wxhw-kb4）。真的点、打、撤销在 probe/md-formula。
+describe("所见即所得里改公式的接线", () => {
+  const read = (p) => readFileSync(p, "utf8"), desk = read("src/markdown/edit-formula.ts"), edit = read("src/markdown/edit.ts"), app = read("src/app.ts");
+  it("公式不自己往外写：改动只经编辑面的 dispatch，写回原文只经 math-source", () => {
+    assert(!/replaceRange|localStorage|indexedDB|\.value\s*=(?!=)/.test(desk), "edit-formula.ts must not write anywhere but the editor view");
+    assert(!/#editor|editorEl|HTMLTextAreaElement/.test(desk), "edit-formula.ts must not know about the textarea");
+  });
+  it("别处换了字、锁上、重排之前先收掉：重载、只读、换尺寸、拆掉", () => {
+    for (const [name, call] of [["reset", "desk\\.shut\\(true\\)"], ["freeze", "[^\\n]*desk\\.close\\(\\)"], ["renew", "\\s*desk\\.close\\(\\)"], ["destroy", "\\s*desk\\.destroy\\(\\)"]]) assert(new RegExp(`${name}: \\([^)]*\\) => \\{\\s*${call}`).test(edit), `${name}() must close the open formula first`);
+  });
+  it("公式里打的字算正文：同一把锁、同一套落盘；拿焦点之前登记", () => {
+    assert(/mdPage\?\.owns\(f\)/.test(app), "isBody must ask the Markdown display");
+    assert(/if \(face\) registerField\(face\);/.test(read("src/markdown/view-host.ts")), "register the formula's field when it opens");
+    assert(/d\.onFormula\(it\.face\);\s*field\.el\.focus\(/.test(desk), "register before focusing");
+  });
+  it("开关缺省关（选项和键面 = 第 5 刀）", () => { assert(/let on = false/.test(desk) && /let formulaOn = false;/.test(read("src/markdown/view-host.ts")), "off by default"); eq([...app.matchAll(/enableFormula\(/g)].length, 1, "only the probe hook turns it on"); });
 });
