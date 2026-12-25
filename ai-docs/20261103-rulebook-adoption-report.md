@@ -79,7 +79,7 @@
 | 黑匣子 | device-kv `diag-log` | ✓ 不含正文 | e2e 扫描包括 localStorage；代码里只记字数（`src/rescue.ts`）。**有文件名** |
 | 文件名 | 列表、`last-open`、`lastActive`、黑匣子、云端名 | ✗（user 定的） | 2026-09-26 user「加密不改名同意」，本仓 CLAUDE.md 有记 |
 | 输入法用户词库 | IDB `/rime` + collection `rime-user-dict` → 云 | ✓（D2 修，新词；**旧版本已经学进去的还在**，见 §4 ①） | e2e「词库」：加密稿打字后 `/rime` 和同步文件字节一点没变，关稿内存层也没了 |
-| 撤销栈、组字、语音 | 内存 | 不落盘 | 语音硬规则 #8 |
+| 撤销栈、组字、语音 | 内存 | 不落盘 | 当时的语音硬规则 #8，后于 12 月 25 日在本仓[废止](adr/0020-voice-policy.md) |
 | 导出（长图 / PDF / TXT） | 用户主动 | 明文（人显式选的；下载前明说一句，D3） | `src/app.ts` `offerFiles`；e2e「加密稿出门」 |
 | 加密稿 / 书另存到磁盘（D3 新增） | 导出面板默认「加密副本」 | ✓ 库发的容器字节原样出门，带口令可导回 | `src/app.ts` `exportSealedCopyFlow` / `importSealedFile`；e2e「加密稿出门」 |
 | 加密词库（D3 新增） | collection `rime-enc-dict`，一机一键 | ✓ 每个值都是容器；明文只在内存层 | `src/enc-dict.ts`；e2e「加密词库」IDB 探针 |

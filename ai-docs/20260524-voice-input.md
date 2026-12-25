@@ -1,5 +1,7 @@
 # Voice input (STT)
 
+> 2026-12-25，GPT-6（小版本、变体未知）· Codex。下文提到的家族硬规则 8 对小黑屋已[废止](adr/0020-voice-policy.md)。旧后端仍已退役。
+
 > ⚠ **SUPERSEDED 2026-09-03（v0.1.1，edited by Claude Fable 5.1）**：Web Speech / Groq / OpenAI 三个后端全部 sunset（家规硬规则 #8「语音字节永不离开设备」，user 2026-09-03 拍板）。现行实现 = `src/voice/local.ts` + `src/asr/`，SSoT = [20260903-offline-voice.md](20260903-offline-voice.md)。本文只剩史料价值：**默认关 + per-device 开关**、**锚点插入模型**、**zh-punct 后处理**三节仍然有效（local 后端照用）；后端矩阵 / key 存储 / Whisper prompt / 加密稿禁云语音四节已死。
 
 

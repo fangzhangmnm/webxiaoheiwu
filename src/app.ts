@@ -2189,7 +2189,7 @@ async function clearEncDictFlow(): Promise<void> {
 $("clearEncDictButton").addEventListener("click", () => { void clearEncDictFlow(); });
 rimeDict.onChange("dump", () => { void pullUserDict(); });
 
-// ── 语音（全本机：硬规则 #8 声音不出设备；Web Speech / Groq / OpenAI 2026-09-03 sunset）──
+// ── 本机听写（当前实现，语音规则沿革见 ai-docs/adr/0020-voice-policy.md）──
 //   默认开、无开关（user 2026-09-03「无须 consent 默认开」）：consent = 下载语音包那一下点击（体积明摆着）。没包：话筒常驻，点了给下载 sheet；
 //   按 Ctrl 只在状态栏提一句、绝不碰 getUserMedia（Ctrl+S 永远安静）。有包：第一次真用才弹麦克风权限。
 const micButton = $<HTMLButtonElement>("micButton");

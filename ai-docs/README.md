@@ -11,7 +11,7 @@
 | 一行为什么属于这一段、缩进、回车、Tab、退格 | [稿纸重审](workorders/markdown-paper.md)的读法、八行样稿和施工要求。产品选择的依据见 [Markdown 纪元](workorders/markdown-epoch.md)「编辑原则」及后续修订 |
 | 成品和编辑面、原文切换、纸纹、对格、像素屏和导出 | [Markdown 纪元](workorders/markdown-epoch.md)。行首和归属的后续改动查稿纸重审 |
 | 公式输入、键面、中文选字、两种键盘切换 | [新键盘](workorders/keyboard.md)及[设计稿](20261224-wxhw-keyboard-design.md)。与稿纸重审的前置要核对两张单的题头 |
-| 口述写作、回听、校字 | [录音纪元](workorders/voice-origin.md)。与[现行外接限制](20261225-standing-rules.md#黄线区)分开看 |
+| 口述写作、回听、校字 | [录音纪元](workorders/voice-origin.md)。识别方式与录音去向分别看 [ADR-0020](adr/0020-voice-policy.md) 和[现行外接范围](20261225-standing-rules.md#黄线区) |
 | 浏览器后退 | [浏览器的后退](workorders/browser-back.md) |
 | 还没排的想法 | [愿望单](20261001-wishlist.md)。按每条自己的状态读 |
 

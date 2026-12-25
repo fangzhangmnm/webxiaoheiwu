@@ -60,7 +60,7 @@
 - store / 同步引擎改前问 user；排版是 app 层，按 greenfield 标准重写。
 - 每推一次开发版升一个补丁号（`src/version.ts`，`npm run build`、`npm run api`）；推 main = 开发版，报版本号就收工。
 - 浏览器测试一律无头；有头先申请。
-- 用户的语音不出设备、系统写作辅助全关（v3.1.10 的家规），重写时别丢。
+- 系统写作辅助全关（v3.1.10 的家规），重写时别丢。原列的语音限制见[12 月 25 日废止决定](adr/0020-voice-policy.md)。
 - 真机 iPad / Quest 都是 WebKit 或 Quest 浏览器，本机没有 WebKit。
 
 ## 结案（2026-12-08，Claude Fable 5.2；user「好，那么先记账结案」）

@@ -13,14 +13,20 @@ const BAD = [
   { re: /\bcaches\.(open|keys|delete)\b/, why: "Cache Storage outside SW/pwa-shell" },
 ];
 const ALLOW_CACHES = new Set(["src/pwa-shell.ts", "src/asr/worker.ts", "src/factory-reset.ts"]);   // worker：模型包缓存 pwa-models（可再生派生缓存，user 2026-09-03 批）
-// 黄线区（家规硬规则 #8 + 白名单制，2026-09-03）：语音字节永不外发；任何非相对 URL 的网络访问只准在白名单文件里。
-const NET_BAD = [
-  { re: /\bSpeechRecognition\b|webkitSpeechRecognition/, why: "system speech recognition (audio leaves device)" },
-  { re: /api\.groq\.com|api\.openai\.com|speech\.googleapis|cognitiveservices|deepgram|assemblyai/, why: "cloud speech service" },
-  { re: /new WebSocket\(|XMLHttpRequest|sendBeacon/, why: "network channel outside whitelist" },
-  { re: /\bfetch\(\s*(?!["'`]\.\/|VENDOR_)/, why: "fetch to a non-relative URL outside whitelist" },
+// 黄线区按文件和外部 API / 服务分别登记（ADR-0020）。下载模型的权限不包括其他用途。
+// 这是源码检查，只能识别下面列出的写法，不能证明运行时数据去了哪里。
+const NETWORK_REFS = [
+  /\b(?:webkit)?SpeechRecognition\b/g,
+  /api\.groq\.com|api\.openai\.com|speech\.googleapis|cognitiveservices|deepgram|assemblyai/g,
+  /(?<=new )WebSocket(?=\()|XMLHttpRequest|sendBeacon/g,
+  /\bfetch(?=\((?!\s*(?:["'`]\.\/|VENDOR_)))/g,
 ];
-const ALLOW_NET = new Set(["src/asr/worker.ts"]);   // 模型源：只读 GET + 逐片 sha256 校验（白名单唯一条目）
+const ALLOW_NET = new Map([
+  ["src/asr/worker.ts", ["fetch"]],   // 模型分片下载
+]);
+function unlisted(line, allowed = []) {
+  return NETWORK_REFS.flatMap(re => line.match(re) ?? []).filter(name => !allowed.includes(name));
+}
 function* walk(dir) { for (const f of readdirSync(dir)) { const p = join(dir, f); if (statSync(p).isDirectory()) yield* walk(p); else if (/\.ts$/.test(f)) yield p; } }
 
 describe("redline-guard", () => {
@@ -39,14 +45,23 @@ describe("redline-guard", () => {
     }
     assert(hits.length === 0, "red-line guard hits:\n" + hits.join("\n"));
   });
-  it("黄线区：src/ 里零系统/云语音识别、零白名单外的外发通道（硬规则 #8）", () => {
+  it("黄线区：按登记范围检查，单独允许一项不会连带放行其他服务", () => {
+    const sample = "new SpeechRecognition()";
+    assert(unlisted(sample).length === 1);
+    assert(unlisted(sample, ["SpeechRecognition"]).length === 0);
+    assert(unlisted(sample, ["fetch"]).length === 1);
+    assert(unlisted("new WebSocket(url)", ["fetch"]).includes("WebSocket"));
+    assert(unlisted('fetch("https://api.openai.com/")', ["fetch"]).includes("api.openai.com"));
+    assert(unlisted('fetch("./local.json")').length === 0);
+  });
+  it("黄线区：src/ 外部调用符合该文件登记的范围", () => {
     const hits = [];
     for (const p of walk("src")) {
       const rel = p.replace(/\\/g, "/");
       readFileSync(p, "utf8").split("\n").forEach((line, i) => {
         if (/^\s*\/\//.test(line)) return;
-        for (const { re, why } of NET_BAD) {
-          if (re.test(line) && !(ALLOW_NET.has(rel) && why.startsWith("fetch"))) hits.push(`${rel}:${i + 1} [${why}] ${line.trim().slice(0, 100)}`);
+        for (const name of unlisted(line, ALLOW_NET.get(rel))) {
+          hits.push(`${rel}:${i + 1} [unlisted: ${name}] ${line.trim().slice(0, 100)}`);
         }
       });
     }

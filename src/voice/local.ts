@@ -1,4 +1,4 @@
-// 本机离线听写会话（硬规则 #8：语音字节永不离开设备；Web Speech / Groq / OpenAI 后端 2026-09-03 sunset）。
+// 本机离线听写会话。本实现用设备上的模型识别，规则沿革见 ai-docs/adr/0020-voice-policy.md。
 // created 2026-09-03 by Claude Fable 5.1
 //   · start：getUserMedia 立刻起录（PTT 前 250ms 也要）；同时让 worker 加载模型（首次 1–10 s，与录音并行）。
 //   · 采集 = AudioContext(16k) + ScriptProcessor 收 Float32（ScriptProcessor 已 deprecated 但 Quest/iOS/桌面全通；AudioWorklet 需独立模块文件，以后再换）。

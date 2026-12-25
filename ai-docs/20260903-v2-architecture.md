@@ -13,7 +13,7 @@
 | 纯模型 | `src/doc-model.ts` `src/zh-punct.ts` | 文件名约定、排序、字数、编码、采纳验真；标点全角化 |
 | 接缝 | `src/app-store.ts`（唯一 `@internal/store` 值级 import）· `src/store-ui.ts` · `src/encryption.ts`（唯一 `@internal/encryption` 值级 import）· `src/crypto-state.ts` | createStore 装配 + collections · StoreUI 回调束 · 加密器官 · 密码政策 |
 | 平台 | `src/pwa-shell.ts` `src/device-kv.ts` `src/error-badge.ts` `src/i18n/` `src/load-script.ts` | SW 注册+4 路更新 · localStorage 唯一器官 · 错误汇拢 · 文案 SSoT · 惰性 UMD 注入 |
-| 输入 | `src/ime.ts` `src/voice/local.ts` + `src/asr/{engine,worker,packs}.ts` | RIME 双拼 · 本机离线听写（sherpa-onnx WASM worker，硬规则 #8；详 20260903-offline-voice.md） |
+| 输入 | `src/ime.ts` `src/voice/local.ts` + `src/asr/{engine,worker,packs}.ts` | RIME 双拼 · 本机离线听写（sherpa-onnx WASM worker，详 20260903-offline-voice.md。旧硬规则 8 在本仓的限制[已废止](adr/0020-voice-policy.md)） |
 | 遗留 | （无）| v1 `.enc/` `.crypto/` `.userdata/` `voice.json` 不读不删（adr/0004 superseded，2026-09-03 不做 backward compatibility） |
 
 `scripts/build.sh` 守：tsc 门 · 接缝 lint（值级 import 只准两处；禁 deep import）· sprite 内联对账 · 裸中文扫描。`test/redline-guard.test.mjs` 守：接缝之外零裸 localStorage/IDB/MSAL/Graph。

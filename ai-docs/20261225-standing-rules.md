@@ -5,8 +5,9 @@
 ## 开工
 
 - 守住作者的字。换显示、挪光标、锁稿、打开旧稿不顺手改原文。换稿不能把上一份的字存到下一份名下。存不上就明说，保留救稿出口。[原 40–41](20261225-claude-md-archive.md#L40) · [Markdown 纪元「编辑原则」](workorders/markdown-epoch.md)
-- 语音只在设备上识别。浏览器、系统和插件的默认写作辅助全应用关闭。加密稿的副产品只以密文落盘。别让日志、报错或分享带出密钥和签名地址。[原 37](20261225-claude-md-archive.md#L37) · [原 44–45](20261225-claude-md-archive.md#L44) · [原 163–171](20261225-claude-md-archive.md#L163)
+- 浏览器、系统和插件的默认写作辅助全应用关闭。加密稿的副产品只以密文落盘。别让日志、报错或分享带出密钥和签名地址。[原 37](20261225-claude-md-archive.md#L37) · [原 44–45](20261225-claude-md-archive.md#L44) · [原 163–171](20261225-claude-md-archive.md#L163)
 - 动存储、同步、离线壳或书库前先读家族根 `20260601 MyPWAPatterns/docs/MASTER.md` 的 §A。改 store 或同步引擎、新开派生缓存、新接外部服务须有相应用户批准。下列白名单只说明应用可做什么，不授权 AI 接触私人资料。
+- **语音规则已改。** 小黑屋已废止家族硬规则第 8 条的两项限制。识别在哪里运行、录音送往哪里分别决定。见 [ADR-0020](adr/0020-voice-policy.md) 和[黄线区](#黄线区)。
 
 ## 稿纸与输入
 
@@ -57,11 +58,11 @@
 
 ## 黄线区
 
-外接新域名、服务或 API 要先获用户明确批准，再登记并核对 [CSP](adr/0018-content-security-policy.md) 和 [网络守卫](../test/redline-guard.test.mjs)。[原 173–180](20261225-claude-md-archive.md#L173)与家族硬规则 6–8。
+外接新域名、服务或 API 要先获用户明确批准，再登记并核对 [CSP](adr/0018-content-security-policy.md) 和 [网络守卫](../test/redline-guard.test.mjs)。[原 173–180](20261225-claude-md-archive.md#L173)记当时的范围。家族硬规则 6、7 仍适用。
 
 | 允许的服务 | 边界 |
 | --- | --- |
 | OneDrive | 只经 `@internal/store`，个人微软账号 `/consumers`，仅 `Files.ReadWrite.AppFolder`。同步稿件和偏好 |
 | 语音模型源 | `src/asr/worker.ts` 只读 GET 取模型分片，按内嵌清单逐片校验。默认源看 `src/config.ts` 的 `MODEL_SOURCE_DEFAULT`，允许用户选择镜像 |
 
-语音字节不出设备。不能用系统或云端语音识别。旧云语音凭据不读不删。[录音工单](workorders/voice-origin.md)讨论了以后由用户选择上传录音的方向，现行规则和守卫仍生效。落地前必须先处理该单列出的家族和本仓限制。
+仓主于 2026-12-25 废止「只能本机识别」与「语音字节绝不离开设备」，见 [ADR-0020](adr/0020-voice-policy.md)。当前听写仍在本机，未接系统或云识别服务，未开录音上传。旧云语音凭据不读不删。录音上传的设想见[录音工单第 6 刀](workorders/voice-origin.md#第-6-刀)。

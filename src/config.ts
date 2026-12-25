@@ -45,7 +45,7 @@ export const PTT_HOLD_MS = 250;
 /** 冷首帧后，前台轮询云端新鲜度的周期（reconcilePolicy:"app-driven"）。 */
 export const FOREGROUND_POLL_MS = 60_000;
 
-// ── 离线语音识别（硬规则 #8：语音字节永不离开设备；云/系统语音 2026-09-03 sunset）──
+// ── 离线听写的模型源与缓存──
 /** 模型包默认源（黄线区白名单：只读、逐片 sha256 校验、可被用户在设置里改成任何镜像——网址不写死是反弃坑要求）。 */
 export const MODEL_SOURCE_DEFAULT = "https://fangzhangmnm.github.io/pwa-models";
 /** 模型包 Cache Storage 名：**家族共享**（同 origin 兄弟 PWA 各自 SW 只清自己前缀，已核实；forceReset 也跳过它）。可再生派生缓存，user 2026-09-03 批。 */
