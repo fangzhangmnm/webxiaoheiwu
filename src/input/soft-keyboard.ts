@@ -186,7 +186,18 @@ export function createSoftKeyboard(d: SoftKeyboardDeps): SoftKeyboard {
   const pending = new Map<number, { i: number; node: HTMLElement }>();   // pointerId → 按着还没抬的键
   let repeatTimer: ReturnType<typeof setTimeout> | null = null;
   const stopRepeat = (): void => { if (repeatTimer) { clearTimeout(repeatTimer); repeatTimer = null; } };
-  const keyAt = (t: EventTarget | null): HTMLElement | null => (t instanceof Element ? t.closest<HTMLElement>(".ime-key") : null);
+  /** 按在哪个键上。落在缝里、排头排尾空着的半格里，算离得最近的那个键（先认排，再认左右）；键盘外面 = null。 */
+  const keyAt = (t: EventTarget | null, x: number, y: number): HTMLElement | null => {
+    if (!(t instanceof Element) || !el.contains(t)) return null;
+    const direct = t.closest<HTMLElement>(".ime-key"); if (direct) return direct;
+    const nearest = (list: Iterable<Element>, far: (r: DOMRect) => number): HTMLElement | null => {
+      let best: HTMLElement | null = null, least = Infinity;
+      for (const n of list) { const gap = far(n.getBoundingClientRect()); if (gap < least) { least = gap; best = n as HTMLElement; } }
+      return best;
+    };
+    const row = nearest(el.children, (r) => Math.max(r.top - y, y - r.bottom, 0));
+    return row && nearest(row.children, (r) => Math.max(r.left - x, x - r.right, 0));
+  };
   const release = (id: number, commit: boolean): void => {
     const p = pending.get(id); if (!p) return;
     pending.delete(id); p.node.classList.remove("pressed");
@@ -196,7 +207,7 @@ export function createSoftKeyboard(d: SoftKeyboardDeps): SoftKeyboard {
     if (!pending.size && renderDue) render();
   };
   el.addEventListener("pointerdown", (e: PointerEvent) => {
-    const node = keyAt(e.target); if (!node) return;
+    const node = keyAt(e.target, e.clientX, e.clientY); if (!node) return;
     e.preventDefault();
     for (const id of [...pending.keys()]) release(id, true);   // 前一根手指还按着的键先算数
     const i = Number(node.dataset.i), k = keys[i]; if (!k) return;
@@ -211,7 +222,7 @@ export function createSoftKeyboard(d: SoftKeyboardDeps): SoftKeyboard {
   const onUp = (e: PointerEvent): void => {
     stopRepeat();
     const p = pending.get(e.pointerId); if (!p) return;
-    const hit = keyAt(document.elementFromPoint(e.clientX, e.clientY));   // 指针被键盘容器捕获着，target 恒为容器：按抬手位置找键；滑出原来那个键 = 取消
+    const hit = keyAt(document.elementFromPoint(e.clientX, e.clientY), e.clientX, e.clientY);   // 指针被键盘容器捕获着，target 恒为容器：按抬手位置找键；滑出原来那个键 = 取消
     release(e.pointerId, hit === p.node);
   };
   el.addEventListener("pointerup", onUp);

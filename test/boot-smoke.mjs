@@ -254,7 +254,7 @@ try {
     document.documentElement.removeAttribute("data-standalone");
     return { before, after, ta: getComputedStyle(ed).touchAction, taMenu: getComputedStyle(document.getElementById("menuButton")).touchAction, vp: document.querySelector('meta[name="viewport"]').content };
   });
-  check("iOS 出血线：standalone 顶栏 top 4→≥20、抽屉头下沉、纸面随顶栏；双击放大：编辑器/按钮 touch-action=manipulation + user-scalable=no", floors.before.top === 4 && floors.after.top >= 20 && floors.after.drawerPad >= 16 && floors.after.pageMt === floors.after.top + 32 && floors.ta === "manipulation" && floors.taMenu === "manipulation" && /user-scalable=no/.test(floors.vp), JSON.stringify(floors));
+  check("iOS 出血线：standalone 顶上没有安全区时不多垫（系统自己留了状态栏），纸面随顶栏；双击放大：编辑器/按钮 touch-action=manipulation + user-scalable=no", floors.before.top === 4 && floors.after.top === 4 && floors.after.drawerPad === 0 && floors.after.pageMt === floors.after.top + 32 && floors.ta === "manipulation" && floors.taMenu === "manipulation" && /user-scalable=no/.test(floors.vp), JSON.stringify(floors));
   // smart save 钮 + 软键盘缩纸面
   const smart = await page.evaluate(async () => {
     const w = (ms) => new Promise((r) => setTimeout(r, ms)); const x = window.__xhw; const btn = document.getElementById("saveButton");

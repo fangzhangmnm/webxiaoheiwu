@@ -225,9 +225,10 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
     }
     const ink = target.closest<HTMLElement>(".md-math, .md-math-block");
     if (ink && !e.shiftKey && !anchorOf(e) && !target.closest(".md-table")) {   // 排好的公式：点哪改哪
+      const held = pressed;   // 触屏的 mousedown 在松手之后才来：没按着就别记成按着，不然画面冻到下一次点
       pressed = false;
       if (desk.press(e, ink, v.posAtDOM(block ?? ink))) { e.preventDefault(); return true; }
-      pressed = true;
+      pressed = held;
     }
     if (!block || e.shiftKey || anchorOf(e) || target.closest(".md-picture")) return false;
     e.preventDefault();   // 整块换掉的公式、表格：里面的字不是原文，落在哪由格子上记着的位置定

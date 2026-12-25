@@ -1728,11 +1728,15 @@ body[data-project] .parent-link:not([hidden]) { display: inline-flex; }
 
 /* ── 贴边件的地板（移植 WeebPaint ADR-0010「浮窗拖把地板从顶栏派生，不手填常数」；user 2026-09-04「weebpaint 内耗了三个月刚解决的 ios 出血线…也修」）──
    iPhone/iPad standalone：顶部状态栏 + 系统死区（iOS 18+ 横屏顶边、iPadOS 26 窗口控制钮）没有任何 web API 能查；官方约定只有
-   safe-area（viewport-fit=cover + env()）。所以地板 = max(env(safe-area-inset-top), 20px 社区缓冲)，只在 standalone/fullscreen 生效
+   safe-area（viewport-fit=cover + env()）。所以地板 = max(env(safe-area-inset-top), 缓冲)，只在 standalone/fullscreen 生效；缓冲原来是 20px，v4.0.17 起见下
    （浏览器标签页自己有 chrome，没有死区）；底部同理 max(env(bottom), 原值)。全仓唯一出处 = 这四个 token，禁再写贴边常数。
    :root[data-standalone] 由 app 按 display-mode / navigator.standalone 打（媒体查询没法在无头测试里模拟，attribute 可测）。 */
 :root { --top-floor: 4px; --bottom-floor: 14px; --sa-left: 0px; --sa-right: 0px; }
-:root[data-standalone] { --top-floor: max(env(safe-area-inset-top, 0px), 20px); --bottom-floor: max(env(safe-area-inset-bottom, 0px), 14px); --sa-left: env(safe-area-inset-left, 0px); --sa-right: env(safe-area-inset-right, 0px); }
+:root[data-standalone] { --top-floor: max(env(safe-area-inset-top, 0px), 4px); --bottom-floor: max(env(safe-area-inset-bottom, 0px), 14px); --sa-left: env(safe-area-inset-left, 0px); --sa-right: env(safe-area-inset-right, 0px); }
+
+/* v4.0.17（仓主 2026-12-25「上下空行」）：顶上的缓冲 20px → 4px。主屏图标不再写 black-translucent 之后，状态栏那一条由系统自己留，页面从它下面开始、
+   安全区报 0，再垫 20px 就是一条空白；旧图标的安全区报 32，照旧让开。手机横着没有状态栏，页面顶着屏幕边，缓冲留着。 */
+@media (orientation: landscape) and (max-height: 460px) { :root[data-standalone] { --top-floor: max(env(safe-area-inset-top, 0px), 20px); } }
 
 /* 纸的上下留白 = .surface 的 padding（--sheet-top / --sheet-bottom，见文件头「一张纸模型」） */
 .drawer { box-sizing: border-box; padding-top: calc(var(--top-floor) - 4px); padding-bottom: calc(var(--bottom-floor) - 14px); padding-right: var(--sa-right); }
@@ -1940,7 +1944,7 @@ body.ime-docked .gallery-full { bottom: var(--dock-h, 0px); }
    百分比在用到的地方才解析（= 那一排的宽）。手机：一排 10 个字母键 → (100% + 缝) / 10；平板（iPad）：一排 10 字母 + 退格 = 11 格。
    iPad 横屏键盘是全宽的 → 平板放宽到 1400（盖住 iPad Pro 13 横屏 1376）。 */
 .ime-keys[data-form="phone"] { --pitch: calc((100% + var(--kg)) / 10); }
-.ime-keys[data-form="tablet"] { --pitch: calc(100% / 11); max-width: 1400px; }
+.ime-keys[data-form="tablet"] { --kg: 12px; --pitch: calc(100% / 11); max-width: 1400px; }   /* 缝 12（v4.0.17，2026-12-25 iPad mini 竖屏截图：键帽 54.5、一格 66.5）；一格的宽没变，键帽窄了、每个键的中心跟着对上。缝里也按得到，见 soft-keyboard.ts keyAt */
 .ime-row { display: flex; justify-content: center; gap: var(--kg); }
 .ime-row[data-letters][data-n="9"] .ime-key { flex: 0 0 calc((100% - 9 * var(--kg)) / 10); flex-grow: 0 !important; }   /* 行内 style 写的是 flex-grow，得压过它 */
 .ime-row[data-letters][data-n="9"] .ime-key.fn { flex-basis: calc(1.5 * (100% - 9 * var(--kg)) / 10 + 0.5 * var(--kg)); }
@@ -2543,7 +2547,7 @@ body:has(.math-preview:not([hidden], .is-under)) .toast.toast { bottom: calc(var
 .accent .fk-hint { color: inherit; opacity: 0.8; }
 .fk.typed .fk-hint { display: block; }
 @container (min-width: 600px) {
-  .fk-panel { --fk-row: clamp(32px, 7vh, 58px); --fk-tool: clamp(30px, 5vh, 46px); --fk-gap: 3px; }
+  .fk-panel { padding-bottom: 3.5px; --fk-row: clamp(32px, 7vh, 58px); --fk-tool: clamp(30px, 5vh, 46px); --fk-gap: 3px; }   /* 最后一排键底到屏幕底 28，和字母键盘一样 */
   .fk-cells { grid-template-columns: repeat(88, minmax(0, 1fr)); }
   .fk-cells .fk-key { grid-column: var(--wide); }
   .fk-key.wide-only { display: block; }

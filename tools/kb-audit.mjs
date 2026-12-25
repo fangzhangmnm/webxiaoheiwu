@@ -108,6 +108,7 @@ for (const [w, h, tag] of SIZES) {
       probe(tag, "phone: hide key sits at the right end of the candidate strip (iPhone ⌄); the floating mic on the paper steps aside while the keyboard (with its mic key) is up", g.stripHide && !g.floatingMic, JSON.stringify({ stripHide: g.stripHide, floatingMic: g.floatingMic }));
     } else {
       probe(tag, "tablet (iPad): 4 rows (no number row); letter keys same width; asdf inset by half a key; z under w", g.nRows === 4 && g.maxW - g.minW <= 1 && near(g.row2Offset, g.key / 2) && near(g.zLeft, g.wLeft), JSON.stringify(g));
+      probe(tag, "tablet (iPad mini screenshot 2026-12-25): 12px between key caps", near(g.gap, 12, 0.3), JSON.stringify(g));
       probe(tag, "tablet (iPad): backspace at the end of the q row, return at the end of the a row, hide key bottom-right, ← → present; no hide in the strip, floating mic stays on the paper", !!g.bk && near(g.bk.t, g.qTop) && near(g.bk.r, g.rowRight) && !!g.en && near(g.en.t, g.aTop) && near(g.en.r, g.rowRight) && g.lastIsHide && near(g.last.r, g.rowRight) && g.arrows && !g.stripHide && g.floatingMic, JSON.stringify(g));
     }
   }
@@ -115,6 +116,21 @@ for (const [w, h, tag] of SIZES) {
   // ② 多行正文、光标放在第 2 行末 → 打「nihao」点首选 → 字落在光标处、光标紧跟其后（不乱跑）
   await page.evaluate(() => { const e = document.getElementById("editor"); e.focus(); const v = Array.from({ length: 40 }, (_, i) => `第${i + 1}行：她推开门。`).join("\n"); e.setRangeText(v, 0, e.value.length, "end"); e.dispatchEvent(new Event("input", { bubbles: true })); const p = v.indexOf("\n", v.indexOf("\n") + 1); e.setSelectionRange(p, p); e.scrollTop = 0; });
   const before = await ed();
+  // 缝里也按得到（v4.0.17）：缝里偏 q 那边 = q、偏 w 那边 = w；q 排和 a 排之间偏下 = a；a 左边空着的半格 = a；空格底下那条缝 = 空格
+  {
+    const spots = await page.evaluate(() => {
+      const all = [...document.querySelectorAll("#imeDock .ime-key")], R = (f) => all.find(f).getBoundingClientRect(), L = (c) => R((k) => k.textContent.trim() === c), q = L("q"), w = L("w"), a = L("a"), sp = R((k) => k.classList.contains("space"));
+      return [[q.right + (w.left - q.right) * 0.25, q.top + 9], [q.right + (w.left - q.right) * 0.75, q.top + 9], [a.left + 8, a.top - 1], [a.left - 5, a.top + 9], [sp.left + 40, sp.bottom + 2]];
+    });
+    const got = await page.evaluate((list) => {
+      const kb = document.querySelector("#imeDock .ime-keys");
+      return list.map(([x, y], i) => {
+        const on = document.elementFromPoint(x, y), fire = (type) => on.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 900 + i, clientX: x, clientY: y }));
+        fire("pointerdown"); const k = kb.querySelector(".pressed"), name = !k ? "" : k.classList.contains("space") ? "space" : k.textContent.trim(); fire("pointercancel"); return name;
+      }).join(" ");
+    }, spots);
+    probe(tag, "taps in the gaps go to the nearest key", got === "q w a a space", JSON.stringify({ got, spots }));
+  }
   await tapKeys("nihao"); await wait(300);
   const strip = await page.evaluate(() => { const c = [...document.querySelectorAll("#imeDock .cand:not(.nav)")].map((e) => { const r = e.getBoundingClientRect(); return { t: e.textContent, l: r.left, r: r.right }; }); return { pre: window.__xhw.ime.getState().buffer, c, floatHidden: document.getElementById("candidateBar").classList.contains("hidden") }; });
   probe(tag, "composing: candidates in the strip (pinyin not shown in the dock, v2.1.24), floating bar hidden", /ni\s?hao/.test(strip.pre) && strip.c.length >= 3 && strip.floatHidden, JSON.stringify(strip));
