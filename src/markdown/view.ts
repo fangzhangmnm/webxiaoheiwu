@@ -1,6 +1,6 @@
 // Markdown 页怎么画：把 compile.ts 编出来的去向变成 CodeMirror 6 的装饰。锁着的成品（renderFinished，只读）在这里；没锁的「所见即所得」（edit.ts）用同一份画法。created 2026-12-24 by Claude Code（会话 wxhw-md5）
 //   设计 = ai-docs/workorders/markdown-epoch.md 第 5 刀、第 7 刀。
-//   住在单独一个包里（入口 bundle.ts → dist/markdown-view-<hash>.mjs），用到才取；主包只准 `import type`，接线在 view-host.ts。
+//   住在单独一个包里（入口 bundle.ts → dist/markdown-view-<hash>.mjs），用到才取；主包只准 `import type`，取包在 packages.ts，接线在 view-host.ts。
 //   不认识书、不认识文案、不认识 KaTeX 从哪来：图、公式、要说的话都由 deps 给。
 //   画法：
 //     · 原文一个字不动地放进 CodeMirror，去向变成装饰：属性 = mark，藏 = 空的 replace，盒子 = 带 widget 的 replace。所以选中复制出来的就是 Markdown 原文。
@@ -17,9 +17,9 @@ import { EditorState, type Range as Placed } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, keymap } from "@codemirror/view";
 import { selectAll } from "@codemirror/commands";
 import { compile, type Attr, type Box, type Cell, type Compiled, type Container, type Line, type Range, type Span } from "./compile.ts";
+import { drawMath, type MathEngine } from "./math-render.ts";
+import { isPrefix, prefixPieces } from "./prefix.ts";
 
-/** KaTeX 用到的那一个口。 */
-export interface MathEngine { render(tex: string, into: HTMLElement, options: Record<string, unknown>): void }
 /** 图从哪来：url = 直接给 <img> 用的地址；note = 画不出来，照这句话说（external = 外站的图，不取，地址留着让人自己点）。 */
 export type PageImage = { kind: "image"; url: string } | { kind: "note"; text: string; external?: string };
 export interface ViewDeps {
@@ -68,6 +68,8 @@ class Drawn extends WidgetType {
   override ignoreEvent(): boolean { return !this.ink.tools.editing; }
 }
 const GONE = Decoration.replace({});
+/** 字号、字体和正文不一样的行，字单独包的那一层。inclusiveEnd：组字的时候装饰只跟着挪位，末尾新打的字也得算在里面，不然字号会跳一下。 */
+const TEXT = Decoration.mark({ class: "md-text", inclusiveEnd: true });
 const swap = (ink: Ink, key: string, draw: () => HTMLElement): Decoration => Decoration.replace({ widget: new Drawn(ink, key, draw) });
 /** 能点的只有这三种；别的（书里的页、file: 之类）只显示样子。 */
 const clickable = (href: string): boolean => /^(https?:\/\/|mailto:)/i.test(href);
@@ -233,16 +235,13 @@ function mathNode(ink: Ink, span: Span, box: Extract<Box, { type: "math" }>): HT
   const node = el(box.block ? "div" : "span", box.block ? "md-math-block" : "md-math");
   const { math, rows, deps } = ink.tools, raw = (): HTMLElement => el("span", "md-raw", ink.source.slice(span.from, span.to));
   if (!math) { node.append(raw()); return node; }
-  try {
-    // strict 关掉 = 公式里写中文不算错；trust 关掉 = \href、\includegraphics 这类不生效
-    math.render(box.tex, node, { displayMode: box.display, throwOnError: true, strict: false, trust: false, maxSize: 40, maxExpand: 1000 });
-    if (!box.block) {
-      if (rows) giveRoom(node);
-      sealEnds(node);
-    }
-  } catch (e) {
+  const why = drawMath(math, box.tex, box.display, node);
+  if (why != null) {
     node.classList.add("is-wrong");
-    node.replaceChildren(raw(), el(box.block ? "div" : "span", "md-why", deps.mathError((e instanceof Error ? e.message : String(e)).replace(/^KaTeX parse error:\s*/, ""))));
+    node.replaceChildren(raw(), el(box.block ? "div" : "span", "md-why", deps.mathError(why)));
+  } else if (!box.block) {
+    if (rows) giveRoom(node);
+    sealEnds(node);
   }
   return node;
 }
@@ -343,19 +342,6 @@ export interface Reveal {
   /** 光标停在它后面不算：行首的前缀用。一般写字、按 Home 都停在那里，一露一收整行字会左右跳。 */
   enters(r: Range): boolean;
 }
-const PREFIX: ReadonlySet<string> = new Set(["quote", "list", "indent"]);
-/** 这一行开头的前缀（> 、- 、缩进、任务的方框），从外到里一段一段；没有 = 空。mine = 这一行的去向。 */
-export function prefixPieces(source: string, line: Line, mine: readonly Span[]): (Range & { kind: "quote" | "list" | "indent" | "check" })[] {
-  const out: (Range & { kind: "quote" | "list" | "indent" | "check" })[] = [];
-  let at = line.from;
-  for (const s of mine) {
-    if (s.from !== at) break;
-    if (s.kind === "hide" && PREFIX.has(s.mark)) { out.push({ from: s.from, to: s.to, kind: s.mark as "quote" | "list" | "indent" }); at = s.to; continue; }
-    if (s.kind === "box" && s.box.type === "check" && out.at(-1)?.kind === "list") out.push({ from: s.from, to: source[s.to] === " " ? s.to + 1 : s.to, kind: "check" });
-    break;
-  }
-  return out;
-}
 const blockOf = (mine: readonly Span[]): (Span & { kind: "box" }) | undefined => mine.find((s): s is Span & { kind: "box" } => s.kind === "box" && (s.box.type === "table" || (s.box.type === "math" && s.box.block)));
 
 /** 画的时候顺手记下的位置，编辑时挪光标要用：整块换掉的（公式块、表格）；藏着的行首前缀，一段一段。 */
@@ -384,7 +370,7 @@ export function decorate(ink: Ink, { lines, spans }: Compiled, { lineHeight }: L
       if (reveal?.touches(whole)) {   // 光标在里面：几行原文，连行首的前缀
         for (const at of lines.slice(top, l + 1)) {
           out.push(Decoration.line({ class: "md-source" }).range(at.from));
-          if (at.to > at.from) out.push(Decoration.mark({ class: "md-text" }).range(at.from, at.to));
+          if (at.to > at.from) out.push(TEXT.range(at.from, at.to));
         }
         continue;
       }
@@ -430,12 +416,12 @@ export function decorate(ink: Ink, { lines, spans }: Compiled, { lineHeight }: L
       out.push(Decoration.widget({ side: -1, widget: new Drawn(ink, `prefix ${done} ${JSON.stringify(line.in)}`, () => prefix(line, done, editing)) }).range(line.from));
     }
 
-    if ((role.type === "heading" || (role.type === "code" && (editing || role.part === "body"))) && line.to > line.from) out.push(Decoration.mark({ class: "md-text" }).range(line.from, line.to));   // 字号、字体和正文不一样的行：字单独包一层，上下对行时行还是正文的行
+    if ((role.type === "heading" || (role.type === "code" && (editing || role.part === "body"))) && line.to > line.from) out.push(TEXT.range(line.from, line.to));   // 字号、字体和正文不一样的行：字单独包一层，上下对行时行还是正文的行
     for (const s of mine) {
       if (bare && s.from < whole.to) { out.push(Decoration.mark({ class: "md-mark" }).range(s.from, s.to)); continue; }
       if (s === check) { out.push(GONE.range(s.from, source[s.to] === " " ? s.to + 1 : s.to)); continue; }
       if (s.kind === "hide") {
-        if (!PREFIX.has(s.mark) && open(s)) { out.push(Decoration.mark({ class: "md-mark" }).range(s.from, s.to)); continue; }
+        if (!isPrefix(s) && open(s)) { out.push(Decoration.mark({ class: "md-mark" }).range(s.from, s.to)); continue; }
         const lang = s.mark === "fence" && role.type === "code" && role.part === "open" ? role.lang : "";
         out.push((lang ? swap(ink, `lang ${lang}`, () => el("span", "md-lang", lang)) : GONE).range(s.from, s.to));
       } else if (s.kind === "box") {

@@ -74,6 +74,7 @@ import { createLcd } from "./ui/lcd.ts";
 import { enableDragReorder } from "./ui/drag-reorder.ts";
 import { createAdvBox, type AdvBox } from "./adv/box.ts";
 import { createLockedMarkdown, type LockedMarkdown } from "./markdown/view-host.ts";
+import { createSourcePreview, type SourcePreview } from "./markdown/preview-host.ts";
 import { resolvePageTarget } from "./markdown/page-target.ts";
 import type { Split } from "./adv/paragraphs.ts";
 import { detectSpeaker, speakerTag, isActionLine, SPEAKER_RULES, ACTION_RULES, type SpeakerRule, type ActionRule } from "./adv/speaker.ts";
@@ -192,6 +193,9 @@ for (const id of VERSION_TAGS) $(id).textContent = APP_VERSION;
 const editorEl = $<HTMLTextAreaElement>("editor");
 const advInput = $<HTMLTextAreaElement>("advInput");   // 对话框模式的框（v3.0.0，src/adv/box.ts）：正文里当前这一段的一扇窗
 let lockedMd: LockedMarkdown | null = null;   // 锁着的 Markdown 页的成品（v4.0.4）：建在稿纸几何之后；显示它的时候正文框看不见，焦点给它（键盘滚得动）
+let mathPreview: SourcePreview | null = null;   // 在 Markdown 原文里写公式时，候选条那一带的预览（v4.0.7）
+/** 「这一页该怎么显示」可能变了：成品该换该收、公式预览还在不在写原文，各自对一遍。随便多叫。 */
+function syncMarkdown(): void { lockedMd?.sync(); mathPreview?.sync(); }
 let adv: AdvBox | null = null;   // 建在顶栏那一节（project / editor 都就位之后）；在那之前一律当没开
 /** 把焦点还给「正在写的那个框」：对话框开着 = 对话框（正文框这时藏着，拿不到焦点），否则正文。所有「回到正文」的地方都走这里。 */
 function focusWriting(opts?: FocusOptions): void { if (adv?.active) { adv.sync(); advInput.focus(opts); } else if (lockedMd?.shown()) lockedMd.focus({ preventScroll: true }); else editorEl.focus(opts); }   // 对话框：先跟上正文的光标（检索跳转 / 点子节挪过它）
@@ -331,7 +335,7 @@ const ensureFileUnlocked = (name: string) => cryptoEnsureFileUnlocked(name,
 const editor = createEditor({
   editor: editorEl, sheet: paperScroll, setStatus, setState,
   isSignedIn: () => auth.isSignedIn(),
-  onDocChanged: () => { renderTopbar(); renderLockCard(); renderSaveButton(); renderWordCount(); renderCoverButton(); renderHiddenBadge(); syncEditorChars(); syncEditorFont(); renderAdvLines(); renderAdvStage(); renderPageKin(); lockedMd?.sync(); drawer.refresh(); rememberLastActive(); },   // renderPageKin：离开书回 txt 稿时收掉「..」与子节目录
+  onDocChanged: () => { renderTopbar(); renderLockCard(); renderSaveButton(); renderWordCount(); renderCoverButton(); renderHiddenBadge(); syncEditorChars(); syncEditorFont(); renderAdvLines(); renderAdvStage(); renderPageKin(); syncMarkdown(); drawer.refresh(); rememberLastActive(); },   // renderPageKin：离开书回 txt 稿时收掉「..」与子节目录
   ensureUnlocked, ensureFileUnlocked,
   onBeforeLoad: () => { voiceAbortHook?.(); if (ime.isComposing()) { ime.resetComposition(); renderImeState(); } },   // 没提交的拼音别漏进下一篇（2026-09-04 复现：上一篇残留「def」进了新稿）
   onReplacing: (on) => setReplacing(on),
@@ -354,7 +358,7 @@ const project = createProjectMode({
   imageBox: $("pageImage"), imageEl: $<HTMLImageElement>("pageImageImg"), imageMeta: $("pageImageMeta"),
   imageMetaText: (o) => t("img.meta", { name: o.name, w: o.w, h: o.h, size: humanSize(o.bytes) }),
   isSignedIn: () => auth.isSignedIn(),
-  onChanged: () => { renderTopbar(); renderLockCard(); renderSaveButton(); renderWordCount(); renderCoverButton(); renderHiddenBadge(); syncEditorChars(); syncEditorFont(); renderAdvLines(); renderAdvStage(); renderMicVisibility(); renderPageNav(); renderPageKin(); lockedMd?.sync(); edgeSidebar.render(); drawer.refresh(); rememberLastActive(); },   // renderLockCard：书开/新建时重画锁卡，否则上一篇锁定加密稿留下的「xxx 是加密稿」卡一直盖着（user 2026-09-10）
+  onChanged: () => { renderTopbar(); renderLockCard(); renderSaveButton(); renderWordCount(); renderCoverButton(); renderHiddenBadge(); syncEditorChars(); syncEditorFont(); renderAdvLines(); renderAdvStage(); renderMicVisibility(); renderPageNav(); renderPageKin(); syncMarkdown(); edgeSidebar.render(); drawer.refresh(); rememberLastActive(); },   // renderLockCard：书开/新建时重画锁卡，否则上一篇锁定加密稿留下的「xxx 是加密稿」卡一直盖着（user 2026-09-10）
   onBeforeLoad: () => { voiceAbortHook?.(); if (ime.isComposing()) { ime.resetComposition(); renderImeState(); } },
   onReplacing: (on) => setReplacing(on),
   askName: (title, def, hint) => openInputSheet(title, { message: hint, defaultValue: def, placeholder: t("edge.namePh"), okLabel: t("common.ok") }),
@@ -585,7 +589,7 @@ if (typeof ResizeObserver === "function") {
     });
   }).observe(editorEl);
 }
-const paper = createPaper({ page: pageEl, editor: editorEl, dockHeight: dockHeightNow, onChanged: () => { syncBodyHeight(); lockedMd?.sync(); }, beforeMeasure: layoutPixelGrid, lineHeightOverride: () => pixelNow?.lineCss ?? null });
+const paper = createPaper({ page: pageEl, editor: editorEl, dockHeight: dockHeightNow, onChanged: () => { syncBodyHeight(); syncMarkdown(); }, beforeMeasure: layoutPixelGrid, lineHeightOverride: () => pixelNow?.lineCss ?? null });
 // 内置字体（兜底，src/fonts.ts）：不挡启动——没到之前 CSS 落到系统字体，到了浏览器自己重排，这里把稿纸几何重量一遍。探针等它用 __xhw.fontReady。
 const fontReady: Promise<boolean> = installSansFont().then((ok) => { if (ok) { try { titleFitKey = ""; fitTitle(); paper.refresh(); syncBodyHeight(); } catch (e) { reportError(e, "log"); } } return ok; });
 /** 正文框高度 = 内容行数 × 行高（量的是看不见的孪生框，paper.contentHeight），子节目录 = (1 + 子节数) × 行高紧跟其后——一切都是整行，
@@ -640,6 +644,21 @@ lockedMd = createLockedMarkdown({
   onSwitched: () => syncBodyHeight(),
   onFailed: (what, e) => { reportError(e, "log"); setStatus(t(what === "view" ? "md.viewFailed" : "md.mathFailed"), { error: true }); },
 });
+/** 现在开着的是哪一页：换一页 / 换一篇就换一个字符串。 */
+function pageKey(): string { return project.active() ? `book\u0000${project.displayName() ?? ""}\u0000${project.current() ?? ""}` : `txt\u0000${editor.state.name ?? editor.state.pendingDate ?? ""}`; }
+// ── 在 Markdown 原文里写公式（v4.0.7，工单 markdown-epoch 第 6 刀）：光标落在公式里，候选条那一带就画出它；离开就收。正文框一点不动。小窗里不画。──
+mathPreview = createSourcePreview({
+  root: $("mathPreview"), editor: editorEl,
+  writing: () => {
+    const md = project.active() ? !project.locked() && project.currentKind() === "md" : !editor.state.locked && editor.kind() === "md";
+    return md && !pip?.active && !lockedMd?.shown() && writingFocused() ? pageKey() : null;
+  },
+  // 给光标那一行留出两行的地方；逐段时正文在下面的框里，顶到顶栏就行
+  ceiling: () => (parseFloat(getComputedStyle(sheet).scrollPaddingTop) || 0) + (adv?.active ? 0 : 2 * paper.lineHeight()),
+  mathError: (e) => t("md.mathError", { e }),
+  onGrown: (height) => { document.body.style.setProperty("--math-h", `${height}px`); followCaret(); },
+  onFailed: (e) => { reportError(e, "log"); setStatus(t("md.previewFailed"), { error: true }); },
+});
 function syncBodyHeight(): void {
   paper.alignTop(pageBody);
   const lh = paper.lineHeight();
@@ -671,13 +690,15 @@ function followCaret(pin = false): void {
   // 可见区 = scroll-padding（顶栏之下、键盘之上，各再留 8px）。不读 padding：底部让位是 .surface::after 占位块（v2.3.40，WebKit bug 316902，见 styles.css「一张纸模型」）
   const cs = getComputedStyle(sc);
   const viewTop = sc.getBoundingClientRect().top + (parseFloat(cs.scrollPaddingTop) || 0) - 8;
-  const viewBottom = sc.getBoundingClientRect().bottom - (parseFloat(cs.scrollPaddingBottom) || 0) + 8;
+  const over = mathPreview?.top() ?? Infinity;   // 公式预览露着：光标行要在它上面，看头那一行就不留了（预览自己占着地方）
+  const viewBottom = Math.min(over, sc.getBoundingClientRect().bottom - (parseFloat(cs.scrollPaddingBottom) || 0) + 8);
+  const ahead = over < Infinity ? 0 : lh;
   // 只补到边距，不再多滚一行（v2.1.33，user 2026-09-30「打字的时候为什么页面会往下滚」：以前两支各多加一个 lh → 每次换行跳两行，
   //   手机上可见区只有十来行，手感就是「页面往下滚」；「WXHW 更新」量到 delta = 2 × lh）。文字全走管线的 setRangeText，浏览器不做 reveal，这里多少就是多少。
   //   滚动量对齐设备像素：光标行底边是小数，直接加上去 scrollTop 就带小数，dpr 3 上字和线的相位对不上（ruled-audit drift 0.50 抓到）。
   //   留一行看头（光标行下面 / 上面还能看见一行）：放在**条件**里而不是滚动量里——这样每换一行只滚一行，末行下面仍有一条线（ruled-audit 末行 gap 靠它）。
   const dpr = window.devicePixelRatio || 1; const snap = (v: number) => Math.round(v * dpr) / dpr;
-  if (pin || bottom + lh > viewBottom - 8) sc.scrollTop = snap(Math.max(0, sc.scrollTop + (bottom + lh - (viewBottom - 8))));
+  if (pin || bottom + ahead > viewBottom - 8) sc.scrollTop = snap(Math.max(0, sc.scrollTop + (bottom + ahead - (viewBottom - 8))));
   else if (top - lh < viewTop + 8) sc.scrollTop = snap(sc.scrollTop - ((viewTop + 8) - (top - lh)));
 }
 function renderPageKin(): void {
@@ -1664,8 +1685,7 @@ function renderSpeaker(): void {
   advInput.classList.toggle("is-action", !!acts && lines.length > 0 && lines.every((l) => isActionLine(l, acts)));
 }
 adv = createAdvBox({
-  editor: editorEl, input: advInput, canEdit: () => canEditNow(), split: advSplit,
-  pageKey: () => (project.active() ? `book\u0000${project.displayName() ?? ""}\u0000${project.current() ?? ""}` : `txt\u0000${editor.state.name ?? editor.state.pendingDate ?? ""}`),
+  editor: editorEl, input: advInput, canEdit: () => canEditNow(), split: advSplit, pageKey,
   onPosition: (i, n, beat) => { advPrev.disabled = i <= 0; advNext.disabled = i >= n - 1; advBoxEl.classList.toggle("beat-start", beat); },
   onLine: (line) => { advLine = line; renderSpeaker(); },
   onContext: (before) => { if (advPrevEl.textContent !== before) advPrevEl.textContent = before; },
@@ -1680,7 +1700,7 @@ function applyAdv(): void {
   const entry = document.getElementById("edgeAdv");   // 侧栏建好之前 boot 早期也可能被调
   if (entry) { entry.hidden = !pageWritable; entry.setAttribute("aria-pressed", advOn ? "true" : "false"); }
   adv!.setActive(on);
-  lockedMd?.sync();   // 逐段 / 小窗里照原文，出来再换回成品
+  syncMarkdown();   // 逐段 / 小窗里照原文，出来再换回成品
 }
 function setAdv(on: boolean): void {
   if (on && !pageWritable) return;
@@ -2280,7 +2300,7 @@ function applyEditorFont(id: FontId): void {
     const input = opt.querySelector("input"); if (input) input.checked = sel;
   }
   applyLcdScreen();
-  lockedMd?.sync();   // 像素屏照原文
+  syncMarkdown();   // 像素屏照原文
   const relayout = (): void => { titleFitKey = ""; fitTitle(); paper.refresh(); syncBodyHeight(); };
   relayout();
   if (id !== "sans") void installFont(id).then(async (ok) => {

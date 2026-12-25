@@ -1,13 +1,11 @@
 // 锁着的 Markdown 页：什么时候换上成品、什么时候换回原文。成品怎么画在 view.ts（单独的包）。created 2026-12-24 by Claude Code（会话 wxhw-md5）
 //   · 真相照旧只有正文框的字（editor.value）；成品是照它画出来的，不收输入、不往回写一个字。
-//   · 两个包（画法 + CodeMirror；KaTeX）都是要用才取：纯文本页、开机、没锁的页一个都不取。它们随离线壳预缓存，断网也有。
+//   · 两个包（画法 + CodeMirror；KaTeX）都是要用才取（packages.ts）：纯文本页、开机、没锁的页，这里一个都不取（没锁的页上写到公式时，由 preview-host.ts 取）。
 //   · 成品显示时正文框还在，只是看不见、不占高度（宽度留着：稿纸的几何、小窗的宽都量它）。
 //   · 收掉成品 = 连 DOM 带里面的字一起收掉（加密的书锁上之后，页上不许还留着明文）。
 //   · 取不到包 → 照原文显示，说一句；换一页或重新锁一次再试。
-import { loadClassicScript } from "../load-script.ts";
-import type { FinishedPage, Layout, MathEngine, PageImage, renderFinished, ViewDeps } from "./view.ts";
-
-type ViewModule = { renderFinished: typeof renderFinished };
+import { loadKatex, loadView } from "./packages.ts";
+import type { FinishedPage, Layout, PageImage, ViewDeps } from "./view.ts";
 
 export interface LockedMarkdownDeps {
   /** 成品画在这里（正文框的兄弟）。 */
@@ -34,34 +32,6 @@ export interface LockedMarkdown {
   sync(): void;
   shown(): boolean;
   focus(options?: FocusOptions): void;
-}
-
-const KATEX_DIR = "./vendor/katex/";
-const katex = (): MathEngine | undefined => (globalThis as unknown as { katex?: MathEngine }).katex;
-/** KaTeX：脚本 + 样式。样式没到公式会散架，两样都到才算到。 */
-async function loadKatex(): Promise<MathEngine> {
-  const id = "katexStyle";
-  const style = document.getElementById(id) ? Promise.resolve() : new Promise<void>((done, fail) => {
-    const link = document.createElement("link");
-    link.id = id; link.rel = "stylesheet"; link.href = `${KATEX_DIR}katex.min.css`;
-    link.onload = () => done();
-    link.onerror = () => { link.remove(); fail(new Error("stylesheet failed to load: katex.min.css")); };
-    document.head.append(link);
-  });
-  await Promise.all([style, loadClassicScript(`${KATEX_DIR}katex.min.js`, () => !!katex())]);
-  return katex()!;
-}
-let viewModule: Promise<ViewModule> | null = null, failures = 0;
-/** 画法那个包：文件名带内容 hash，由 build.sh 写进 index.html 的 <meta name="markdown-view">。 */
-function loadView(): Promise<ViewModule> {
-  viewModule ??= (async (): Promise<ViewModule> => {
-    const name = document.querySelector<HTMLMetaElement>('meta[name="markdown-view"]')?.content;
-    if (!name) throw new Error("markdown-view meta missing");
-    const url = new URL(name, document.baseURI);
-    if (failures) url.searchParams.set("try", String(failures));   // 取失败过的模块地址，浏览器在这一次打开里不会再去取：换个查询串才是真的再试（离线壳认地址不看查询串）
-    return await import(url.href) as ViewModule;
-  })().catch((e: unknown) => { viewModule = null; failures++; throw e; });
-  return viewModule;
 }
 
 export function createLockedMarkdown(d: LockedMarkdownDeps): LockedMarkdown {

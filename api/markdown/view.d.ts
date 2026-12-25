@@ -1,7 +1,5 @@
-/** KaTeX 用到的那一个口。 */
-export interface MathEngine {
-    render(tex: string, into: HTMLElement, options: Record<string, unknown>): void;
-}
+import { type MathEngine } from "./math-render.ts";
+export { createMathPreview } from "./math-preview.ts";
 /** 图从哪来：url = 直接给 <img> 用的地址；note = 画不出来，照这句话说（external = 外站的图，不取，地址留着让人自己点）。 */
 export type PageImage = {
     kind: "image";

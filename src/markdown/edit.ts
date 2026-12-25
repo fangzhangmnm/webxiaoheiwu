@@ -1,0 +1,283 @@
+// 没锁的 Markdown 页「所见即所得」的编辑面：CodeMirror 6 接输入，画法和锁着的成品同一份（view.ts）。created 2026-12-24 by Claude Code（会话 wxhw-md7）
+//   设计 = ai-docs/workorders/markdown-epoch.md「真相只有正文框」和第 7 刀。住在 dist/markdown-view-<hash>.mjs 里，主包只准 import type；和正文框之间的来回在 view-host.ts。
+//   · 真相是正文框里的字。这里每改一次就报一截（hooks.onChange），由那边写回正文框；这里的字只是同一份字的另一个样子。
+//   · 光标在哪个东西里，那个东西露原文；没在写（焦点不在这里）全收起来。样子和行为照 CodeMirror 生态的惯例（Obsidian 的实时预览、Overleaf 的可视化编辑）。
+//   · 按着鼠标、正在组字的时候不换样子，只让已经画好的跟着字挪位：在手指、输入法底下改 DOM，选区会跳、组字会断。松开了、上屏了再画。
+//   · 滚动不归它：滚的是外面那张纸，要滚的时候叫 hooks.onFollow，由 app 那一处定滚到哪。
+import { Annotation, Compartment, EditorSelection, EditorState, RangeSet, RangeValue, StateEffect, StateField, type Extension, type SelectionRange, type Text } from "@codemirror/state";
+import { Decoration, EditorView, keymap, type DecorationSet, type KeyBinding, type ViewUpdate } from "@codemirror/view";
+import { deleteCharBackwardStrict, history, isolateHistory, redo, standardKeymap, undo } from "@codemirror/commands";
+import { diffEdit } from "../adv/paragraphs.ts";
+import { EDITABLE_ATTRS } from "../no-browser-assist.ts";
+import { compile, type Compiled, type Range } from "./compile.ts";
+import { createMathPreview, type MathPreview } from "./math-preview.ts";
+import { newline } from "./prefix.ts";
+import { Rows, decorate, geometry, hasMath, type FinishedPage, type Layout, type Places, type Reveal, type Tools, type ViewDeps } from "./view.ts";
+
+/** 选区：从哪选到哪（head = 光标）。 */
+export interface Caret { anchor: number; head: number }
+/** 一截改动：全文第 at 个字起，去掉 del 个字，换成 ins。before = 改之前的全文。 */
+export interface Splice { at: number; del: number; ins: string; before: string }
+export interface EditHooks {
+  /** 人在这里改了字、或者挪了光标。edit = null：只挪了光标。 */
+  onChange(edit: Splice | null, caret: Caret): void;
+  /** 光标那一行该露在屏上。 */
+  onFollow(): void;
+  /** 公式预览最高能到多少（px）。 */
+  room(): number;
+  /** 给读屏的名字。 */
+  label: string;
+}
+export interface EditingPage extends FinishedPage {
+  /** 换成另一份字：换页、云端换过、重载。撤销清掉。 */
+  reset(text: string, caret: Caret): void;
+  /** 同一份字被别处改了一截（规整标点、拖进来的字）：跟上，能撤销。 */
+  adopt(text: string, caret: Caret): void;
+  select(caret: Caret): void;
+  /** 暂时不收字（云端快进、换稿途中）。 */
+  freeze(on: boolean): void;
+  /** 纸的尺寸变了（字号、行宽、上下对行、字体到了）：照新的尺寸重画，字、选区、撤销都不动。 */
+  renew(layout: Layout): void;
+  /** 光标那一行的上下沿（视口坐标）；公式预览露着时 below = 它的下沿。 */
+  caretRow(): { top: number; bottom: number; below: number | null } | null;
+}
+
+/** 组字上屏之后等这么久再换样子：CodeMirror 自己要用 50 ms 收尾。 */
+const COMPOSED_MS = 60;
+/** 停手这么久才看一眼公式预览（和源码模式一样）。 */
+const SETTLE_MS = 60;
+
+const external = Annotation.define<boolean>();
+/** 样子可能该变了（焦点、松手、公式引擎到了、尺寸变了）：对一遍，没变就不动。 */
+const look = StateEffect.define<null>();
+const atom = new (class extends RangeValue {})();
+
+interface Asked extends Range { enters: boolean; answer: boolean }
+/** 现在画着的样子，和它是照什么画的。 */
+interface Drawing { doc: Text; source: string; compiled: Compiled; tools: Tools; layout: Layout; asked: Asked[]; deco: DecorationSet; blocks: Range[]; atoms: RangeSet<RangeValue> }
+
+/** 把一页开成能写的，画进 host。read = 现在的字和选区（等公式引擎的那一下里还可能在变，所以装上去的那一刻才读）。等的时候用不着了（stale）返回 null。 */
+export async function openEditing(host: HTMLElement, read: () => { text: string; caret: Caret }, deps: ViewDeps, first: Layout, hooks: EditHooks, stale: () => boolean): Promise<EditingPage | null> {
+  const math = hasMath(compile(read().text).spans) ? await deps.loadMath() : null;
+  if (stale()) return null;
+
+  const doc = host.ownerDocument, win = doc.defaultView!;
+  let layout = first, rows = first.rows ? new Rows(first, first.rows) : null, asked4math = math != null;
+  let tools: Tools = { math, deps, rows, editing: true, settled: () => view.requestMeasure() };
+  let focused = false, pressed = false, composing = false, gone = false, frozen = false;
+  const timers = { composed: 0, preview: 0 };
+
+  // ── 样子 ──
+
+  const points = (state: EditorState): number[] => { const { anchor, head } = state.selection.main; return focused ? [anchor, head] : []; };
+  const answer = (at: readonly number[], r: Range, enters: boolean): boolean => at.some((p) => p >= r.from && (enters ? p < r.to : p <= r.to));
+  function draw(state: EditorState, before: Drawing | null): Drawing {
+    const same = before?.doc === state.doc, source = same ? before!.source : state.doc.toString(), compiled = same ? before!.compiled : compile(source);
+    const at = points(state), asked: Asked[] = [], ask = (enters: boolean) => (r: Range): boolean => { const it = { from: r.from, to: r.to, enters, answer: answer(at, r, enters) }; asked.push(it); return it.answer; };
+    const reveal: Reveal = { touches: ask(false), enters: ask(true) }, places: Places = { blocks: [], prefixes: [] };
+    const deco = Decoration.set(decorate({ source, tools }, compiled, layout, reveal, places), true);
+    return { doc: state.doc, source, compiled, tools, layout, asked, deco, blocks: places.blocks, atoms: RangeSet.of(places.prefixes.map((p) => atom.range(p.from, p.to))) };
+  }
+  const drawing = StateField.define<Drawing>({
+    create: (state) => draw(state, null),
+    update: (now, tr) => {
+      if (pressed || composing) return tr.docChanged ? { ...now, deco: now.deco.map(tr.changes), atoms: now.atoms.map(tr.changes) } : now;   // doc 没跟着换，松手之后就认得出要重画
+      if (now.doc === tr.state.doc && now.tools === tools && now.layout === layout) {
+        const at = points(tr.state);
+        if (now.asked.every((it) => answer(at, it, it.enters) === it.answer)) return now;
+      }
+      return draw(tr.state, now);
+    },
+    provide: (field) => [EditorView.decorations.from(field, (d) => d.deco), EditorView.atomicRanges.of((v) => v.state.field(field).atoms)],
+  });
+  const refresh = (): void => { if (!gone) view.dispatch({ effects: look.of(null) }); };
+  /** 现在的编译结果：按着鼠标、组字时画着的那份是旧的。 */
+  const compiledNow = (state: EditorState): Compiled => { const d = state.field(drawing); return d.doc === state.doc ? d.compiled : compile(state.doc.toString()); };
+
+  // ── 键 ──
+
+  const enter = (soft: boolean) => (v: EditorView): boolean => {
+    if (v.state.readOnly) return true;
+    const { from, to } = v.state.selection.main, edit = newline(v.state.doc.toString(), compiledNow(v.state), from, to, soft);
+    v.dispatch({ changes: edit, selection: { anchor: edit.from + edit.insert.length }, scrollIntoView: true, userEvent: "input" });
+    return true;
+  };
+  const go = (v: EditorView, main: SelectionRange, head: number, extend: boolean): true => { v.dispatch({ selection: EditorSelection.single(extend ? main.anchor : head, head), scrollIntoView: true, userEvent: "select" }); return true; };
+  /** 上下走：收起来的公式块、表格，CodeMirror 会整个跨过去；这里停进去，它就露出原文。 */
+  const vertical = (forward: boolean, extend: boolean) => (v: EditorView): boolean => {
+    const { main } = v.state.selection;
+    if (!extend && !main.empty) return false;
+    const next = v.moveVertically(main, forward).head, { blocks } = v.state.field(drawing);
+    const hit = forward ? blocks.find((b) => b.from > main.head && b.from <= next) : blocks.filter((b) => b.to < main.head && b.to >= next).pop();
+    return hit ? go(v, main, forward ? hit.from : v.state.doc.lineAt(hit.to).from, extend) : false;
+  };
+  /** Home：先到字的开头（藏着的 - 、> 后面），再按一次到这一行最前面，前缀就露出来。 */
+  const home = (extend: boolean) => (v: EditorView): boolean => {
+    const { main } = v.state.selection, line = v.state.doc.lineAt(main.head);
+    let start = line.from;
+    v.state.field(drawing).atoms.between(line.from, line.to, (from, to) => { if (from === start) start = to; });
+    if (start === line.from || main.head === line.from) return false;
+    if (main.head === start) return go(v, main, line.from, extend);
+    const landed = v.moveToLineBoundary(main, false).head;
+    return landed <= start ? go(v, main, start, extend) : false;   // 折行的后几行照常走
+  };
+  const keys: KeyBinding[] = [
+    { key: "Enter", run: enter(false), shift: enter(true) },
+    { key: "Backspace", run: deleteCharBackwardStrict, shift: deleteCharBackwardStrict },   // 缺省那个会把行首的空格几个一删
+    { key: "ArrowUp", run: vertical(false, false), shift: vertical(false, true) },
+    { key: "ArrowDown", run: vertical(true, false), shift: vertical(true, true) },
+    { key: "Home", run: home(false), shift: home(true) },
+    { key: "Mod-z", run: undo, preventDefault: true },
+    { key: "Mod-Shift-z", run: redo, preventDefault: true },
+    { key: "Mod-y", run: redo, preventDefault: true },
+    ...standardKeymap,
+  ];
+
+  // ── 鼠标、手指 ──
+
+  let before: EditorSelection | null = null;   // 按下去之前的选区：点开链接不挪光标
+  const anchorOf = (e: Event): HTMLAnchorElement | null => (e.target as Element).closest?.<HTMLAnchorElement>("a.md-link[href]") ?? null;
+  function press(e: MouseEvent, v: EditorView): boolean {
+    before = v.state.selection;
+    if (e.button !== 0) return false;
+    const target = e.target as Element, check = target.closest<HTMLElement>(".md-check"), block = target.closest<HTMLElement>(".md-block");
+    if (check) {   // 任务的方框：勾上、去掉，光标不动
+      e.preventDefault();
+      const line = v.state.doc.lineAt(v.posAtDOM(check)), box = compiledNow(v.state).spans.find((s) => s.from >= line.from && s.to <= line.to && s.kind === "box" && s.box.type === "check");
+      if (box?.kind === "box" && box.box.type === "check" && !v.state.readOnly) v.dispatch({ changes: { from: box.from + 1, to: box.from + 2, insert: box.box.done ? " " : "x" }, userEvent: "input" });
+      return true;
+    }
+    if (!block || e.shiftKey || anchorOf(e) || target.closest(".md-picture")) return false;
+    e.preventDefault();   // 整块换掉的公式、表格：里面的字不是原文，落在哪由格子上记着的位置定
+    const at = v.posAtDOM(block) + Number(target.closest<HTMLElement>("[data-at]")?.dataset.at ?? 0);
+    pressed = false;
+    v.focus(); v.dispatch({ selection: { anchor: Math.min(at, v.state.doc.length) }, userEvent: "select.pointer" });
+    return true;
+  }
+  function open(e: MouseEvent, v: EditorView): boolean {
+    const link = anchorOf(e);
+    if (!link) return false;
+    e.preventDefault();
+    if (e.button !== 0 || !v.state.selection.main.empty) return true;   // 拖着选了字，不算点
+    if (before) v.dispatch({ selection: before });
+    win.open(link.href, "_blank", "noopener,noreferrer");
+    return true;
+  }
+  const down = (): void => { pressed = true; };
+  const up = (): void => { if (pressed) setTimeout(() => { pressed = false; refresh(); }, 0); };   // 等这一下的 click 过完
+  const composed = (): void => { clearTimeout(timers.composed); timers.composed = win.setTimeout(() => { composing = false; refresh(); later(); }, COMPOSED_MS); };
+
+  // ── 报出去 ──
+
+  function changed(u: ViewUpdate): void {
+    if (u.geometryChanged || u.docChanged || u.selectionSet) later();
+    if (!u.docChanged && !u.selectionSet) return;
+    if (u.docChanged && !asked4math && hasMath(compiledNow(u.state).spans)) void loadMath();
+    if (u.transactions.every((tr) => tr.annotation(external))) return;
+    const { anchor, head } = u.state.selection.main;
+    let edit: Splice | null = null;
+    if (u.docChanged) {
+      let from = Infinity, to = 0, end = 0;
+      u.changes.iterChangedRanges((fromA, toA, _fromB, toB) => { from = Math.min(from, fromA); to = toA; end = toB; });   // 一次改了几处（撤销、替换）就并成一截；改动的头在新旧两份里是同一个位置
+      edit = { at: from, del: to - from, ins: u.state.doc.sliceString(from, end), before: u.startState.doc.toString() };
+    }
+    hooks.onChange(edit, { anchor, head });
+  }
+  async function loadMath(): Promise<void> {
+    asked4math = true;
+    const engine = await deps.loadMath();
+    if (gone) return;
+    if (!engine) { asked4math = false; return; }   // 没取到：露着原文，下次改字再试
+    tools = { ...tools, math: engine }; preview = null; refresh(); later();
+  }
+
+  // ── 公式预览：贴在公式下面 ──
+
+  let preview: MathPreview | null = null, shownAt = -1;
+  const card = doc.createElement("div");
+  card.className = "math-preview is-under"; card.hidden = true;
+  function later(): void { clearTimeout(timers.preview); timers.preview = win.setTimeout(peek, SETTLE_MS); }
+  function peek(): void {
+    if (gone || composing || pressed) return;
+    const { main } = view.state.selection, d = view.state.field(drawing);
+    if (!focused || !tools.math) { preview?.hide(); return; }
+    preview ??= createMathPreview(card, { math: tools.math, mathError: deps.mathError, room: hooks.room, onGrown: () => { place(); hooks.onFollow(); } });
+    const inside = main.empty && d.compiled.spans.some((s) => s.kind === "box" && s.box.type === "math" && s.from === main.head) ? 1 : 0;   // 停在公式最前面也算：这时它已经露着原文了
+    const here = preview.update(d.source, main.from + inside, main.to + inside, d.compiled);
+    shownAt = here ? here.to : -1;
+    if (here) place(here.from);
+  }
+  let startAt = 0;
+  function place(from = startAt): void {
+    startAt = from;
+    if (shownAt < 0 || card.hidden) return;
+    const box = host.getBoundingClientRect(), last = view.coordsAtPos(shownAt, -1), head = view.coordsAtPos(from, 1);
+    if (!last || !head) return;
+    card.style.top = `${(last.top + last.bottom) / 2 + layout.lineHeight / 2 - box.top + 2}px`;
+    card.style.left = `${Math.max(0, Math.min(head.left - box.left, host.clientWidth - card.offsetWidth))}px`;
+  }
+
+  // ── 开起来 ──
+
+  const readOnly = new Compartment();
+  const clamp = (n: number, text: string): number => Math.max(0, Math.min(n, text.length));
+  const extensions = (): Extension => [
+    EditorState.lineSeparator.of("\n"),   // 编译只认 \n；CodeMirror 缺省还认 \r，两边的位置会对不上
+    readOnly.of(EditorState.readOnly.of(frozen)),
+    history(), keymap.of(keys), EditorView.lineWrapping, drawing,
+    EditorView.contentAttributes.of({ ...EDITABLE_ATTRS, "aria-label": hooks.label }),
+    EditorView.clipboardInputFilter.of((text) => text.replace(/\r\n?/g, "\n")),
+    EditorView.scrollHandler.of(() => { hooks.onFollow(); return true; }),
+    EditorView.updateListener.of(changed),
+    EditorView.domEventHandlers({
+      pointerdown: down, mousedown: press, click: open,
+      auxclick: (e) => !!anchorOf(e),
+      focus: () => { focused = true; refresh(); later(); },
+      blur: () => { setTimeout(() => { if (gone || doc.activeElement === view.contentDOM) return; focused = false; refresh(); later(); }, 0); },   // 整个窗口失焦时 activeElement 还是它：样子不动
+      compositionstart: () => { clearTimeout(timers.composed); composing = true; },
+      compositionend: composed,
+      beforeinput: (e) => { if (!e.inputType.startsWith("format")) return false; e.preventDefault(); return true; },   // 浏览器自带的加粗、斜体：改的是 DOM 不是字
+      drop: (e) => !!e.dataTransfer?.files.length,   // 拖进来的文件归 app
+    }),
+  ];
+  const create = (text: string, { anchor, head }: Caret): EditorState => EditorState.create({ doc: text, selection: { anchor: clamp(anchor, text), head: clamp(head, text) }, extensions: extensions() });
+  const initial = read();
+  host.classList.toggle("md-rows", !!rows);
+  const view: EditorView = new EditorView({ parent: host, state: create(initial.text, initial.caret) });
+  host.append(card);
+  rows?.attach(view);
+  for (const type of ["pointerup", "pointercancel", "dragend", "blur"]) win.addEventListener(type, up);
+  void doc.fonts?.ready.then(() => { if (!gone) view.requestMeasure(); });   // 公式的字体晚到一步，高度会变
+  const { lineTop: _lineTop, ...where } = geometry(view, () => layout);
+
+  return {
+    ...where,
+    focus: () => view.focus(),
+    reset: (text, caret) => { composing = false; preview?.forget(); view.setState(create(text, caret)); later(); if (!asked4math && hasMath(compiledNow(view.state).spans)) void loadMath(); },
+    adopt: (text, { anchor, head }) => {
+      const edit = diffEdit(view.state.doc.toString(), text);
+      view.dispatch({ ...(edit ? { changes: { from: edit.at, to: edit.at + edit.del, insert: edit.ins } } : {}), selection: { anchor: clamp(anchor, text), head: clamp(head, text) }, annotations: [external.of(true), isolateHistory.of("full")] });
+    },
+    select: ({ anchor, head }) => {
+      const { main } = view.state.selection, size = view.state.doc.length;
+      if (main.anchor !== anchor || main.head !== head) view.dispatch({ selection: { anchor: Math.min(anchor, size), head: Math.min(head, size) }, annotations: external.of(true) });
+    },
+    freeze: (on) => { if (on !== frozen) { frozen = on; view.dispatch({ effects: readOnly.reconfigure(EditorState.readOnly.of(on)) }); } },
+    renew: (next) => {
+      const old = rows;
+      layout = next; rows = next.rows ? new Rows(next, next.rows) : null; tools = { ...tools, rows };
+      host.classList.toggle("md-rows", !!rows); rows?.attach(view); refresh(); old?.destroy(); view.requestMeasure();
+    },
+    caretRow: () => {
+      const { main } = view.state.selection, at = view.coordsAtPos(main.head, main.assoc || 1);
+      if (!at) return null;
+      const middle = (at.top + at.bottom) / 2, half = Math.max(layout.lineHeight, at.bottom - at.top) / 2;
+      return { top: middle - half, bottom: middle + half, below: card.hidden ? null : card.getBoundingClientRect().bottom };
+    },
+    destroy: () => {
+      gone = true; clearTimeout(timers.composed); clearTimeout(timers.preview); preview?.forget(); card.remove();
+      for (const type of ["pointerup", "pointercancel", "dragend", "blur"]) win.removeEventListener(type, up);
+      rows?.destroy(); view.destroy();
+    },
+  };
+}
