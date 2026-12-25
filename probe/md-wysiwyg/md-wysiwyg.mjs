@@ -251,6 +251,18 @@ try {
     }
   }
 
+  if (part("余")) {
+    const A = await w.device("A");
+    await A.ctx.addInitScript(() => { let up = null; const kit = { get window() { return up; }, requestWindow: async () => { up = window.open("about:blank", "_blank", "width=500,height=300"); return up; } }; try { Object.defineProperty(window, "documentPictureInPicture", { configurable: true, get: () => kit }); } catch { /* ignore */ } });   // 小窗用同源弹窗顶替：无头里没有真的
+    await open(A); await go(A, "混排.md"); await toggle(A); let s = await editing(A);
+    await A.eval(() => { document.documentElement.dataset.theme = "night"; }); await caret(A, "x^2"); await A.wait(300); s = await look(A); await shot(A, "night"); check("夜间：公式预览露着", s.card, J(s));
+    await A.eval(() => { delete document.documentElement.dataset.theme; }); await click(A, ".math-preview"); s = await look(A); check("点公式预览：焦点、选区都不动", s.focus === "rich" && s.value.slice(0, s.sel[0]).endsWith("x^2") && s.card, J([s.focus, s.sel, s.card]));
+    await A.page.keyboard.press("Alt+p"); await A.wait(700); let mini = await A.eval(() => { const m = window.documentPictureInPicture.window; return m && { md: ["pending", "finished", "editing"].filter((x) => m.document.body.classList.contains("md-" + x)).join(), rich: !!m.document.querySelector(".cm-content"), value: m.document.getElementById("editor")?.value ?? null, seen: m.document.getElementById("advInput")?.getClientRects().length ?? 0 }; });
+    check("开小窗：里面照原文，编辑面收掉", mini && mini.md === "" && !mini.rich && mini.value === MIX && mini.seen > 0, J(mini));
+    await A.eval(() => window.documentPictureInPicture.window.close()); await A.page.waitForFunction(() => !!document.getElementById("markdownPage"), null, { timeout: 5000 }); s = await until(A, (x) => x.mode === "editing", 6000); check("收回小窗：又是所见即所得", alone(s) && s.value === MIX, J([s.mode, s.raw, s.rich]));
+    check("余这一段没有页面报错", A.errors.length === 0, A.errors.join(" / ")); await A.close();
+  }
+
   if (part("长")) {
     const A = await w.device("A"); await A.boot(server.url); await A.eval(() => window.__xhw.newDraft({ kind: "md" })); await A.wait(200); const long = Array.from({ length: 300 }, (_, i) => (i % 10 === 3 ? `设 $x_{${i}}^2$ 与 **第 ${i} 个** 相等。` : `第 ${i} 段，${"写字写字写字写字写字".repeat(5)}。`)).join("\n\n") + "\n\n尾";
     await A.eval((v) => { const e = document.getElementById("editor"); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); }, long); await A.wait(400); await toggle(A); await editing(A); await A.wait(300); await caret(A, "\n\n尾"); await A.wait(300); let s = await look(A); check(`长稿 ${long.length} 字：只画屏幕附近的`, (await A.eval(() => document.querySelectorAll("#markdownPage .cm-line").length)) < 200, J(await A.eval(() => document.querySelectorAll("#markdownPage .cm-line").length)));
