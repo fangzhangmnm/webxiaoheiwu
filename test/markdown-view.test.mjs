@@ -100,3 +100,20 @@ describe("markdown 两个编辑面不同时活着", () => {
     assert(/function markdownWritable\(\): boolean \{[\s\S]*?!project\.locked\(\) && !project\.readOnly\(\)[\s\S]*?!st\.locked/.test(app), "markdownWritable() must exclude locked books, read-only books and locked drafts");
   });
 });
+
+// 打字的每一条路都经 Field（工单 markdown-epoch 第 8 刀）：多一种编辑面 = 多写一份 Field，不在管线里分叉。真的打字在 probe/md-input、tools/kb-audit.mjs。
+describe("输入管线只认 Field", () => {
+  const read = (p) => readFileSync(p, "utf8"), code = (p) => read(p).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$|\s\/\/ .*$/gm, "");
+  it("管线、候选和软键盘里不碰文本框，也不认哪一种编辑面", () => {
+    for (const f of ["pipeline.ts", "dock.ts", "soft-keyboard.ts"]) {
+      const hit = code(`src/input/${f}`).match(/HTMLTextAreaElement|HTMLInputElement|\.selection(?:Start|End)|\.setSelectionRange|setRangeText|execCommand|replaceRange|cm-content|markdown/);
+      assert(!hit, `src/input/${f} reaches past the Field interface: ${hit?.[0]}`);
+    }
+  });
+  it("所见即所得登记进来，在拿到焦点之前；它自己那个包不带第二份登记表", () => {
+    const host = read("src/markdown/view-host.ts");
+    assert(/registerField\(fresh\.page\.field\);[\s\S]{0,200}d\.onSwitched\(\);\s*if \(focus\)/.test(host), "register the surface, let the app set the input mode, then focus");
+    for (const f of ["view.ts", "edit.ts", "math-preview.ts", "bundle.ts"]) assert(!/^import (?!type\b)[^;]*\/input\//m.test(read(`src/markdown/${f}`)), `src/markdown/${f} must import src/input/ as types only`);
+  });
+  it("安卓上也走普通的 contenteditable：EditContext 的组字事件不到页面上来", () => assert(/\.EDIT_CONTEXT = false;/.test(read("src/markdown/edit.ts")), "EditorView.EDIT_CONTEXT must stay off"));
+});

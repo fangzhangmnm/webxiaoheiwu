@@ -1,3 +1,4 @@
+import { type Field } from "../input/field.ts";
 import type { EditingPage } from "./edit.ts";
 import type { Layout, PageImage, ViewDeps } from "./view.ts";
 export interface MarkdownDisplayDeps {
@@ -28,7 +29,7 @@ export interface MarkdownDisplayDeps {
     room(): number;
     /** 编辑面给读屏的名字。 */
     label: string;
-    /** 换了显示方式：纸面上的件重排。 */
+    /** 换了显示方式（新的那一种还没拿到焦点）：纸面上的件重排。 */
     onSwitched(): void;
     onFailed(what: "view" | "math", error: unknown): void;
 }
@@ -41,6 +42,8 @@ export interface MarkdownDisplay {
     editing(): boolean;
     /** 焦点在编辑面里。 */
     focused(): boolean;
+    /** 编辑面给输入管线的那一面；没在显示编辑面 = null。 */
+    field(): Field | null;
     /** 焦点给成品 / 编辑面。编辑面的光标 = 正文框现在记着的选区。 */
     focus(options?: FocusOptions): void;
     /** 编辑面里光标那一行（视口坐标）；below = 底下那块公式预览的下沿。没在显示编辑面 = null。 */

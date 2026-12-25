@@ -181,7 +181,6 @@ export const S = {
   "md.imageDraft":       { zh: "单篇稿没有放图的地方，这张图显示不了：{src}", en: "A single draft has nowhere to keep images: {src}" },
   "md.wysiwyg":          { zh: "所见即所得", en: "Live preview" },
   "md.editAria":         { zh: "正文（所见即所得）", en: "Text (live preview)" },
-  "md.wysiwygIme":       { zh: "这里先用系统输入法：内置的还没接进来", en: "Use the system input method here: the built-in one is not connected yet" },
   "md.wysiwygNoPixel":   { zh: "像素字体照原文显示。换成别的字体才有所见即所得", en: "Pixel fonts show the source. Switch to another font for live preview" },
   "md.wysiwygNoAdv":     { zh: "逐段里照原文写。回到整页才有所见即所得", en: "Paragraph mode shows the source. Go back to the full page for live preview" },
   "md.viewFailed":       { zh: "Markdown 的排版没取到，先照原文显示", en: "Could not load the Markdown view; showing the source" },

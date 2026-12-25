@@ -7,6 +7,7 @@
 //   · 正文框不显示时还在，只是看不见、不占高度（宽度留着：稿纸的几何、小窗的宽都量它）。
 //   · 收掉 = 连 DOM 带里面的字一起收掉（加密的书锁上之后，页上不许还留着明文）。
 //   · 取不到包 → 照原文，说一句；换一页、重新锁一次、再切一次才重试。
+import { registerField, type Field } from "../input/field.ts";
 import { replaceRange } from "../text-edit.ts";
 import { loadKatex, loadView } from "./packages.ts";
 import type { Caret, EditingPage, Splice } from "./edit.ts";
@@ -35,7 +36,7 @@ export interface MarkdownDisplayDeps {
   room(): number;
   /** 编辑面给读屏的名字。 */
   label: string;
-  /** 换了显示方式：纸面上的件重排。 */
+  /** 换了显示方式（新的那一种还没拿到焦点）：纸面上的件重排。 */
   onSwitched(): void;
   onFailed(what: "view" | "math", error: unknown): void;
 }
@@ -48,6 +49,8 @@ export interface MarkdownDisplay {
   editing(): boolean;
   /** 焦点在编辑面里。 */
   focused(): boolean;
+  /** 编辑面给输入管线的那一面；没在显示编辑面 = null。 */
+  field(): Field | null;
   /** 焦点给成品 / 编辑面。编辑面的光标 = 正文框现在记着的选区。 */
   focus(options?: FocusOptions): void;
   /** 编辑面里光标那一行（视口坐标）；below = 底下那块公式预览的下沿。没在显示编辑面 = null。 */
@@ -198,6 +201,7 @@ export function createMarkdownDisplay(d: MarkdownDisplayDeps): MarkdownDisplay {
       drop();
       up = fresh; mirrored = read; urls = made?.urls ?? own;
       for (const [src, image] of made?.pictures ?? []) pictures.set(src, image);
+      if (fresh.edit) registerField(fresh.page.field);
       host.replaceChildren(holder); mode(next.edit ? "editing" : "finished"); d.onSwitched();
       if (focus) up.page.focus({ preventScroll: true });
       sync();   // 画的这一会儿里又变了的（字、只读），对上
@@ -234,6 +238,7 @@ export function createMarkdownDisplay(d: MarkdownDisplayDeps): MarkdownDisplay {
     shown: () => !!up && !host.hidden,
     editing: () => !!up?.edit && !host.hidden,
     focused: () => !!up?.edit && has(host),
+    field: () => live()?.field ?? null,
     focus: (options) => { live()?.select(caretNow()); up?.page.focus(options); },
     caretRow: () => live()?.caretRow() ?? null,
   };

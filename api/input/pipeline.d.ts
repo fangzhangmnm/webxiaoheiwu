@@ -1,11 +1,11 @@
 import type { NaturalCodeIME } from "../ime.ts";
-import { type TextField } from "./field.ts";
+import { type Field } from "./field.ts";
 export interface PipelineDeps {
     ime: NaturalCodeIME;
-    /** 这个框现在能不能改（正文框问 app 的锁 / 只读 / 世界线守卫；其余框看 readOnly）。 */
-    canEdit(el: TextField): boolean;
-    /** 键盘敲了一个键（不含修饰键；不含本模块自己合成的回车）：语音模式退场；e.isTrusted = 真的实体键盘 → 软键盘据此让位。el = 当时焦点所在的文本框（没有 = null）。 */
-    onKeydown?(el: TextField | null, e: KeyboardEvent): void;
+    /** 这个框现在能不能改（写正文的框问 app 的锁 / 只读 / 世界线守卫；其余框看它自己收不收字）。 */
+    canEdit(f: Field): boolean;
+    /** 键盘敲了一个键（不含修饰键；不含本模块自己合成的回车）：语音模式退场；e.isTrusted = 真的实体键盘 → 软键盘据此让位。f = 当时焦点所在的框（没有 = null）。 */
+    onKeydown?(f: Field | null, e: KeyboardEvent): void;
     /** 任何一次输入活动（闲置计时用）。 */
     onActivity?(): void;
     /** 输入法上屏了一个词（用户词库节流推）。 */
@@ -18,10 +18,10 @@ export interface InputPipeline {
     foldCapsLock: boolean;
     /** 系统输入法下打字时自动规整的总开关（v2.3.58，user 2026-10-23「引号正则之类的有一个总体的开关，以后别的正则也一起控制」）：现在管引号，以后别的规整也挂这里。app 按设置设。 */
     autoTidy: boolean;
-    /** app 自己的键要打进哪个框：焦点所在的文本框；焦点丢了就回到上一个还在屏上的文本框并把焦点还给它。没有 → null。 */
-    target(): TextField | null;
-    /** 只看不动（画候选用）：焦点所在的文本框。 */
-    focused(): TextField | null;
+    /** app 自己的键要打进哪个框：焦点所在的那个；焦点丢了就回到上一个还在屏上的框并把焦点还给它。没有 → null。 */
+    target(): Field | null;
+    /** 只看不动（画候选用）：焦点所在的框。 */
+    focused(): Field | null;
     /** 按一个键（KeyboardEvent.key 词汇："a" / "Backspace" / "Enter" / " " / "ArrowLeft"）：先问输入法，它不要就做默认动作。 */
     press(key: string): Promise<void>;
     /** 原样落字（符号层 / 大写字母）：组字中先把首选上屏，再落字；不经输入法。 */
@@ -33,10 +33,10 @@ export interface InputPipeline {
     /** 中 ↔ 英（同实体键盘单击 Shift）。 */
     toggleMode(): Promise<void>;
     /** 把一个已经到手的 keydown 交给输入法（焦点不在任何框上时 app 把第一击救回正文用）。 */
-    routeHardwareKey(el: TextField, e: KeyboardEvent): Promise<void>;
+    routeHardwareKey(f: Field, e: KeyboardEvent): Promise<void>;
     /** app 道里排着的改字现在就做完（落盘 / 换页 / 离开之前：文本框此刻必须是最新的）。 */
     flushText(): void;
-    /** 再挂一个窗口（小窗，v2.3.60）：实体键盘 / 系统组字 / 焦点这些整页监听多挂一份；「焦点所在的文本框」也认这个窗口。返回解绑。 */
+    /** 再挂一个窗口（小窗，v2.3.60）：实体键盘 / 系统组字 / 焦点这些整页监听多挂一份；「焦点所在的框」也认这个窗口。返回解绑。 */
     attachWindow(win: Window): () => void;
 }
 export declare function createInputPipeline(d: PipelineDeps): InputPipeline;

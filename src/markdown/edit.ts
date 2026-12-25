@@ -3,11 +3,13 @@
 //   · 真相是正文框里的字。这里每改一次就报一截（hooks.onChange），由那边写回正文框；这里的字只是同一份字的另一个样子。
 //   · 光标在哪个东西里，那个东西露原文；没在写（焦点不在这里）全收起来。样子和行为照 CodeMirror 生态的惯例（Obsidian 的实时预览、Overleaf 的可视化编辑）。
 //   · 按着鼠标、正在组字的时候不换样子，只让已经画好的跟着字挪位：在手指、输入法底下改 DOM，选区会跳、组字会断。松开了、上屏了再画。
+//   · 打字的另外几路（内置输入法、软键盘、语音退格、打字时规整标点）经 field 进来：它是 src/input/field.ts 那个接口的一份实现，主包登记（view-host.ts）。
 //   · 滚动不归它：滚的是外面那张纸，要滚的时候叫 hooks.onFollow，由 app 那一处定滚到哪。
 import { Annotation, Compartment, EditorSelection, EditorState, RangeSet, RangeValue, StateEffect, StateField, type Extension, type SelectionRange, type Text } from "@codemirror/state";
-import { Decoration, EditorView, keymap, type DecorationSet, type KeyBinding, type ViewUpdate } from "@codemirror/view";
+import { Decoration, EditorView, keymap, runScopeHandlers, type DecorationSet, type KeyBinding, type ViewUpdate } from "@codemirror/view";
 import { deleteCharBackwardStrict, history, isolateHistory, redo, standardKeymap, undo } from "@codemirror/commands";
 import { diffEdit } from "../adv/paragraphs.ts";
+import type { Field } from "../input/field.ts";
 import { EDITABLE_ATTRS } from "../no-browser-assist.ts";
 import { compile, type Compiled, type Range } from "./compile.ts";
 import { createMathPreview, type MathPreview } from "./math-preview.ts";
@@ -29,6 +31,8 @@ export interface EditHooks {
   label: string;
 }
 export interface EditingPage extends FinishedPage {
+  /** 给输入管线的那一面。一直是同一个。 */
+  field: Field;
   /** 换成另一份字：换页、云端换过、重载。撤销清掉。 */
   reset(text: string, caret: Caret): void;
   /** 同一份字被别处改了一截（规整标点、拖进来的字）：跟上，能撤销。 */
@@ -48,6 +52,10 @@ const COMPOSED_MS = 60;
 const SETTLE_MS = 60;
 /** 公式引擎没取到，隔这么久才再试（断着网时别每打一个字都去取）。 */
 const RETRY_MS = 15000;
+
+// 安卓的 Chrome 上 CodeMirror 缺省走 EditContext：组字的事件不到页面上来，不带按键的上屏字也不发 beforeinput，输入管线接不住。
+//   关掉它，各平台走同一条路（普通的 contenteditable，CodeMirror 自己留的开关）。
+(EditorView as unknown as { EDIT_CONTEXT: boolean }).EDIT_CONTEXT = false;
 
 const external = Annotation.define<boolean>();
 /** 样子可能该变了（焦点、松手、公式引擎到了、尺寸变了）：对一遍，没变就不动。 */
@@ -169,6 +177,26 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
   const up = (): void => { if (pressed) setTimeout(() => { pressed = false; refresh(); }, 0); };   // 等这一下的 click 过完
   const composed = (): void => { clearTimeout(timers.composed); timers.composed = win.setTimeout(() => { composing = false; refresh(); later(); }, COMPOSED_MS); };
 
+  // ── 输入管线那一面 ──
+
+  let quiet = false;   // 点进来不叫出系统的软键盘
+  /** 软键盘上的退格、回车、左右 = 按了实体键：走同一份键位。 */
+  const strike = (key: string): void => { runScopeHandlers(view, new KeyboardEvent("keydown", { key, cancelable: true }), "editor"); };
+  const range = (): [number, number] => { const { from, to } = view.state.selection.main; return [from, to]; };
+  const replace = (from: number, to: number, insert: string): void => {
+    if (view.state.readOnly) return;
+    view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, scrollIntoView: true, userEvent: insert ? "input.type" : "delete" });
+  };
+  /** 上屏的字 CodeMirror 要等一下才从 DOM 里读进来（安卓上等一帧）：读到了才叫；几帧还对不上就算了。 */
+  function composedText(text: string, then: (from: number, to: number) => void, tries = 4): void {
+    win.setTimeout(() => {
+      if (gone) return;
+      const { empty, head } = view.state.selection.main, from = head - text.length;
+      if (empty && from >= 0 && view.state.sliceDoc(from, head) === text) then(from, head);
+      else if (tries > 1) win.requestAnimationFrame(() => composedText(text, then, tries - 1));
+    }, 0);
+  }
+
   // ── 报出去 ──
 
   let following = false;
@@ -231,7 +259,7 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
     EditorState.lineSeparator.of("\n"),   // 编译只认 \n；CodeMirror 缺省还认 \r，两边的位置会对不上
     readOnly.of(EditorState.readOnly.of(frozen)),
     history(), keymap.of(keys), EditorView.lineWrapping, drawing,
-    EditorView.contentAttributes.of({ ...EDITABLE_ATTRS, "aria-label": hooks.label }),
+    EditorView.contentAttributes.of(() => ({ ...EDITABLE_ATTRS, "aria-label": hooks.label, ...(quiet ? { inputmode: "none" } : {}) })),
     EditorView.clipboardInputFilter.of((text) => text.replace(/\r\n?/g, "\n")),
     EditorView.scrollHandler.of(() => { follow(); return true; }),
     EditorView.updateListener.of(changed),
@@ -258,6 +286,19 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
 
   return {
     ...where,
+    field: {
+      el: view.contentDOM, range, replace,
+      masked: () => false,
+      writable: () => !view.state.readOnly,
+      focus: () => view.focus(),
+      hideSystemKeyboard: (on) => { if (on !== quiet) { quiet = on; refresh(); } },
+      slice: (from, to) => view.state.sliceDoc(from, to),
+      insert: (text) => replace(...range(), text),
+      backspace: () => strike("Backspace"),
+      enter: () => strike("Enter"),
+      move: (dir) => strike(dir < 0 ? "ArrowLeft" : "ArrowRight"),
+      composed: composedText,
+    },
     focus: () => view.focus(),
     reset: (text, caret) => { composing = false; preview?.forget(); view.setState(create(text, caret)); later(); if (!asked4math && hasMath(compiledNow(view.state).spans)) void loadMath(); },
     adopt: (text, { anchor, head }) => {

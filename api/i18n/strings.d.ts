@@ -672,10 +672,6 @@ export declare const S: {
         readonly zh: "正文（所见即所得）";
         readonly en: "Text (live preview)";
     };
-    readonly "md.wysiwygIme": {
-        readonly zh: "这里先用系统输入法：内置的还没接进来";
-        readonly en: "Use the system input method here: the built-in one is not connected yet";
-    };
     readonly "md.wysiwygNoPixel": {
         readonly zh: "像素字体照原文显示。换成别的字体才有所见即所得";
         readonly en: "Pixel fonts show the source. Switch to another font for live preview";

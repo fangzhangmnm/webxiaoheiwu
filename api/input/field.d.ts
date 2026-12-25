@@ -1,15 +1,30 @@
-export type TextField = HTMLTextAreaElement | HTMLInputElement;
-/** 是不是能打字的框（textarea / 文本类 input）；不是 → null。 */
-export declare function asTextField(x: unknown): TextField | null;
-/** 密码框（type=password 或 -webkit-text-security 打码）：不走内置输入法（密码是 ASCII，拼音组字会把它吃掉），候选不显示。 */
-export declare const isMasked: (el: HTMLElement) => boolean;
-export declare const isWritable: (el: TextField) => boolean;
-export declare function insertText(el: TextField, text: string): void;
-/** 退格：有选区删选区，否则删光标前一个字。返回删没删。光标已在最前面 = 删不了，在框上发一个 `backspaceatstart`（对话框模式据此和上一段接回去；实体键盘的同一下由框自己的 keydown 认）。 */
-export declare function deleteBackward(el: TextField): boolean;
-/** 左右挪一个字（有选区 → 收到选区那一头）。 */
-export declare function moveCaret(el: TextField, dir: -1 | 1): void;
+export interface Field {
+    /** 拿焦点的那个元素。同一个元素永远是同一个 Field。 */
+    readonly el: HTMLElement;
+    /** 密码框：不走内置输入法（密码是 ASCII，拼音组字会把它吃掉），候选不显示。 */
+    masked(): boolean;
+    /** 它自己收不收字（只读、停用、正在换稿）。app 的锁另问（pipeline 的 canEdit）。 */
+    writable(): boolean;
+    focus(): void;
+    /** 打开 = 点进来不叫出系统的软键盘。 */
+    hideSystemKeyboard(on: boolean): void;
+    /** 选区，小的在前；没选字时两个一样 = 光标。 */
+    range(): [number, number];
+    slice(from: number, to: number): string;
+    /** 把 [from, to) 换成 text，光标落在它后面。进撤销；听改动的人（落盘、排版）照常听得到。 */
+    replace(from: number, to: number, text: string): void;
+    /** 在光标处落字，有选区就换掉选区。放不下（maxLength）就不落。 */
+    insert(text: string): void;
+    backspace(): void;
+    enter(): void;
+    /** 左右挪一个字；有选区 → 收到选区那一头。 */
+    move(dir: -1 | 1): void;
+    /** 系统输入法刚上屏了 text（compositionend 当场叫）：等这几个字读得到了，叫 then，给出它在哪。光标前面不是它 = 不叫。 */
+    composed(text: string, then: (from: number, to: number) => void): void;
+}
+/** 登记一个不是文本框的编辑面。元素没了自己就没了，不用注销。 */
+export declare function registerField(field: Field): void;
+/** x（事件的 target、activeElement）在哪个能打字的地方里；不在 = null。编辑面里点到的是里头的小块，所以往外找。 */
+export declare function fieldAt(x: unknown): Field | null;
 /** 这个 keydown 是不是本模块自己发的（软键盘的回车在单行框里 = 合成一次 Enter 让框自己的处理器去提交）。输入管线据此不再路由它。 */
 export declare const isOwnSyntheticKey: (e: Event) => boolean;
-/** 回车：多行框 = 换行；单行框 = 让这个框自己的 Enter 处理器去做（sheet 确定 / 章节名提交 / 检索）。 */
-export declare function pressEnter(el: TextField): void;

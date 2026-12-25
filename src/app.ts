@@ -66,7 +66,7 @@ import { replaceRange } from "./text-edit.ts";
 import { createInputPipeline } from "./input/pipeline.ts";
 import { createImeDock } from "./input/dock.ts";
 import type { MicKeyState } from "./input/soft-keyboard.ts";
-import { asTextField, type TextField } from "./input/field.ts";
+import { fieldAt, type Field } from "./input/field.ts";
 import { asPaperStyle, createPaper, type PaperStyle } from "./ui/paper.ts";
 import { pixelGrid, lineWidthFor, PIXEL_LINE_DOTS, CELL_DOTS, type PixelGrid, type PixelScreen } from "./ui/pixel-layout.ts";
 import { createPixelGlyphs, type PixelGlyphs } from "./ui/pixel-glyphs.ts";
@@ -238,10 +238,10 @@ function keyboardWanted(): boolean {
   if (pref === "on") return kbHiddenBy !== "user";
   return TOUCH_PRIMARY ? kbHiddenBy == null : kbSummoned;
 }
-function applyInputModeTo(el: TextField): void { if (ime.enabled) el.setAttribute("inputmode", "none"); else el.removeAttribute("inputmode"); }
-function applyInputModeAll(): void { for (const n of document.querySelectorAll("textarea, input")) { const f = asTextField(n); if (f) applyInputModeTo(f); } }
-document.addEventListener("pointerdown", (e) => { const f = asTextField(e.target); if (f) applyInputModeTo(f); }, true);   // 后来才生出来的框：赶在聚焦之前
-document.addEventListener("focusin", (e) => { const f = asTextField(e.target); if (f) applyInputModeTo(f); }, true);
+const applyInputModeTo = (f: Field | null | undefined): void => f?.hideSystemKeyboard(ime.enabled);
+function applyInputModeAll(): void { for (const n of document.querySelectorAll("textarea, input")) applyInputModeTo(fieldAt(n)); applyInputModeTo(mdPage?.field()); }
+document.addEventListener("pointerdown", (e) => applyInputModeTo(fieldAt(e.target)), true);   // 后来才生出来的框：赶在聚焦之前
+document.addEventListener("focusin", (e) => applyInputModeTo(fieldAt(e.target)), true);
 let onKeyboardFloor: (() => void) | null = null;   // 键盘那一块的高度变了 → 浮窗（参考窗）让位；参考窗宿主建好之后才接上
 if (window.visualViewport) {   // iOS 软键盘：键盘高度 → --kb-offset，纸面整体缩到键盘上方（styles .page height）；iOS 若把视口顶上去，拉回 0 让固定顶栏别被推出屏
   const vv = window.visualViewport;
@@ -659,7 +659,7 @@ mdPage = createMarkdownDisplay({
   brokenImage: (src) => t("md.imageBroken", { src }), mathError: (e) => t("md.mathError", { e }),
   layout: () => ({ lineHeight: paper.lineHeight(), font: parseFloat(getComputedStyle(editorEl).fontSize) || 16, rows: rowAlignPref() ? { base: paper.baseline(), rule: paper.ruleTop() } : null }),
   scroller: () => scroller(), rowTop: (offset) => paper.rowTop(offset),
-  onSwitched: () => { syncBodyHeight(); if (imeDockReady) renderKbToggle(); },
+  onSwitched: () => { applyInputModeTo(mdPage?.field()); syncBodyHeight(); if (imeDockReady) renderKbToggle(); },
   onFailed: (what, e) => { reportError(e, "log"); setStatus(t(what === "view" ? "md.viewFailed" : "md.mathFailed"), { error: true }); },
 });
 /** 现在开着的是哪一页：换一页 / 换一篇就换一个字符串。 */
@@ -1741,7 +1741,6 @@ function setMdEdit(on: boolean): void {
   mdEditOn = on; deviceKvSet("mdEdit", on ? "wysiwyg" : null);
   focusWriting({ preventScroll: true });   // 先在这一边拿到焦点，换过去的时候跟着走
   applyAdv();
-  if (on && ime.enabled) setStatus(t("md.wysiwygIme"));
 }
 function setAdv(on: boolean): void {
   if (on && !pageWritable) return;
@@ -2031,16 +2030,18 @@ function applyQuoteStyle(v: "curly" | "corner"): void { ime.quoteStyle = v; setQ
 /** 系统输入法下打字时自动规整（v2.3.58，user 2026-10-23「引号正则之类的有一个总体的开关，以后别的正则也一起控制。只有在用系统输入法的时候才有这个选项」）：跟人走（synced prefs），缺省开。 */
 const autoTidyPref = (): boolean => prefs.getItem<boolean>("autoTidy") !== false;
 let voiceMode = false;   // 语音模式 = 上一次输入来自语音、之后没敲过实体键——只有纯鼠标/手柄口述的人看得到退格钮（user 2026-09-04「纯鼠标语音模式可能需要一个退格键」）
+/** 这个框就是正文：照原文写的那个，或者所见即所得。 */
+const isBody = (f: Field | null): boolean => !!f && (f.el === editorEl || f === mdPage?.field());
 const input = createInputPipeline({
   ime,
-  canEdit: (el) => (el === editorEl || el === advInput ? canEditNow() : true),   // 对话框写的就是正文：同一把锁
+  canEdit: (f) => (isBody(f) || f.el === advInput ? canEditNow() : true),   // 对话框写的就是正文：同一把锁
   onActivity: () => { lastTypingAt = Date.now(); idlePoke(); },
   onCommit: () => { scheduleUserDictPush(); },
   onChange: () => renderImeState(),
-  onKeydown: (el, e) => {
-    if (voiceMode && el === editorEl && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || e.key === "Backspace" || e.key === "Enter")) { voiceMode = false; renderMicVisibility(); }   // 敲了实体键 = 不是纯口述
+  onKeydown: (f, e) => {
+    if (voiceMode && isBody(f) && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || e.key === "Backspace" || e.key === "Enter")) { voiceMode = false; renderMicVisibility(); }   // 敲了实体键 = 不是纯口述
     if (!e.isTrusted || softKeyboardPref() !== "auto") return;   // 只有真的实体键盘才让软键盘让位（探针 / 合成事件不算）
-    if (mdPage?.focused()) return;   // 所见即所得里用的是系统键盘，它敲出来的键和实体键盘的分不开：不据此记「有实体键盘」
+    if (!ime.enabled) return;   // 用系统输入法时，系统软键盘敲出来的键和实体键盘的分不开：不据此记「有实体键盘」（内置的开着，系统软键盘不会出来）
     if (TOUCH_PRIMARY) { if (kbHiddenBy !== "hardware") { kbHiddenBy = "hardware"; deviceKvSet("softKeyboardHidden", "hw"); renderImeState(); } }   // 实体键盘在：软键盘让位，候选回到 PC 式悬浮
     else if (kbSummoned) { kbSummoned = false; renderImeState(); }
   },
@@ -2053,15 +2054,21 @@ const imeDock = createImeDock({
   onMic: () => toggleMic(),   // 手机键盘底排的话筒键（v2.3.31）= 纸面话筒钮同一个动作
   onLayout: () => {
     paper.refresh(); syncBodyHeight(); renderMicVisibility(); followCaret(); refHost.relayout();   // renderMicVisibility 里含 renderKbToggle；键盘露 / 收 = 话筒在键盘里还是在纸上
-    const f = input.focused(); if (f && f !== editorEl && f.closest(".crypto-modal")) f.scrollIntoView({ block: "nearest" });   // sheet 里的框：键盘露出来之后别被它挡住
+    const f = input.focused()?.el; if (f?.closest(".crypto-modal")) f.scrollIntoView({ block: "nearest" });   // sheet 里的框：键盘露出来之后别被它挡住
   },
 });
 imeDockReady = true;
 // 触屏点文本框：按「收起」收掉的键盘回来（实体键盘让位的不回来，见 kbHiddenBy）
-onTap(document, (e) => e.pointerType !== "mouse" && kbHiddenBy === "user" && !!asTextField(e.target), () => { kbHiddenBy = null; setTimeout(renderImeState, 0); }, { capture: true });   // 划动滚动不算「点」（v2.1.34）
+onTap(document, (e) => e.pointerType !== "mouse" && kbHiddenBy === "user" && !!fieldAt(e.target), () => {   // 划动滚动不算「点」（v2.1.34）
+  // 等这一下点完、光标落好了再露：键盘一露纸就滚去光标那一行，露早了这一点会落到别的行上（v4.0.11）。没有 click 来（长按、手势被系统拿走）就到点再露
+  const show = (): void => { clearTimeout(late); document.removeEventListener("click", clicked, true); kbHiddenBy = null; renderImeState(); };
+  const clicked = (): void => { clearTimeout(late); late = setTimeout(show, 30); };
+  let late = setTimeout(show, 400);
+  document.addEventListener("click", clicked, true);
+}, { capture: true });
 /** 纸面左下角的键盘钮：软键盘没露着、而这台设备可能用得上（触屏为主 / Quest）时才在。点 = 召出软键盘并把焦点放回文本框。 */
 function renderKbToggle(): void {
-  const usable = !mdPage?.editing() && ime.enabled && softKeyboardPref() !== "off" && (TOUCH_PRIMARY || IS_QUEST_BROWSER) && !imeDock.keyboardShown();
+  const usable = ime.enabled && softKeyboardPref() !== "off" && (TOUCH_PRIMARY || IS_QUEST_BROWSER) && !imeDock.keyboardShown();
   kbToggle.hidden = !usable || micButton.hidden;   // 纸面上没法打字的时候（锁着 / 图片页 / 没有稿）话筒不在，键盘钮也不在
 }
 kbToggle.addEventListener("mousedown", (e) => e.preventDefault());
@@ -2187,7 +2194,7 @@ const micButton = $<HTMLButtonElement>("micButton");
 const voiceBackspaceButton = $<HTMLButtonElement>("voiceBackspaceButton");
 const voiceModel = (): ModelKey => modelKeyFrom(prefs.getItem<string>("voiceProvider"));   // 旧值 webspeech/groq/openai → 默认 SenseVoice
 const voiceSource = (): string => (deviceKvGet("voiceModelSource") || MODEL_SOURCE_DEFAULT).replace(/\/+$/, "");
-const onVoiceInsert = () => { noteExternalEditAny(); idle.poke(); if (!voiceMode) { voiceMode = true; renderMicVisibility(); } };
+const onVoiceInsert = () => { noteExternalEditAny(); if (mdPage?.editing()) followCaret(); idle.poke(); if (!voiceMode) { voiceMode = true; renderMicVisibility(); } };
 function idlePoke(): void { idle.poke(); }   // 输入管线在 idle 之前创建：晚绑定
 const voiceErrorText = (error: unknown): string => {
   const raw = error instanceof Error ? error.message : String(error);
@@ -2953,8 +2960,8 @@ document.addEventListener("keydown", (event: KeyboardEvent) => {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.key.length !== 1 && event.key !== "Backspace" && event.key !== "Enter") return;
   if (!recoverEditorFocus()) return;
-  if (mdPage?.editing()) return;   // 所见即所得还没接内置输入法：这一击的默认动作落进它
-  void input.routeHardwareKey(editorEl, event);   // 这一击不丢：直接走编辑器的输入法路径（放行键的默认动作会落进刚聚焦的编辑器）
+  const f = input.focused();
+  if (f) void input.routeHardwareKey(f, event);   // 这一击不丢：直接走输入法的路（放行键的默认动作会落进刚拿到焦点的那个框）
 });
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") hiddenAt ||= Date.now();

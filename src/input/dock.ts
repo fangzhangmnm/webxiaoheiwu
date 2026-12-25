@@ -13,7 +13,6 @@
 import type { NaturalCodeIME } from "../ime.ts";
 import type { InputPipeline } from "./pipeline.ts";
 import { createSoftKeyboard, type SoftKeyboardDeps, type KeyboardForm } from "./soft-keyboard.ts";
-import { isMasked } from "./field.ts";
 import { iconHtml } from "../ui/icon.ts";
 
 const FLOAT_LINGER_MS = 350;   // 悬浮候选条被触屏点过之后多留这么久（空着）：等手指抬起、原生手势判完
@@ -106,7 +105,7 @@ export function createImeDock(d: ImeDockDeps): ImeDock {
   function render(): void {
     const s = ime.getState();
     const field = pipeline.focused();
-    const masked = !!field && isMasked(field);
+    const masked = !!field?.masked();
     const want = !!field && s.enabled && d.keyboardWanted();
     if (want) { if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; } setShown(true); }
     else if (shown && !hideTimer) hideTimer = setTimeout(() => { hideTimer = null; if (!(pipeline.focused() && ime.getState().enabled && d.keyboardWanted())) setShown(false); renderFloating(); }, HIDE_DELAY_MS);
@@ -129,7 +128,7 @@ export function createImeDock(d: ImeDockDeps): ImeDock {
   function renderFloating(): void {
     const s = ime.getState();
     const field = pipeline.focused();
-    const composing = s.enabled && !!s.buffer && !!field && !isMasked(field);
+    const composing = s.enabled && !!s.buffer && !!field && !field.masked();
     const flashing = Date.now() < modeFlashUntil;
     if (shown || (!composing && !flashing && Date.now() >= lingerUntil)) { d.floating.classList.add("hidden"); fPreedit.textContent = ""; fCands.innerHTML = ""; return; }
     d.floating.classList.remove("hidden");

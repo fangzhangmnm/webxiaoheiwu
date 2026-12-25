@@ -1,24 +1,25 @@
 // 输入管线（深模块）：所有「往文本框里打字」的路都从这里过。created 2026-09-29 by Claude Fable 5.1
+//   2026-12-24（Claude Code，会话 wxhw-md8）：这里不再认文本框，只认 field.ts 的 Field——文本框、输入框、所见即所得的编辑面各是一份实现。下面说「框」= 一个 Field。
 //   user 2026-09-29「加软键盘…可能得收一个深模块。以及一大堆输入上面的问题…不知道是插入的 hook 和 undo 还是没有收成窄接口」。
 //   以前这一段住在 app.ts（setupImeOn / imeKeydown / routeSyntheticKey / commitText，按元素逐个挂）；现在：
 //     · 入口只有三种：实体键盘（window 捕获阶段的 keydown，任何文本框自动接入，不用逐个登记）、系统层组字 / 系统软键盘（beforeinput / compositionend）、
 //       app 自己的键（软键盘 / 候选条 / 退格钮 → press / literal / pick）。
-//     · 出口只有一个：text-edit 的 replaceRange（保 undo 栈、必发 input）。落盘节律 / 排版 / 章节名框都听 input，不再靠调用方事后「记一笔」。
+//     · 出口只有一个：Field 的改字（文本框里 = text-edit 的 replaceRange：保 undo 栈、必发 input）。落盘节律 / 排版 / 章节名框都听 input，不再靠调用方事后「记一笔」。
 //     · 输入法吃掉的键 = 在 window 捕获阶段就 preventDefault —— 后面的处理器（sheet 的 Esc / Enter、章节名框、全局快捷键）看 defaultPrevented 让路，
 //       同「系统输入法组字中 keydown 的 isComposing」一个口径（ui/text-field.ts isCompositionKey 一并认）。
 //     · app 自己的键排成一条队（上一个键连同它的上屏都做完，下一个键才开始）：连打「ni 空格 。」顺序不会乱。
 //   不管的事：键盘长什么样（soft-keyboard.ts）、候选画在哪（dock.ts）、哪个框能不能改（deps.canEdit）。
 import type { NaturalCodeIME, ImeResult } from "../ime.ts";
-import { replaceRange, isProgrammaticEdit } from "../text-edit.ts";
+import { isProgrammaticEdit } from "../text-edit.ts";
 import { quotesToStyle } from "../zh-punct.ts";
-import { asTextField, isMasked, isWritable, insertText, deleteBackward, moveCaret, pressEnter, isOwnSyntheticKey, type TextField } from "./field.ts";
+import { fieldAt, isOwnSyntheticKey, type Field } from "./field.ts";
 
 export interface PipelineDeps {
   ime: NaturalCodeIME;
-  /** 这个框现在能不能改（正文框问 app 的锁 / 只读 / 世界线守卫；其余框看 readOnly）。 */
-  canEdit(el: TextField): boolean;
-  /** 键盘敲了一个键（不含修饰键；不含本模块自己合成的回车）：语音模式退场；e.isTrusted = 真的实体键盘 → 软键盘据此让位。el = 当时焦点所在的文本框（没有 = null）。 */
-  onKeydown?(el: TextField | null, e: KeyboardEvent): void;
+  /** 这个框现在能不能改（写正文的框问 app 的锁 / 只读 / 世界线守卫；其余框看它自己收不收字）。 */
+  canEdit(f: Field): boolean;
+  /** 键盘敲了一个键（不含修饰键；不含本模块自己合成的回车）：语音模式退场；e.isTrusted = 真的实体键盘 → 软键盘据此让位。f = 当时焦点所在的框（没有 = null）。 */
+  onKeydown?(f: Field | null, e: KeyboardEvent): void;
   /** 任何一次输入活动（闲置计时用）。 */
   onActivity?(): void;
   /** 输入法上屏了一个词（用户词库节流推）。 */
@@ -31,10 +32,10 @@ export interface InputPipeline {
   foldCapsLock: boolean;
   /** 系统输入法下打字时自动规整的总开关（v2.3.58，user 2026-10-23「引号正则之类的有一个总体的开关，以后别的正则也一起控制」）：现在管引号，以后别的规整也挂这里。app 按设置设。 */
   autoTidy: boolean;
-  /** app 自己的键要打进哪个框：焦点所在的文本框；焦点丢了就回到上一个还在屏上的文本框并把焦点还给它。没有 → null。 */
-  target(): TextField | null;
-  /** 只看不动（画候选用）：焦点所在的文本框。 */
-  focused(): TextField | null;
+  /** app 自己的键要打进哪个框：焦点所在的那个；焦点丢了就回到上一个还在屏上的框并把焦点还给它。没有 → null。 */
+  target(): Field | null;
+  /** 只看不动（画候选用）：焦点所在的框。 */
+  focused(): Field | null;
   /** 按一个键（KeyboardEvent.key 词汇："a" / "Backspace" / "Enter" / " " / "ArrowLeft"）：先问输入法，它不要就做默认动作。 */
   press(key: string): Promise<void>;
   /** 原样落字（符号层 / 大写字母）：组字中先把首选上屏，再落字；不经输入法。 */
@@ -46,10 +47,10 @@ export interface InputPipeline {
   /** 中 ↔ 英（同实体键盘单击 Shift）。 */
   toggleMode(): Promise<void>;
   /** 把一个已经到手的 keydown 交给输入法（焦点不在任何框上时 app 把第一击救回正文用）。 */
-  routeHardwareKey(el: TextField, e: KeyboardEvent): Promise<void>;
+  routeHardwareKey(f: Field, e: KeyboardEvent): Promise<void>;
   /** app 道里排着的改字现在就做完（落盘 / 换页 / 离开之前：文本框此刻必须是最新的）。 */
   flushText(): void;
-  /** 再挂一个窗口（小窗，v2.3.60）：实体键盘 / 系统组字 / 焦点这些整页监听多挂一份；「焦点所在的文本框」也认这个窗口。返回解绑。 */
+  /** 再挂一个窗口（小窗，v2.3.60）：实体键盘 / 系统组字 / 焦点这些整页监听多挂一份；「焦点所在的框」也认这个窗口。返回解绑。 */
   attachWindow(win: Window): () => void;
 }
 
@@ -57,24 +58,24 @@ const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "CapsLock", "F
 
 export function createInputPipeline(d: PipelineDeps): InputPipeline {
   const ime = d.ime;
-  let lastField: TextField | null = null;
+  let lastField: Field | null = null;
   let shiftCleanPress = false;
   let lastRealKeydownAt = 0;   // 系统软键盘路由判据：80 ms 内见过可辨认的 keydown = 实体键盘那条路已经处理过，beforeinput 不再重复路由
 
   const docs = new Set<Document>([document]);   // 挂着监听的文档：主页面 + 开着的小窗（attachWindow）
-  const focused = (): TextField | null => {
-    for (const doc of docs) if (doc !== document && doc.hasFocus()) return asTextField(doc.activeElement);   // 小窗有焦点 = 人在小窗里打字
-    return asTextField(document.activeElement);
+  const focused = (): Field | null => {
+    for (const doc of docs) if (doc !== document && doc.hasFocus()) return fieldAt(doc.activeElement);   // 小窗有焦点 = 人在小窗里打字
+    return fieldAt(document.activeElement);
   };
-  function target(): TextField | null {
+  function target(): Field | null {
     const a = focused();
     if (a) return a;
     const l = lastField;
-    if (!l || !l.isConnected || l.offsetParent === null) return null;   // 已经不在屏上（sheet 关了 / 侧栏收了）
-    try { l.focus({ preventScroll: true }); } catch { /* ignore */ }
+    if (!l || !l.el.isConnected || l.el.offsetParent === null) return null;   // 已经不在屏上（sheet 关了 / 侧栏收了 / 换了显示）
+    l.focus();
     return focused() === l ? l : null;
   }
-  const editable = (el: TextField): boolean => isWritable(el) && d.canEdit(el);
+  const editable = (f: Field): boolean => f.writable() && d.canEdit(f);
 
   // ── 两条道（v2.3.32，user 2026-10-04「关键是软键盘不应该被app卡」「我要的是app不拖垮键盘，而不是给app加一大堆瞎优化」→ 选「分两条道」）──
   //   键盘道 = 下面 enqueue 那条队：app 自己的键 → 输入法（worker）→ 画拼音 / 候选（d.onChange）。**从不碰文本框、从不等 app。**
@@ -86,9 +87,9 @@ export function createInputPipeline(d: PipelineDeps): InputPipeline {
   const textOps: Array<() => void> = [];
   let drainScheduled = false;
   /** 排一个改字；返回的 promise = 它真的做完（或因框不能改而跳过）。软键盘自己不等它；要等结果的调用方（语音退格钮）才等。 */
-  function queueText(el: TextField, op: () => void): Promise<void> {
+  function queueText(f: Field, op: () => void): Promise<void> {
     let done!: () => void; const p = new Promise<void>((r) => { done = r; });
-    textOps.push(() => { try { if (el.isConnected && editable(el)) op(); } finally { done(); } });
+    textOps.push(() => { try { if (f.el.isConnected && editable(f)) op(); } finally { done(); } });
     if (!drainScheduled) scheduleDrain();
     return p;
   }
@@ -102,29 +103,25 @@ export function createInputPipeline(d: PipelineDeps): InputPipeline {
     drainScheduled = false;
     while (textOps.length) { const op = textOps.shift()!; try { op(); } catch (e) { console.warn("[input] text op failed", e); } }
   }
-  const queueApply = (el: TextField, r: ImeResult): Promise<void> => (r.type === "commit" ? queueText(el, () => apply(el, r)) : Promise.resolve());
+  const queueApply = (f: Field, r: ImeResult): Promise<void> => (r.type === "commit" ? queueText(f, () => apply(f, r)) : Promise.resolve());
 
   /** 输入法上屏落字：幽灵拼音（系统层组字残留在框里的裸字母）一并替换。 */
-  function commitText(el: TextField, consumedBuffer: string, text: string): void {
-    if (el instanceof HTMLInputElement) text = text.replace(/[\r\n]+/g, "");   // 单行框：组字中按回车 = 首选上屏，不带换行（也不留空格）
-    let start = el.selectionStart ?? el.value.length; const end = el.selectionEnd ?? start;
-    if (consumedBuffer && start === end && start >= consumedBuffer.length && el.value.slice(start - consumedBuffer.length, start) === consumedBuffer) start -= consumedBuffer.length;
-    replaceRange(el, start, end, text);
-  }
-  function apply(el: TextField, r: ImeResult): void {
+  function apply(f: Field, r: ImeResult): void {
     if (r.type !== "commit") return;
-    commitText(el, r.consumedBuffer, r.text);
+    const ghost = r.consumedBuffer, [start, end] = f.range();
+    const from = ghost && start === end && start >= ghost.length && f.slice(start - ghost.length, start) === ghost ? start - ghost.length : start;
+    f.replace(from, end, r.text);
     d.onCommit?.();
   }
 
   // ── 实体键盘 ──
-  async function routeHardwareKey(el: TextField, e: KeyboardEvent): Promise<void> {
+  async function routeHardwareKey(f: Field, e: KeyboardEvent): Promise<void> {
     drainText();   // 软键盘排着的改字先落（实体键盘放行的键由浏览器当场插，不能插到它们前面）
-    if (isMasked(el)) return;
+    if (f.masked()) return;
     if (e.key !== "Unidentified" && e.key !== "Process") lastRealKeydownAt = Date.now();
     if (e.key === "Shift") { if (!e.ctrlKey && !e.altKey && !e.metaKey && !e.repeat && ime.enabled) shiftCleanPress = true; return; }
     shiftCleanPress = false;
-    if (!editable(el)) return;
+    if (!editable(f)) return;
     // CapsLock 当语音键时（app 设 foldCapsLock）：大小写锁被它翻来翻去，单字母一律折回小写再给输入法——不然拼音全大写进 RIME（2026-09-30）。
     //   e.key 只读 → 代理一层只改 key，方法绑回原事件（preventDefault 要在真事件上生效）。
     let ev = e;
@@ -133,65 +130,61 @@ export function createInputPipeline(d: PipelineDeps): InputPipeline {
       ev = new Proxy(e, { get: (t, prop) => { if (prop === "key") return lower; if (prop === "getModifierState") return (k: string) => (k === "CapsLock" ? false : t.getModifierState(k)); const v = Reflect.get(t, prop) as unknown; return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(t) : v; } });   // CapsLock 当语音键时它不算「大写锁」（v2.3.33 Caps Lock = 字母直出，这里得说没锁）
     }
     const r = await ime.onKeydown(ev);   // 要吃的键在它第一个 await 之前就 preventDefault（同步生效）
-    apply(el, r);
+    apply(f, r);
     d.onChange();
   }
   // 整页监听都写成具名函数，统一由文件末尾的 bind() 挂（主窗口一份；小窗开着时 attachWindow 多挂一份）
   const onKeydown = (e: KeyboardEvent): void => {
     if (isOwnSyntheticKey(e)) return;
-    const el = asTextField(e.target);
+    const f = fieldAt(e.target);
     d.onActivity?.();
-    if (e.key !== "Unidentified" && e.key !== "Process" && !MODIFIER_KEYS.has(e.key)) d.onKeydown?.(el, e);
-    if (el) void routeHardwareKey(el, e);
+    if (e.key !== "Unidentified" && e.key !== "Process" && !MODIFIER_KEYS.has(e.key)) d.onKeydown?.(f, e);
+    if (f) void routeHardwareKey(f, e);
   };
   const onKeyup = (e: KeyboardEvent): void => {
     if (e.key !== "Shift" || !shiftCleanPress) return;
     shiftCleanPress = false;
-    const el = asTextField(e.target);
-    if (!el || isMasked(el)) return;
-    void ime.toggleAsciiMode().then((r) => { apply(el, r); d.onChange(); });
+    const f = fieldAt(e.target);
+    if (!f || f.masked()) return;
+    void ime.toggleAsciiMode().then((r) => { apply(f, r); d.onChange(); });
   };
   const onBlur = (): void => { shiftCleanPress = false; };
-  const onFocusin = (e: FocusEvent): void => { const el = asTextField(e.target); if (el) lastField = el; shiftCleanPress = false; };
+  const onFocusin = (e: FocusEvent): void => { const f = fieldAt(e.target); if (f) lastField = f; shiftCleanPress = false; };
 
   // ── 系统层组字 / 系统软键盘（逃生开关「改用系统输入法」关着、但系统仍插手的平台：Quest / 安卓把实体键盘的字母也过一遍系统输入法）──
   //   纯 ASCII 组字 = 系统替我们攒的拼音 → 结束时删掉系统留下的裸字母、逐字喂给内置输入法；含非 ASCII（系统输入法已出汉字）→ 原样保留。
   //   insertCompositionText 不可 preventDefault，只能事后处理。不撤字（撤字 = 「无法输入」，user 2026-09-04 Quest 回归）。
   // ── 系统输入法（「改用系统输入法」开着 = ime.enabled 关）打的引号跟设置走（v2.3.57，user 2026-10-23「做，跟设置走」；规则 = zh-punct quotesToStyle；总开关 = api.autoTidy，v2.3.58）──
-  //   能拦的（insertText：系统键盘直出的标点）在 beforeinput 里换好再落 → 撤销一步；组字上屏的拦不住 → compositionend 时把刚上屏那一段换掉（撤销多一步）。组字途中一律不碰。
+  //   能拦的（insertText：系统键盘直出的标点）在 beforeinput 里换好再落 → 撤销一步；组字上屏的拦不住 → compositionend 之后把刚上屏那一段换掉（撤销多一步）。组字途中一律不碰。
   const QUOTE_RE = /[“”‘’「」『』]/;
-  const charBefore = (el: TextField, at: number): string => [...el.value.slice(Math.max(0, at - 2), at)].pop() ?? "";
-  const systemQuotes = (el: TextField): boolean => api.autoTidy && !ime.enabled && !isProgrammaticEdit() && !isMasked(el) && editable(el);
+  const charBefore = (f: Field, at: number): string => [...f.slice(Math.max(0, at - 2), at)].pop() ?? "";
+  const systemQuotes = (f: Field): boolean => api.autoTidy && !ime.enabled && !isProgrammaticEdit() && !f.masked() && editable(f);
   const onCompositionEnd = (event: Event): void => {
-    const el = asTextField(event.target);
-    if (el && systemQuotes(el)) {
-      const data = (event as CompositionEvent).data ?? "";
-      if (!QUOTE_RE.test(data)) return;
-      const end = el.selectionEnd ?? el.value.length, start = Math.max(0, end - data.length);
-      if (el.value.slice(start, end) !== data) return;
-      const out = quotesToStyle(data, charBefore(el, start));
-      if (out !== data) { replaceRange(el, start, end, out); d.onChange(); }
+    const f = fieldAt(event.target), data = (event as CompositionEvent).data ?? "";
+    if (f && systemQuotes(f)) {
+      if (QUOTE_RE.test(data)) f.composed(data, (from, to) => {
+        const out = quotesToStyle(data, charBefore(f, from));
+        if (out !== data) { f.replace(from, to, out); d.onChange(); }
+      });
       return;
     }
-    if (!el || !ime.enabled || isProgrammaticEdit() || isMasked(el)) return;
-    const data = (event as CompositionEvent).data ?? "";
-    if (!data || !/^[a-zA-Z0-9;]+$/.test(data)) return;
-    const end = el.selectionEnd ?? el.value.length, start = Math.max(0, end - data.length);
-    if (el.value.slice(start, end) !== data) return;
-    replaceRange(el, start, end, "");
-    for (const ch of data) void press(ch.toLowerCase());
+    if (!f || !ime.enabled || isProgrammaticEdit() || f.masked() || !/^[a-zA-Z0-9;]+$/.test(data)) return;
+    f.composed(data, (from, to) => {
+      f.replace(from, to, "");
+      for (const ch of data) void press(ch.toLowerCase());
+    });
   };
   const onBeforeInput = (event: Event): void => {
     if (!isProgrammaticEdit()) drainText();   // 系统层插字之前，软键盘排着的改字先落（自己落字时发的 beforeinput 不算）
-    const el = asTextField(event.target);
+    const f = fieldAt(event.target);
     const ie = event as InputEvent;
-    if (el && systemQuotes(el)) {
+    if (f && systemQuotes(f)) {
       if (ie.inputType !== "insertText" || ie.isComposing || !ie.data || !QUOTE_RE.test(ie.data)) return;
-      const s = el.selectionStart ?? el.value.length, e = el.selectionEnd ?? s, out = quotesToStyle(ie.data, charBefore(el, s));
-      if (out !== ie.data) { event.preventDefault(); replaceRange(el, s, e, out); d.onChange(); }
+      const [s, e] = f.range(), out = quotesToStyle(ie.data, charBefore(f, s));
+      if (out !== ie.data) { event.preventDefault(); f.replace(s, e, out); d.onChange(); }
       return;
     }
-    if (!el || !ime.enabled || isProgrammaticEdit() || isMasked(el)) return;   // 自己落的字别再路由一遍
+    if (!f || !ime.enabled || isProgrammaticEdit() || f.masked()) return;   // 自己落的字别再路由一遍
     if (Date.now() - lastRealKeydownAt < 80) {   // 实体键盘：keydown 已路由；这里只挡组字中的裸字符
       if (!ime.isComposing()) return;
       if (ie.inputType !== "insertText" || !ie.data) return;
@@ -203,66 +196,66 @@ export function createInputPipeline(d: PipelineDeps): InputPipeline {
     if (ie.inputType === "insertText" && ie.data && ie.data.length === 1) key = ie.data;
     else if (ie.inputType === "deleteContentBackward") key = "Backspace";
     else if (ie.inputType === "insertLineBreak" || ie.inputType === "insertParagraph") key = "Enter";
-    if (!key || !editable(el)) return;
+    if (!key || !editable(f)) return;
     const fake = new KeyboardEvent("keydown", { key, cancelable: true });
     const pending = ime.onKeydown(fake);
     if (!fake.defaultPrevented) return;   // 输入法放行 → 浏览器照常插入
     event.preventDefault();
-    void pending.then((r) => { apply(el, r); d.onChange(); });
+    void pending.then((r) => { apply(f, r); d.onChange(); });
   };
 
   // ── app 自己的键（软键盘 / 候选条 / 退格钮）：一条队 ──
   let chain: Promise<void> = Promise.resolve();
-  function enqueue(fn: (el: TextField) => Promise<void> | void): Promise<void> {
+  function enqueue(fn: (f: Field) => Promise<void> | void): Promise<void> {
     const run = async (): Promise<void> => {
-      const el = target();
-      if (!el || !editable(el)) return;
+      const f = target();
+      if (!f || !editable(f)) return;
       d.onActivity?.();
-      try { await fn(el); } finally { d.onChange(); }
+      try { await fn(f); } finally { d.onChange(); }
     };
     const p = chain.then(run, run);
     chain = p.catch((e) => { console.warn("[input] key failed", e); });
     return chain;
   }
-  const usesIme = (el: TextField): boolean => ime.enabled && !isMasked(el);
-  function defaultAction(el: TextField, key: string): void {
-    if (key === "Backspace") deleteBackward(el);
-    else if (key === "Enter") pressEnter(el);
-    else if (key === "ArrowLeft") moveCaret(el, -1);
-    else if (key === "ArrowRight") moveCaret(el, 1);
-    else if ([...key].length === 1) insertText(el, key);
+  const usesIme = (f: Field): boolean => ime.enabled && !f.masked();
+  function defaultAction(f: Field, key: string): void {
+    if (key === "Backspace") f.backspace();
+    else if (key === "Enter") f.enter();
+    else if (key === "ArrowLeft") f.move(-1);
+    else if (key === "ArrowRight") f.move(1);
+    else if ([...key].length === 1) f.insert(key);
   }
   // 返回的 promise = 这个键连同它的改字都做完（键盘道本身不等它：下一个键照常进输入法）
   function press(key: string): Promise<void> {
     let done: Promise<void> = Promise.resolve();
-    return enqueue(async (el) => {
-      if (usesIme(el)) {
+    return enqueue(async (f) => {
+      if (usesIme(f)) {
         const fake = new KeyboardEvent("keydown", { key, cancelable: true });
         const pending = ime.onKeydown(fake);
-        if (fake.defaultPrevented) { done = queueApply(el, await pending); return; }
+        if (fake.defaultPrevented) { done = queueApply(f, await pending); return; }
       }
-      done = queueText(el, () => defaultAction(el, key));
+      done = queueText(f, () => defaultAction(f, key));
     }).then(() => done);
   }
   function literal(text: string): Promise<void> {
     let done: Promise<void> = Promise.resolve();
-    return enqueue(async (el) => {
-      if (usesIme(el) && ime.isComposing()) void queueApply(el, await ime.commitFirst());
-      done = queueText(el, () => insertText(el, text));
+    return enqueue(async (f) => {
+      if (usesIme(f) && ime.isComposing()) void queueApply(f, await ime.commitFirst());
+      done = queueText(f, () => f.insert(text));
     }).then(() => done);
   }
   function pick(index: number): Promise<void> {
     let done: Promise<void> = Promise.resolve();
-    return enqueue(async (el) => { if (usesIme(el)) done = queueApply(el, index < 0 ? await ime.commitFirst() : await ime.choose(index)); }).then(() => done);
+    return enqueue(async (f) => { if (usesIme(f)) done = queueApply(f, index < 0 ? await ime.commitFirst() : await ime.choose(index)); }).then(() => done);
   }
   function page(prev: boolean): Promise<void> {
-    return enqueue(async (el) => { if (usesIme(el)) await ime.turnPage(prev); });
+    return enqueue(async (f) => { if (usesIme(f)) await ime.turnPage(prev); });
   }
   function toggleMode(): Promise<void> {
     const run = async (): Promise<void> => {
-      const el = target();
+      const f = target();
       const r = await ime.toggleAsciiMode();
-      if (el && editable(el) && !isMasked(el)) done = queueApply(el, r);
+      if (f && editable(f) && !f.masked()) done = queueApply(f, r);
       d.onChange();
     };
     let done: Promise<void> = Promise.resolve();

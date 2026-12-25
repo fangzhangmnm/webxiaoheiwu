@@ -1,3 +1,4 @@
+import type { Field } from "../input/field.ts";
 import { type FinishedPage, type Layout, type ViewDeps } from "./view.ts";
 /** 选区：从哪选到哪（head = 光标）。 */
 export interface Caret {
@@ -22,6 +23,8 @@ export interface EditHooks {
     label: string;
 }
 export interface EditingPage extends FinishedPage {
+    /** 给输入管线的那一面。一直是同一个。 */
+    field: Field;
     /** 换成另一份字：换页、云端换过、重载。撤销清掉。 */
     reset(text: string, caret: Caret): void;
     /** 同一份字被别处改了一截（规整标点、拖进来的字）：跟上，能撤销。 */
