@@ -22,6 +22,9 @@ export interface Paper {
     /** 字的基线、写字线在一行里的位置（从这一行的上沿往下，CSS px）。 */
     baseline(): number;
     ruleTop(): number;
+    /** 一行放得下几个正文的字；一个空格本来多宽（CSS px）。Markdown 的缩进照它们画（src/markdown/view.ts leadOf）。 */
+    columns(): number;
+    blank(): number;
     /** 正文内容的高度（不碰正文框本身：量一个看不见的孪生框）。 */
     contentHeight(): number;
     /** 光标（selectionEnd）所在那一行的底边，相对正文框上沿（px）。光标在末尾时 = contentHeight，不用再量一次。 */

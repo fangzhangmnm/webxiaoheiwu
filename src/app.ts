@@ -658,7 +658,7 @@ mdPage = createMarkdownDisplay({
     return { kind: "image", url: own(URL.createObjectURL(new Blob([bytes as unknown as BlobPart], { type: IMAGE_MIME[nodeExt(to.path)] ?? "application/octet-stream" }))) };
   },
   brokenImage: (src) => t("md.imageBroken", { src }), mathError: (e) => t("md.mathError", { e }),
-  layout: () => ({ lineHeight: paper.lineHeight(), font: parseFloat(getComputedStyle(editorEl).fontSize) || 16, rows: rowAlignPref() ? { base: paper.baseline(), rule: paper.ruleTop() } : null }),
+  layout: () => ({ lineHeight: paper.lineHeight(), font: parseFloat(getComputedStyle(editorEl).fontSize) || 16, columns: paper.columns(), blank: paper.blank(), rows: rowAlignPref() ? { base: paper.baseline(), rule: paper.ruleTop() } : null }),
   scroller: () => scroller(), rowTop: (offset) => paper.rowTop(offset),
   onSwitched: () => { applyInputModeTo(mdPage?.field()); syncBodyHeight(); if (imeDockReady) renderKbToggle(); },
   onFailed: (what, e) => { reportError(e, "log"); setStatus(t(what === "view" ? "md.viewFailed" : "md.mathFailed"), { error: true }); },

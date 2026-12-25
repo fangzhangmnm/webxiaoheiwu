@@ -4,15 +4,15 @@ export interface Range {
 }
 /** 字的属性。code = 行内代码（代码块不在这里，看行的角色）。 */
 export type Attr = "strong" | "em" | "strike" | "code" | "link";
-/** 藏起来的是什么。quote / list / indent = 行首的前缀；fence = 代码块的围栏那一行；break = 行尾表示换行的反斜杠。 */
-export type Mark = "strong" | "em" | "strike" | "code" | "link" | "escape" | "break" | "heading" | "fence" | "quote" | "list" | "indent";
+/** 藏起来的是什么。heading = 开头结尾的 #、底下的 ===；fence = 代码块的围栏那一行；break = 行尾表示换行的反斜杠。 */
+export type Mark = "strong" | "em" | "strike" | "code" | "link" | "escape" | "break" | "heading" | "fence";
 export type Align = "left" | "center" | "right" | null;
 /** 表格的一格：原文里的位置（两头的空白不算）和里面每个字的去向（位置照样是全文的）。 */
 export interface Cell extends Range {
     spans: Span[];
 }
 export type Box = 
-/** 公式。tex = 去掉定界符和行首前缀的 LaTeX；display = 用独立公式的大样式；block = 独占整行（可以跨几行）。
+/** 公式。tex = 去掉定界符、行首的记号和缩进的 LaTeX；display = 用独立公式的大样式；block = 独占整行（可以跨几行）。
  *  body = 定界符里面的字在原文里是哪几段，一行一段。tex 是拿来画的：去了两头的空白，格子里的 \| 已经变成 |。写回去走 math-source.ts。 */
 {
     type: "math";
@@ -72,18 +72,13 @@ export type Span = (Range & {
     attrs?: Attr[];
     href?: string;
 });
-/** 一行外面套着的一层。 */
-export type Container = {
-    type: "quote";
+/** 行首的一个记号，从左到右。from / to = 记号本身（> 、- 、3.），不连后面的空白。
+ *  column = 它在这一层里的第几列（每剥掉一个 > 从头数）；text = 原文写的记号。 */
+export interface Head extends Range {
+    type: "quote" | "item";
+    column: number;
+    text: string;
 }
-/** 列表项。first = 这一行是这一项的头一行（圆点 / 编号画在这里）。marker = 原文写的记号（"-" "3."）；
- *  number = 编号列表照规范数出来的第几（只看头一项写的数，后面依次加一），和 marker 可能不一样：都写 1. 的列表数出来是 1 2 3。用哪个由后端定。 */
- | {
-    type: "item";
-    first: boolean;
-    marker: string;
-    number: number | null;
-};
 export type Role = {
     type: "text";
 } | {
@@ -91,10 +86,15 @@ export type Role = {
 } | {
     type: "heading";
     level: number;
+}
+/** 下划线式标题底下的 === / ---。 */
+ | {
+    type: "underline";
+    level: number;
 } | {
     type: "rule";
 }
-/** 代码块。part：open / close = 围栏那两行，body = 里面的字；四格缩进的代码块全是 body。没关上的围栏一直到底，没有 close。 */
+/** 代码块。part：open / close = 围栏那两行，body = 里面的字。没关上的围栏到这一层结束为止，没有 close。 */
  | {
     type: "code";
     part: "open" | "body" | "close";
@@ -113,8 +113,17 @@ export type Role = {
     type: "definition";
 };
 export interface Line extends Range {
-    /** 套着的引用和列表项，从外到里；列表的层级 = 里面有几个 item。两项之间的空行不属于哪一项。 */
-    in: Container[];
+    /** 剥掉行首的引用之后，前导空白占几列（制表符到下一个 4 的倍数）。 */
+    column: number;
+    /** 几层引用。 */
+    quotes: number;
+    /** 行首的记号。一行可以有好几个：`> - 甲`、`- 1. 甲`。 */
+    heads: Head[];
+    /** 这一行的字从原文第几个字起：记号和空白后面。代码、公式块里面的行 = 去掉这一层的缩进之后。空行 = to。 */
+    start: number;
+    /** 属于哪一行：上面最近的、列比它小的那一行的 from。null = 顶格，或者是空行。
+     *  代码块、公式块、HTML 块、表格是一整块：里面的行跟着开头那一行走，后面的行也只会属于开头那一行。 */
+    owner: number | null;
     role: Role;
 }
 export interface Compiled {

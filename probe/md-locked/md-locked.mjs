@@ -29,7 +29,7 @@ const images = [
 const read = (n) => fs.readFileSync(HERE + n, "utf8");
 const files = {
   "纯文本.txt": "# 不是标题\n**照原文**\n", "课堂.md": read("课堂.md"), "课堂/港口.png": png(640, 260), "推导.md": read("推导.md"), "问答.md": read("问答.md"),
-  "行款.md": read("行款.md"), "行款/小.png": png(40, 20), "长.md": long, "册.md": "x\n", "册/图 页.md": images, "册/甲.png": png(200, 80), "册/图 页/乙.png": png(120, 60), "册/别的.txt": "别的\n", "册/坏.png": new Uint8Array([1, 2, 3]), "丙.png": png(90, 90),
+  "行款.md": read("行款.md"), "归属.md": read("归属.md"), "行款/小.png": png(40, 20), "长.md": long, "册.md": "x\n", "册/图 页.md": images, "册/甲.png": png(200, 80), "册/图 页/乙.png": png(120, 60), "册/别的.txt": "别的\n", "册/坏.png": new Uint8Array([1, 2, 3]), "丙.png": png(90, 90),
 };
 const top = (d) => Object.keys(files).filter((n) => (d ? n.startsWith(d + "/") && !n.slice(d.length + 1).includes("/") : !n.includes("/"))).map((n) => (d ? n.slice(d.length + 1) : n));
 const book = new Uint8Array(await (await zipPack([
@@ -67,7 +67,7 @@ try {
   await go(A, "课堂.md"); await drawn(A);
   check("锁着的 .md 页：成品；没有公式的页不取 KaTeX", A.got.length === 1 && /markdown-view/.test(A.got[0]), A.got.join());
   check("正文框里的字没动", (await A.text()) === files["课堂.md"]);
-  let seen = await page(A, () => document.querySelector("#markdownPage .cm-content").innerText);
+  let seen = await page(A, () => { const c = document.querySelector("#markdownPage .cm-content").cloneNode(true); for (const n of c.querySelectorAll(".md-lead")) n.remove(); return [...c.children].map((n) => n.textContent).join("\n"); });   // 行首的 - 、> 是原文的字，画成了圆点和竖线
   check("定界符都藏了", !/\*\*|^#|^> |\[x\]|!\[/m.test(seen), seen.slice(0, 200));
   check("配图是书里那一张", await page(A, () => { const i = document.querySelector("#markdownPage .md-image img"); return i?.src.startsWith("blob:") && i.naturalWidth === 640; }));
 
@@ -117,6 +117,41 @@ try {
     check(`滚到 ${y}：解锁、锁上、锁着切原文、切回来，都停在同一行`, before.text && seen.every((s) => s[1] === before.text.slice(0, 8)), JSON.stringify({ before, seen }));
   }
 
+  // ── 一行归谁，照列画（工单 markdown-paper 第 2 刀）──
+  /** 每一行第一个字、折下来的每一行的左边（离正文左边几个字）；圆点、方框、编号画在哪；块从哪开始。 */
+  const left = () => page(A, () => {
+    const root = document.querySelector("#markdownPage .cm-content"), x0 = root.getBoundingClientRect().left, em = parseFloat(getComputedStyle(document.querySelector(".md-page")).fontSize), at = (x) => Math.round((x - x0) / em * 100) / 100;
+    const range = document.createRange();
+    return [...root.children].map((n) => {
+      if (!n.matches(".cm-line")) return { text: n.querySelector("table") ? "表格" : "公式块", rows: [at((n.querySelector("table") ?? n).getBoundingClientRect().left)], mark: [...n.querySelectorAll(".md-item")].map((m) => at(m.getBoundingClientRect().left)) };
+      const tops = new Map(), walk = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); let text = "";
+      for (let t; (t = walk.nextNode()); ) {
+        if (t.parentElement.closest(".md-lead, .katex, .md-lang") || !t.data) continue;
+        text += t.data;
+        for (let i = 0; i < t.data.length; i++) { range.setStart(t, i); range.setEnd(t, i + 1); const r = range.getBoundingClientRect(); if (r.width) { const row = Math.round(r.top / 8); tops.set(row, Math.min(tops.get(row) ?? 1e9, r.left)); } }
+      }
+      const rows = [...tops].sort((a, b) => a[0] - b[0]).map((r) => at(r[1]));
+      return { text, rows, mark: [...n.querySelectorAll(".md-item")].map((m) => at(m.getBoundingClientRect().left)), img: [...n.querySelectorAll("img")].map((m) => at(m.getBoundingClientRect().left)), box: n.matches(".md-codeblock") ? at(n.getBoundingClientRect().left) : undefined };
+    });
+  });
+  const near = (a, b) => Math.abs(a - b) < 0.08;
+  for (const [width, chars, unit] of [[1280, "20", 0.5], [744, "28", 0.5], [390, "20", 0.5], [390, "14", 0.25]]) for (const rows of [true, false]) {
+    await A.page.setViewportSize({ width, height: 2600 });
+    await A.eval(([c, on]) => { document.querySelector(`#readingModePicker input[value="${c}"]`).click(); const n = document.getElementById("rowAlignToggle"); if (n.checked !== on) n.click(); }, [chars, rows]);
+    await go(A, "归属.md"); await drawn(A); await A.wait(150);
+    const all = await left(), one = (start) => all.find((l) => l.text.startsWith(start)), bad = [];
+    const want = (start, column, own = 0) => { const l = one(start), x = column * unit + own; if (!l || !l.rows.length || !l.rows.every((r) => near(r, x))) bad.push([start, x, l?.rows]); };   // own = 记号和它后面那一格，不收窄
+    want("一个问题", 0, 1); want("我怀疑", 4); want("直接展开", 4, 1); want("设", 8); want("换个次序", 4, 1); want("先保留", 8); want("小结", 4); want("另起", 0);
+    want("做完了的", 0, 1); want("里面一层", 4, 1); want("第九条", 0, 1.5); want("第十条", 0, 2);
+    want("一层引用", 0, 1); want("两层", 0, 2); want("中间有空格", 0, 2); want("引用里的一项", 0, 2); want("一项下面的话", 4, 1);
+    want("公式块", 4); want("表格", 4); want("小标题", 4); want("编号", 4, 1.5); want("用 Tab", 4); want("大标题", 0);
+    for (const [start, column] of [["一个问题", 0], ["直接展开", 4], ["换个次序", 4], ["做完了的", 0], ["里面一层", 4], ["第十条", 0], ["编号", 4]]) if (!near(one(start)?.mark[0], column * unit)) bad.push(["记号", start, one(start)?.mark]);
+    const [first, second] = ["const a", "  const b"].map(one); if (!near(first.box, 4 * unit) || !near(first.rows[0], 4 * unit + 0.8) || !(second.rows[0] >= first.rows[0])) bad.push(["代码", first, second]);
+    check(`归属 ${width} 宽 / ${chars} 字 / ${rows ? "对行" : "不对行"}：同一列的落在同一处，折下来的行和字对齐${unit < 0.5 ? "（窄的：四格显示两格）" : ""}`, !bad.length && one("一个问题").rows.length > 1, JSON.stringify(bad));
+    if (SHOTS) await A.page.screenshot({ path: `${SHOTS}/owner-${width}-${chars}-${rows ? "rows" : "free"}.png` });
+  }
+  await A.eval(() => { const n = document.getElementById("rowAlignToggle"); if (!n.checked) n.click(); document.querySelector('#readingModePicker input[value="20"]').click(); });
+
   // ── 上下对行、稿纸的样子 ──
   const set = async (id, value) => { await A.eval(([i, v]) => { const n = document.getElementById(i); if (n.matches("select")) { n.value = v; n.dispatchEvent(new Event("change", { bubbles: true })); } else if (n.matches("input")) { if (n.checked !== v) n.click(); } else n.querySelector(`input[value="${v}"]`).click(); }, [id, value]); await A.wait(250); await drawn(A); };
   /** 每个块（行、公式块、表格、图）离格子差多少；每段字的基线离稿纸的基线差多少（同一款字体，上沿到基线的比例一样）。 */
@@ -131,7 +166,7 @@ try {
     }
     return { lh, blocks: blocks.length, off, texts, slips, rows: document.querySelector("#markdownPage .md-rows") !== null, paper: getComputedStyle(document.querySelector(".page-body")).backgroundImage, tops: blocks.map((n) => n.getBoundingClientRect().top - top0).join() };
   });
-  const PAGES = ["行款", "课堂", "推导", "问答"];
+  const PAGES = ["归属", "行款", "课堂", "推导", "问答"];
   for (const [width, chars, scale] of [[1100, "20", "1"], [1100, "28", "1.3"], [430, "20", "0.85"], [390, "14", "1.15"]]) {
     await A.page.setViewportSize({ width, height: 2600 }); await set("readingModePicker", chars); await set("fontScaleSelect", scale);
     for (const name of PAGES) {

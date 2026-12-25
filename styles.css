@@ -2314,12 +2314,17 @@ body.md-pending #editor { animation: md-pending 0.4s step-end; }
 .md-page .md-h3 { font-size: 1.14em; }
 .md-page .md-h5, .md-page .md-h6 { font-size: 0.94em; }
 .md-page .md-aside, .md-page .md-raw { color: var(--ink-muted); }   /* HTML、注释、链接定义、写错的公式：照原文 */
-/* 引用的竖线、列表的记号：画在行的左边让出来的空里 */
-.md-prefix { position: absolute; top: 0; bottom: 0; pointer-events: none; user-select: none; -webkit-user-select: none; font-size: var(--editor-font); font-weight: 400; }
-.md-bar { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--line-strong); }
-.md-marker { position: absolute; top: 0; padding-right: 0.4em; text-align: right; white-space: nowrap; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
-#markdownPage .md-heading .md-marker { padding-top: 0.35em; }
-.md-check { display: inline-block; position: relative; width: 0.9em; height: 0.9em; vertical-align: -0.1em; border: 1.5px solid var(--ink-muted); border-radius: 3px; }
+/* 行首的空白、- 、编号、> ：原文的字留在原处，每一段的宽由 src/markdown/lead.ts 定；字的开头和折行的后几行靠行上的 padding-left / text-indent。行高 0，不撑行 */
+#markdownPage .cm-line > * { text-indent: 0; }
+.md-page .md-lead { font: 400 var(--editor-font) / 0 var(--font-editor); color: var(--ink-muted); white-space: pre; font-variant-numeric: tabular-nums; }
+.md-page :is(.md-item, .md-quote, .md-tab) { display: inline-block; position: relative; white-space: pre; }
+.md-page .md-tab { overflow: hidden; height: 0; }
+.md-page .is-bullet, .md-page .md-quote:not(.is-bare) { color: transparent; }
+.md-page .is-bullet::after { content: attr(data-mark); position: absolute; left: 0; right: 0; text-align: center; color: var(--ink-muted); }
+.md-prefix { position: absolute; left: var(--out, 0px); top: 0; pointer-events: none; user-select: none; -webkit-user-select: none; color: var(--ink-muted); }   /* 整块换掉的（公式块、表格）的记号 */
+.md-prefix > .md-item { position: absolute; top: 0; white-space: nowrap; }
+.md-quoted::before { content: ""; position: absolute; left: var(--out, 0px); right: 0; top: 0; bottom: 0; background: var(--bars); pointer-events: none; }
+.md-check { display: inline-block; position: relative; box-sizing: border-box; width: 0.8em; height: 0.8em; vertical-align: -0.1em; border: 1.5px solid var(--ink-muted); border-radius: 3px; }
 .md-check.is-done { background: var(--accent); border-color: var(--accent); }
 .md-check.is-done::after { content: ""; position: absolute; left: 50%; top: 44%; width: 28%; height: 58%; border: solid var(--bg-1); border-width: 0 2px 2px 0; transform: translate(-50%, -50%) rotate(45deg); }
 /* 代码块：围栏那两行只剩一条窄边，头上写语言 */
@@ -2330,6 +2335,10 @@ body.md-pending #editor { animation: md-pending 0.4s step-end; }
 #markdownPage .md-codeblock.is-first.is-last { border-radius: 8px; }
 .md-lang { font-family: var(--font-ui); color: var(--ink-muted); }
 #markdownPage .md-codeblock.is-open:has(.md-lang) { line-height: 22px; text-align: right; }
+#markdownPage .md-codeblock.is-open.is-headed { font-size: var(--editor-font); line-height: var(--editor-lh); min-height: var(--editor-lh); text-align: left; }   /* 记号和围栏写在同一行：- ``` */
+.md-page .is-headed .md-lang { float: right; font-size: 11px; }
+#markdownPage :is(.is-open:not(.is-headed), .is-close, .md-underline) > .md-lead { display: none; }   /* 收窄的行里不画行首 */
+#markdownPage .md-underline { min-height: 0; line-height: 0; font-size: 0; }
 #markdownPage .md-rule { line-height: 0; min-height: 0; }
 .md-rule-line { display: inline-block; width: 100%; height: calc(var(--editor-lh) * 0.6); vertical-align: top; background: linear-gradient(var(--line-strong), var(--line-strong)) center / 100% 1px no-repeat; }
 /* 公式：KaTeX 自己的字；太长的公式块横着滚 */
@@ -2346,6 +2355,8 @@ span.md-why { margin-left: 0.5em; }
 /* 图：宽不过纸；画不出来的写明为什么 */
 .md-image img { display: inline-block; max-width: 100%; max-height: 80vh; height: auto; vertical-align: bottom; border-radius: 4px; }
 #markdownPage .md-picture { line-height: 0; padding: 0.4em 0; text-align: center; }
+#markdownPage .md-picture.is-indented { text-align: left; }
+.md-picture > .md-item { vertical-align: top; top: calc(var(--editor-lh) / 2); }   /* 记号对着图的头一行 */
 .md-image.is-block { display: inline-block; max-width: 100%; vertical-align: top; }
 .md-image-note { display: inline-flex; flex-direction: column; max-width: 100%; box-sizing: border-box; padding: 6px 10px; border: 1px dashed var(--line-strong); border-radius: 8px; font-family: var(--font-ui); font-size: 13px; line-height: 1.5; text-align: left; color: var(--ink-muted); overflow-wrap: anywhere; vertical-align: middle; }
 .md-image-alt { color: var(--ink-soft); }
@@ -2362,7 +2373,6 @@ body.md-editing #markdownPage .md-link[href] { cursor: pointer; }
 .md-page .md-mark { color: var(--ink-muted); font-weight: 400; font-style: normal; }
 .md-page .md-tex, .md-page .md-source { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace, var(--font-editor); color: var(--ink); }
 .md-page .md-tex, .md-page .md-source > .md-text { font-size: 0.88em; }
-body.md-editing .md-prefix { cursor: text; }
 body.md-editing .md-check { pointer-events: auto; }
 body.md-editing .md-check::before { content: ""; position: absolute; inset: -0.4em; }   /* 手指点得到 */
 .math-preview.is-under { position: absolute; left: 0; bottom: auto; transform: none; width: max-content; max-width: 100%; }   /* 贴在公式的原文下面，上沿和左边由 edit.ts 写 */
@@ -2373,9 +2383,8 @@ body.md-editing .md-check::before { content: ""; position: absolute; inset: -0.4
 #markdownPage .md-rows .cm-line { min-height: var(--editor-lh); line-height: var(--editor-lh); }
 #markdownPage .md-rows .cm-line > * { line-height: 0; }
 #markdownPage .md-rows .cm-widgetBuffer { height: 0; vertical-align: baseline; }
-#markdownPage .md-rows .md-prefix { line-height: var(--editor-lh); }
 #markdownPage .md-rows .md-heading { font-size: var(--editor-font); padding: 0; }
-#markdownPage .md-rows .md-heading .md-marker { padding-top: 0; }
+#markdownPage .md-rows .md-underline { min-height: 0; line-height: 0; }
 #markdownPage .md-rows .md-h1 > .md-text { font-size: 1.5em; }
 #markdownPage .md-rows .md-h2 > .md-text { font-size: 1.3em; }
 #markdownPage .md-rows .md-h3 > .md-text { font-size: 1.14em; }
@@ -2384,9 +2393,10 @@ body.md-editing .md-check::before { content: ""; position: absolute; inset: -0.4
 #markdownPage .md-rows .md-codeblock { font-family: inherit; font-size: inherit; border-radius: 0; }
 #markdownPage .md-rows .md-codeblock > .md-text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace, var(--font-editor); font-size: 0.82em; }
 #markdownPage .md-rows .md-codeblock.is-open:not(:has(.md-lang)), #markdownPage .md-rows .md-codeblock.is-close { min-height: 0; line-height: 0; font-size: 0; }
+#markdownPage .md-rows .md-codeblock.is-open.is-headed { min-height: var(--editor-lh); line-height: var(--editor-lh); font-size: var(--editor-font); }
 #markdownPage .md-rows .md-codeblock.is-open.is-last, #markdownPage .md-rows .md-codeblock.is-open:not(:has(.md-lang)):has(+ .is-close) { min-height: var(--editor-lh); }
 #markdownPage .md-rows .md-codeblock .md-lang { font-size: 11px; }
-#markdownPage .md-rows .md-codeblock.is-first, #markdownPage .md-rows .md-codeblock.is-open:not(:has(.md-lang)) + .md-codeblock { border-top-left-radius: 8px; border-top-right-radius: 8px; }
+#markdownPage .md-rows .md-codeblock.is-first, #markdownPage .md-rows .md-codeblock.is-open:not(.is-headed, :has(.md-lang)) + .md-codeblock { border-top-left-radius: 8px; border-top-right-radius: 8px; }
 #markdownPage .md-rows .md-codeblock.is-last, #markdownPage .md-rows .md-codeblock:has(+ .is-close) { border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }
 #markdownPage .md-rows .md-rule { min-height: var(--editor-lh); line-height: 0; }
 .md-rows .md-rule-line { height: var(--editor-lh); }

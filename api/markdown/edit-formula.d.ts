@@ -5,7 +5,7 @@ import { type FormulaField } from "../formula/field.ts";
 import type { Field } from "../input/field.ts";
 import { type Compiled, type Range, type Span } from "./compile.ts";
 import { type MathSpan } from "./math-at.ts";
-import { type Seat, type Tools } from "./view.ts";
+import { type Layout, type Seat, type Tools } from "./view.ts";
 /** 给键面、给探针的那一面（第 5 刀的面板接这里）。 */
 export interface FormulaDesk {
     /** 公式要不要在排好的样子上改。缺省不要。 */
@@ -33,6 +33,7 @@ export interface FormulaDesk {
 export interface DeskDeps {
     view(): EditorView;
     tools(): Tools;
+    layout(): Layout;
     /** 去取公式引擎。取到没有，看 tools()。 */
     loadMath(): Promise<void>;
     compiled(state: EditorState): Compiled;
@@ -45,7 +46,7 @@ export interface DeskDeps {
     follow(): void;
     /** 当成在稿纸上按了这个键。 */
     strike(key: string): void;
-    /** 从 lineStart 开始的那一行，字的开头（藏着的 > 、- 后面）。 */
+    /** 从 lineStart 开始的那一行，字的开头（空白、> 、- 后面）。 */
     textStart(state: EditorState, lineStart: number): number;
     /** 公式开了 / 关了：登记它，输入管线才认得。 */
     onFormula(face: Field | null): void;

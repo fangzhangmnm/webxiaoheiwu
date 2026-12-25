@@ -48,10 +48,9 @@ function openAt(text: string, { lines, spans }: Compiled, caret: number): MathHe
   const at = lines.findIndex((l) => caret <= l.to), role = lines[at]?.role.type;
   if (!role || role === "code" || role === "html") return null;
   for (const s of flat(spans)) if (s.kind === "text" && s.attrs.includes("code") && s.from < caret && caret <= s.to) return null;   // 行内代码
-  // 只编译光标所在的这一段：公式里不许有空行，往前到空行为止；套在列表、引用里的，一直退到最外层的开头（缩进要从那里算）
+  // 只编译光标所在的这一段：公式里不许有空行，往前到空行、代码块为止（一行怎么读只看它自己的列，不用再往前）
   let first = at;
-  while (first > 0 && lines[first - 1]!.role.type !== "blank") first--;
-  if (lines[first]!.in.length || /^[ \t]/.test(text.slice(lines[first]!.from, lines[first]!.to))) while (first > 0 && (lines[first - 1]!.role.type === "blank" || lines[first - 1]!.in.length)) first--;
+  while (first > 0 && lines[first - 1]!.role.type !== "blank" && lines[first - 1]!.role.type !== "code") first--;
   const start = lines[first]!.from;
   let after = start;
   for (const s of formulas(spans)) if (s.to <= caret) after = Math.max(after, s.to);

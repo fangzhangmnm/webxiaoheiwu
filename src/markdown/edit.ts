@@ -6,7 +6,7 @@
 //   · 打字的另外几路（内置输入法、软键盘、语音退格、打字时规整标点）经 field 进来：它是 src/input/field.ts 那个接口的一份实现，主包登记（view-host.ts）。
 //   · 公式在排好的样子上直接改（缺省关着）：edit-formula.ts。那时焦点在公式里，这边当成没在写。
 //   · 滚动不归它：滚的是外面那张纸，要滚的时候叫 hooks.onFollow，由 app 那一处定滚到哪。
-import { Annotation, Compartment, EditorSelection, EditorState, RangeSet, RangeValue, StateEffect, StateField, type Extension, type SelectionRange, type Text } from "@codemirror/state";
+import { Annotation, Compartment, EditorSelection, EditorState, StateEffect, StateField, type Extension, type SelectionRange, type Text } from "@codemirror/state";
 import { Decoration, EditorView, keymap, runScopeHandlers, type DecorationSet, type KeyBinding, type ViewUpdate } from "@codemirror/view";
 import { deleteCharBackwardStrict, history, isolateHistory, redo, standardKeymap, undo } from "@codemirror/commands";
 import { diffEdit } from "../adv/paragraphs.ts";
@@ -15,7 +15,8 @@ import { EDITABLE_ATTRS } from "../no-browser-assist.ts";
 import { compile, type Compiled, type Range, type Span } from "./compile.ts";
 import { bareAt, createFormulaDesk, fromDesk, type FormulaDesk } from "./edit-formula.ts";
 import { createMathPreview, type MathPreview } from "./math-preview.ts";
-import { newline } from "./prefix.ts";
+import { newline } from "./indent.ts";
+import { textStart as startOf } from "./lead.ts";
 import { Rows, decorate, geometry, hasMath, type FinishedPage, type Layout, type Places, type Reveal, type Seat, type Tools, type ViewDeps } from "./view.ts";
 
 /** 选区：从哪选到哪（head = 光标）。 */
@@ -65,12 +66,11 @@ const RETRY_MS = 15000;
 const external = Annotation.define<boolean>();
 /** 样子可能该变了（焦点、松手、公式引擎到了、尺寸变了）：对一遍，没变就不动。 */
 const look = StateEffect.define<null>();
-const atom = new (class extends RangeValue {})();
 
 interface Asked extends Range { enters: boolean; answer: boolean }
 /** 现在画着的样子，和它是照什么画的。 */
 interface Drawing {
-  doc: Text; source: string; compiled: Compiled; tools: Tools; layout: Layout; asked: Asked[]; deco: DecorationSet; blocks: Range[]; atoms: RangeSet<RangeValue>;
+  doc: Text; source: string; compiled: Compiled; tools: Tools; layout: Layout; asked: Asked[]; deco: DecorationSet; blocks: Range[];
   /** 正在排好的样子上改的那一条；哪些公式能那样改，第几版。 */
   seat: Seat | null; version: number;
   /** 能那样改、但是现在露着原文的那一条（起点）：人要手工修，或者正在手写它。光标离开就没了。 */
@@ -108,9 +108,9 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
     const same = before?.doc === state.doc, source = same ? before!.source : state.doc.toString(), compiled = same ? before!.compiled : compile(source);
     const at = points(state), asked: Asked[] = [], ask = (enters: boolean) => (r: Range): boolean => { const it = { from: r.from, to: r.to, enters, answer: answer(at, r, enters) }; asked.push(it); return it.answer; };
     const seat = desk.seat(state), bare = bareIn(state, compiled.spans, was, bareAsked, typed);
-    const reveal: Reveal = { touches: ask(false), enters: ask(true), sealed: (s) => s.from !== bare && desk.can(s) }, places: Places = { blocks: [], prefixes: [] };
+    const reveal: Reveal = { touches: ask(false), enters: ask(true), sealed: (s) => s.from !== bare && desk.can(s) }, places: Places = { blocks: [] };
     const deco = Decoration.set(decorate({ source, tools }, compiled, layout, reveal, places, seat), true);
-    return { doc: state.doc, source, compiled, tools, layout, asked, deco, blocks: places.blocks, atoms: RangeSet.of(places.prefixes.map((p) => atom.range(p.from, p.to))), seat, version: desk.version(), bare, typed: false };
+    return { doc: state.doc, source, compiled, tools, layout, asked, deco, blocks: places.blocks, seat, version: desk.version(), bare, typed: false };
   }
   const sameSeat = (a: Seat | null, b: Seat | null): boolean => a?.widget === b?.widget && a?.from === b?.from && a?.empty === b?.empty;
   const drawing = StateField.define<Drawing>({
@@ -119,27 +119,23 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
       const typed = now.typed || (tr.docChanged && !tr.annotation(external) && !fromDesk(tr.effects));
       let bare = now.bare === null ? null : tr.changes.mapPos(now.bare, 1), asked = false;
       for (const e of tr.effects) if (e.is(bareAt)) { bare = e.value; asked = true; }
-      if (pressed || composing) return tr.docChanged ? { ...now, deco: now.deco.map(tr.changes), atoms: now.atoms.map(tr.changes), bare, typed } : now;   // doc 没跟着换，松手之后就认得出要重画
+      if (pressed || composing) return tr.docChanged ? { ...now, deco: now.deco.map(tr.changes), bare, typed } : now;   // doc 没跟着换，松手之后就认得出要重画
       if (now.doc === tr.state.doc && now.tools === tools && now.layout === layout && now.version === desk.version() && sameSeat(now.seat, desk.seat(tr.state)) && bareIn(tr.state, now.compiled.spans, bare, asked, typed) === now.bare) {
         const at = points(tr.state);
         if (now.asked.every((it) => answer(at, it, it.enters) === it.answer)) return now;
       }
       return draw(tr.state, now, bare, asked, typed);
     },
-    provide: (field) => [EditorView.decorations.from(field, (d) => d.deco), EditorView.atomicRanges.of((v) => v.state.field(field).atoms)],
+    provide: (field) => EditorView.decorations.from(field, (d) => d.deco),
   });
   const refresh = (): void => { if (gone) return; view.dispatch({ effects: look.of(null) }); desk.land(); };
   /** 现在的编译结果：按着鼠标、组字时画着的那份是旧的。 */
   const compiledNow = (state: EditorState): Compiled => { const d = state.field(drawing); return d.doc === state.doc ? d.compiled : compile(state.doc.toString()); };
 
-  /** 从 lineStart 开始的那一行，藏着的 - 、> 后面，字从哪开始。 */
-  function textStart(state: EditorState, lineStart: number): number {
-    let start = lineStart;
-    state.field(drawing).atoms.between(lineStart, state.doc.lineAt(lineStart).to, (from, to) => { if (from === start) start = to; });
-    return start;
-  }
+  /** 从 lineStart 开始的那一行，行首的空白、- 、> 、任务的方框后面，字从哪开始。 */
+  const textStart = (state: EditorState, lineStart: number): number => startOf(state.doc.toString(), compiledNow(state), lineStart);
   const desk = createFormulaDesk(doc, {
-    view: () => view, tools: () => tools, compiled: compiledNow, textStart,
+    view: () => view, tools: () => tools, layout: () => layout, compiled: compiledNow, textStart,
     loadMath: () => loadMath(),
     bare: (state) => state.field(drawing).bare,
     busy: () => pressed || composing || frozen,
@@ -148,9 +144,9 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
 
   // ── 键 ──
 
-  const enter = (soft: boolean) => (v: EditorView): boolean => {
+  const enter = (v: EditorView): boolean => {
     if (v.state.readOnly) return true;
-    const { from, to } = v.state.selection.main, edit = newline(v.state.doc.toString(), compiledNow(v.state), from, to, soft);
+    const { from, to } = v.state.selection.main, edit = newline(v.state.doc.toString(), from, to);
     v.dispatch({ changes: edit, selection: { anchor: edit.from + edit.insert.length }, scrollIntoView: true, userEvent: "input" });
     return true;
   };
@@ -164,7 +160,7 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
     if (!hit) return false;
     return (!extend && desk.meet(hit, forward)) || go(v, main, forward ? hit.from : v.state.doc.lineAt(hit.to).from, extend);
   };
-  /** Home：先到字的开头（藏着的 - 、> 后面），再按一次到这一行最前面，前缀就露出来。 */
+  /** Home：先到字的开头（空白、- 、> 后面），再按一次到这一行最前面。 */
   const home = (extend: boolean) => (v: EditorView): boolean => {
     const { main } = v.state.selection, line = v.state.doc.lineAt(main.head), start = textStart(v.state, line.from);
     if (start === line.from || main.head === line.from) return false;
@@ -174,7 +170,7 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
   };
   const keys: KeyBinding[] = [
     ...desk.keys,
-    { key: "Enter", run: enter(false), shift: enter(true) },
+    { key: "Enter", run: enter, shift: enter },
     { key: "Backspace", run: deleteCharBackwardStrict, shift: deleteCharBackwardStrict },   // 缺省那个会把行首的空格几个一删
     { key: "ArrowUp", run: vertical(false, false), shift: vertical(false, true) },
     { key: "ArrowDown", run: vertical(true, false), shift: vertical(true, true) },

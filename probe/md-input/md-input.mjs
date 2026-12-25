@@ -68,7 +68,7 @@ try {
     }
     // 只有所见即所得里才有的地方
     await fill(A, "# 题\n- 甲\n**粗** 和 $x$ 完\n"); await caret(A, "# 题"); await spell(A, "mu"); await keys(A, "Space"); await caret(A, "- 甲"); await spell(A, "yi"); await keys(A, "Space", "Enter"); await spell(A, "er"); await keys(A, "Space"); await caret(A, "**粗"); await spell(A, "ti"); await keys(A, "Space"); await caret(A, " 完"); await spell(A, "le"); await keys(A, "Space"); s = await look(A);
-    check("标题、列表、加粗里都落在光标处；回车续列表", /^# 题.\n- 甲.\n- .\n\*\*粗.\*\* 和 \$x\$ 完了\n$/u.test(s.value), J(s.value)); await shot(A, "hardware-mixed");
+    check("标题、列表、加粗里都落在光标处；回车就是换行", /^# 题.\n- 甲.\n.\n\*\*粗.\*\* 和 \$x\$ 完了\n$/u.test(s.value), J(s.value)); await shot(A, "hardware-mixed");
     const mixed = s.value; await keys(A, "Control+z"); s = await look(A); check("撤销：退掉刚上屏的字，别处不动", s.value !== mixed && mixed.startsWith(s.value.slice(0, -1).trimEnd()) && s.value.length < mixed.length, J(s.value)); await keys(A, "Control+Shift+Z"); check("重做", (await look(A)).value === mixed, J((await look(A)).value));
     await fill(A, "字"); await spell(A, "ni"); await keys(A, "Control+z"); s = await look(A); check("组字中按撤销 = 撤掉拼音，稿子不动", s.value === "字" && s.buffer === "", J(s));
     await A.eval(() => document.activeElement.blur()); await A.wait(200); await spell(A, "ni"); await keys(A, "Space"); s = await look(A); check("焦点不在时敲的第一下也不丢", s.value === "字你" && s.focus === "rich", J(s));
@@ -89,7 +89,7 @@ try {
     const BACK = "退格（按住连删）", ENTER = "换行 / 确定";
     const got = []; for (const D of [R, T]) { await word(D, "nihao"); await cap(D, ENTER); await word(D, "women"); await cap(D, BACK); await word(D, "shi", 2); await cap(D, ENTER); await cap(D, ENTER); await word(D, "de"); await cap(D, BACK); await cap(D, BACK); await D.wait(150); const x = await look(D); got.push([x.value, x.sel]); }
     check(`${tag}：软键盘打出来的和原文里一样（词、选第三个、回车、退格）`, got[0][0].startsWith("你好\n我") && J(got[0]) === J(got[1]), J(got));
-    await fill(T, "- 甲"); await cap(T, ENTER); await word(T, "yi"); await cap(T, ENTER); await cap(T, ENTER); await word(T, "ren"); s = await look(T); check(`${tag}：软键盘的回车和实体的一样：续列表，空的那一项再按就出来`, /^- 甲\n- .\n.$/u.test(s.value), J(s.value));
+    await fill(T, "- 甲\n    乙"); await cap(T, ENTER); await word(T, "yi"); s = await look(T); check(`${tag}：软键盘的回车和实体的一样：照抄行首的空白`, /^- 甲\n {4}乙\n {4}.$/u.test(s.value), J(s.value));
     await fill(T, "一👨‍👩‍👧二"); await cap(T, BACK); await cap(T, BACK); s = await look(T); check(`${tag}：退格一次一个字，整个 emoji 算一个`, s.value === "一", J(s.value));
     if (tag === "tablet") { await fill(T, "甲**乙**丙"); await T.eval(() => { const ks = [...document.querySelectorAll("#imeDock .ime-key")]; for (const id of ["chevron-left"]) window.__left = ks.find((k) => k.querySelector("use")?.getAttribute("href") === "#" + id).getBoundingClientRect(); }); const p = await T.eval(() => [__left.left + __left.width / 2, __left.top + __left.height / 2]); await T.page.touchscreen.tap(...p); await T.wait(80); await T.page.touchscreen.tap(...p); await T.wait(80); await word(T, "nihao"); s = await look(T); check(`${tag}：← 挪光标，接着打落在那里`, s.value.replace("你好", "") === "甲**乙**丙" && !s.value.endsWith("你好") && s.sel[0] === s.value.indexOf("你好") + 2, J([s.value, s.sel])); }
     // 纸跟着光标：长稿末尾

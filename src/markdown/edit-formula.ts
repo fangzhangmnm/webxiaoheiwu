@@ -16,8 +16,9 @@ import type { Field } from "../input/field.ts";
 import { compile, type Compiled, type Range, type Span } from "./compile.ts";
 import { formulas, type MathSpan } from "./math-at.ts";
 import { blankSource, mathSource, type MathSource } from "./math-source.ts";
-import { newline } from "./prefix.ts";
-import { SeatWidget, dressInline, type Seat, type Tools } from "./view.ts";
+import { newline } from "./indent.ts";
+import { leadAt, type Lead } from "./lead.ts";
+import { SeatWidget, dressInline, type Layout, type Seat, type Tools } from "./view.ts";
 
 /** 从哪进：两头，或者屏幕上的一点。was = 按下那一刻公式在哪、横着滚了多少（换成编辑面以后它可能挪了，照这个对回来）。 */
 type Where = "start" | "end" | { x: number; y: number; was: { left: number; top: number; scroll: number } } | { x: number; edge: "top" | "bottom" };
@@ -49,6 +50,7 @@ export interface FormulaDesk {
 export interface DeskDeps {
   view(): EditorView;
   tools(): Tools;
+  layout(): Layout;
   /** 去取公式引擎。取到没有，看 tools()。 */
   loadMath(): Promise<void>;
   compiled(state: EditorState): Compiled;
@@ -61,7 +63,7 @@ export interface DeskDeps {
   follow(): void;
   /** 当成在稿纸上按了这个键。 */
   strike(key: string): void;
-  /** 从 lineStart 开始的那一行，字的开头（藏着的 > 、- 后面）。 */
+  /** 从 lineStart 开始的那一行，字的开头（空白、> 、- 后面）。 */
   textStart(state: EditorState, lineStart: number): number;
   /** 公式开了 / 关了：登记它，输入管线才认得。 */
   onFormula(face: Field | null): void;
@@ -192,8 +194,8 @@ export function createFormulaDesk(doc: Document, d: DeskDeps): {
       ...(m.block ? {} : { arrange: (ink: HTMLElement) => dressInline(ink, rows) }),
     });
     if (!field) { refused.add(tex); version++; d.refresh(); return false; }
-    const { state } = view, line = m.block ? lineOf(blank ? m.source : null, m.from) : null;
-    it = { source: m, field, widget: new SeatWidget(line, field.el), face: faceOf(field), ink: null, held: true };
+    const { state } = view, lead = m.block ? leadHere(blank ? m.source : null, m.from) : null;
+    it = { source: m, field, widget: new SeatWidget(lead, field.el), face: faceOf(field), ink: null, held: true };
     now = it;
     view.dispatch({ selection: EditorSelection.cursor(rightOf(m, blank, state.doc.length), 1), effects: sit.of({ from: m.from, empty: blank }), scrollIntoView: true, userEvent: "select" });
     if (now !== it || !field.el.isConnected) { if (now === it) shut(false); return false; }
@@ -212,10 +214,10 @@ export function createFormulaDesk(doc: Document, d: DeskDeps): {
   }
   /** 画好的公式里第一块的位置。 */
   const corner = (ink: Element): DOMRect => (ink.querySelector(".katex-html .base") ?? ink).getBoundingClientRect();
-  /** 第 at 个字在哪一行（要它的缩进和行首的记号）。source = 照这份原文编；null = 现在的稿子。 */
-  function lineOf(source: string | null, at: number): Compiled["lines"][number] {
-    const { lines } = source === null ? d.compiled(d.view().state) : compile(source);
-    return lines.find((l) => at <= l.to)!;
+  /** 第 at 个字那一行的行首画成什么样。source = 照这份原文编；null = 现在的稿子。 */
+  function leadHere(source: string | null, at: number): Lead {
+    const text = source ?? d.view().state.doc.toString(), compiled = source === null ? d.compiled(d.view().state) : compile(source);
+    return leadAt(text, compiled, compiled.lines.find((l) => at <= l.to)!, d.layout());
   }
   function enter(s: MathSpan, where: Where): boolean {
     const { state } = d.view();
@@ -282,7 +284,7 @@ export function createFormulaDesk(doc: Document, d: DeskDeps): {
     const line = doc.lineAt(back ? m.from : right), next = line.number + (back ? -1 : 1);
     if (next < 1 || next > doc.lines) {
       if (way !== "leave") return false;
-      const edit = newline(doc.toString(), d.compiled(state), right, right);   // 公式在稿子最后：回车接着写下一行
+      const edit = newline(doc.toString(), right, right);   // 公式在稿子最后：回车接着写下一行
       view.dispatch({ changes: edit, selection: { anchor: edit.from + edit.insert.length }, effects: sit.of(null), scrollIntoView: true, userEvent: "input" });
       return true;
     }

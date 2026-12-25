@@ -1,5 +1,5 @@
 // 没锁的 Markdown 页「所见即所得」（v4.0.9，工单 markdown-epoch 第 7 刀）的无头实测。created 2026-12-24 by Claude Code（会话 wxhw-md7）
-//   核：两个编辑面不同时活着；打字、组字、撤销、跨段选中删除都写回正文框；切显示字和光标不变；露原文和收起；点公式、表格、链接、方框；回车续行；
+//   核：两个编辑面不同时活着；打字、组字、撤销、跨段选中删除都写回正文框；切显示字和光标不变；露原文和收起；点公式、表格、链接、方框；回车照抄缩进；
 //       锁上解锁、换页、云端快进、重载、规整标点、贴图；逐段 / 像素字体 / 小窗照原文；单篇 Markdown 稿；加密稿锁上之后页上不留字；取不到包退回原文。
 //   用法：在仓目录里 node probe/md-wysiwyg/md-wysiwyg.mjs [截图目录]
 const ROOT = process.cwd(), SHOTS = process.argv[2] ?? null, ONLY = process.argv[3] ?? "";
@@ -65,7 +65,7 @@ const look = (dev) => dev.eval(() => {
   const e = document.getElementById("editor"), h = document.getElementById("markdownPage"), cm = h.querySelector(".cm-content"), seen = (x) => !!x && x.getClientRects().length > 0 && getComputedStyle(x).visibility !== "hidden" && x.getBoundingClientRect().height > 0;
   const a = document.activeElement, card = h.querySelector(".math-preview");
   return { raw: seen(e), rich: seen(cm), writable: cm?.isContentEditable ?? false, mode: ["pending", "finished", "editing"].filter((m) => document.body.classList.contains("md-" + m)).join(), focus: a === e ? "raw" : cm && cm.contains(a) ? "rich" : a?.id || a?.tagName, value: e.value, sel: [e.selectionStart, e.selectionEnd], dir: e.selectionDirection,
-    marks: h.querySelectorAll(".md-mark, .md-tex, .md-source").length, math: h.querySelectorAll(".katex").length, card: !!card && !card.hidden, drawn: cm ? [...cm.querySelectorAll(".cm-line")].map((l) => l.textContent.replace(/[​⁠]/g, "")) : [], top: document.querySelector("main.surface").scrollTop, status: document.querySelector(".toast")?.textContent ?? "" };
+    marks: h.querySelectorAll(".md-mark, .md-tex, .md-source, .is-bare").length, math: h.querySelectorAll(".katex").length, card: !!card && !card.hidden, drawn: cm ? [...cm.querySelectorAll(".cm-line")].map((l) => l.textContent.replace(/[​⁠]/g, "")) : [], top: document.querySelector("main.surface").scrollTop, status: document.querySelector(".toast")?.textContent ?? "" };
 });
 const until = async (dev, want, ms = 4000) => { const end = Date.now() + ms; for (;;) { const s = await look(dev); if (want(s) || Date.now() > end) return s; await dev.wait(40); } };
 /** 等到那一种显示：两个编辑面只许活一个。 */
@@ -102,7 +102,7 @@ try {
     await A.eval(() => { const e = document.getElementById("editor"); e.focus(); const i = e.value.indexOf("最后"); e.setSelectionRange(i, i + 2); });
     await toggle(A); s = await editing(A); await A.wait(300); s = await look(A); await shot(A, "mix");
     check("切过去：能写的那一种，只有它活着，选区和焦点跟着走", alone(s) && s.focus === "rich" && s.value === MIX && s.value.slice(...s.sel) === "最后" && (await entry()).on === "true", J(s));
-    check("画出来了：标题、公式、表格、方框、图、引用", await A.eval(() => ["h1", "math-block", "table table", "check", "bar", "codeblock", "link", "image img"].every((c) => document.querySelector("#markdownPage .md-" + c))));
+    check("画出来了：标题、公式、表格、方框、图、引用", await A.eval(() => ["h1", "math-block", "table table", "check", "quoted", "codeblock", "link", "image img"].every((c) => document.querySelector("#markdownPage .md-" + c))));
     check("浏览器的写作辅助全关着", await A.eval(() => { const c = document.querySelector("#markdownPage .cm-content"); return c.getAttribute("spellcheck") === "false" && c.getAttribute("writingsuggestions") === "false" && c.getAttribute("autocorrect") === "off" && c.getAttribute("translate") === "no" && c.getAttribute("data-gramm") === "false"; }), await A.eval(() => document.querySelector("#markdownPage .cm-content").outerHTML.slice(0, 500)));
     await A.eval(() => document.getElementById("editor").focus()); check("正文框拿不到焦点", (await look(A)).focus !== "raw");
     await caret(A, "最后一行。"); await type(A, "加一句"); s = await look(A); const want = MIX.replace("最后一行。", "最后一行。加一句");
@@ -125,11 +125,13 @@ try {
     await key(A, "Control+Shift+Z"); check("重做", (await look(A)).value === written, J((await look(A)).value));
     for (let i = 0; i < 12; i++) await key(A, "Control+z"); check("一路撤销到开头", (await look(A)).value === "", J((await look(A)).value));
     for (let i = 0; i < 12; i++) await key(A, "Control+y"); s = await look(A); check("一路重做回来", s.value === written && s.drawn.length === 3, J(s.value));
-    // 回车续行
-    await type(A, "- 甲\n乙\n\n1. 一\n二\n\n- [x] 做\n再\n\n> 引\n用\n\n收"); s = await look(A);
-    check("回车：列表、编号、任务、引用接着写，空的那一项再按一下就出来", s.value === written + "- 甲\n- 乙\n1. 一\n2. 二\n- [x] 做\n- [ ] 再\n> 引\n> 用\n收", J(s.value.slice(written.length)));
+    // 回车照抄行首的空白，还在原来那一层
+    await type(A, "- 甲\n    乙\n丙\n- 丁"); s = await look(A);
+    check("回车：照抄这一行开头的空白，不续记号", s.value === written + "- 甲\n    乙\n    丙\n    - 丁", J(s.value.slice(written.length)));
+    const flush = await A.eval(() => { const l = [...document.querySelectorAll("#markdownPage .cm-line")].slice(-4), x = (n, m) => { const r = document.createRange(), t = [...function* go(e) { for (const c of e.childNodes) if (c.nodeType === 3) yield c; else yield* go(c); }(n)].find((c) => c.data.includes(m)); r.setStart(t, t.data.indexOf(m)); r.setEnd(t, t.data.indexOf(m) + 1); return Math.round(r.getBoundingClientRect().left); }; return [x(l[1], "乙"), x(l[2], "丙"), Math.round(l[3].querySelector(".md-item").getBoundingClientRect().left), x(l[0], "甲")]; });
+    check("写着的时候就在自己那一列上", flush[0] === flush[1] && flush[1] === flush[2] && flush[3] < flush[0], J(flush)); await shot(A, "owner");
     // 退格
-    await key(A, "Backspace"); const one = (await look(A)).value; await key(A, "Backspace"); check("退格一次一个字", one.endsWith("> 用\n") && (await look(A)).value.endsWith("> 用"), J((await look(A)).value.slice(-12)));
+    await key(A, "Backspace"); const one = (await look(A)).value; await key(A, "Backspace"); check("退格一次一个字", one.endsWith("    - ") && (await look(A)).value.endsWith("    -"), J((await look(A)).value.slice(-12)));
     // 跨段选中删除
     const before = (await look(A)).value; await caret(A, "正文 "); await A.page.keyboard.down("Shift"); for (let i = 0; i < 3; i++) await A.page.keyboard.press("ArrowDown"); await A.page.keyboard.up("Shift"); await A.wait(100);
     s = await look(A); const cut = before.slice(0, s.sel[0]) + before.slice(s.sel[1]); check("Shift+↓ 跨段选中", s.sel[0] === before.indexOf("正文 ") + 3 && before.slice(...s.sel).split("\n").length >= 3, J(before.slice(...s.sel)));
@@ -175,8 +177,9 @@ try {
     await key(A, "ArrowUp", "ArrowUp"); s = await look(A); check("↑ 从下面走进公式块的最后一行", s.sel[0] === at("\n$$\n\n| 名字", 1), J([s.sel, at("\n$$\n\n| 名字", 1)]));
     // 行首的前缀
     await caret(A, "- 第三条"); await key(A, "Home"); s = await look(A); check("Home：先到字的开头", s.sel[0] === at("第三条") && s.marks === 0, J([s.sel, at("第三条"), s.marks]));
-    await key(A, "Home"); s = await look(A); check("再按：到行首，前缀露出来", s.sel[0] === at("- 第三条") && s.marks > 0, J([s.sel, s.marks])); await shot(A, "prefix");
-    await caret(A, "- 第"); await key(A, "ArrowLeft"); s = await look(A); check("← 到字的开头", s.sel[0] === at("第三条"), J([s.sel, at("第三条")])); await key(A, "ArrowLeft"); s = await look(A); check("再 ←：跨过前缀到上一行末尾或者行首，不卡在中间", s.sel[0] <= at("- 第三条"), J([s.sel, at("- 第三条")]));
+    await key(A, "Home"); s = await look(A); check("再按：到行首，- 露出来", s.sel[0] === at("- 第三条") && s.marks > 0, J([s.sel, s.marks])); await shot(A, "prefix");
+    await caret(A, "- 第"); await key(A, "ArrowLeft"); s = await look(A); check("← 到字的开头", s.sel[0] === at("第三条"), J([s.sel, at("第三条")])); const steps = []; for (let i = 0; i < 3; i++) { await key(A, "ArrowLeft"); s = await look(A); steps.push([s.sel[0] - at("- 第三条"), s.marks > 0].join()); } check("再 ←：一个字一个字走，碰到 - 就露原字，再走出这一行", steps.join(" ") === "1,true 0,true -1,false", J(steps));
+    await caret(A, "- 第三条"); await A.eval(() => { const l = [...document.querySelectorAll("#markdownPage .cm-line")].find((x) => x.textContent === "- 第三条"), t = l.lastChild.nodeType === 3 ? l.lastChild : l.lastChild.firstChild, r = document.createRange(); r.selectNodeContents(t); window.__x = r.getBoundingClientRect().left; }); await key(A, "Home", "Home"); const hop = await A.eval(() => { const l = [...document.querySelectorAll("#markdownPage .cm-line")].find((x) => x.textContent === "- 第三条"), r = document.createRange(); r.selectNodeContents(l.lastChild.nodeType === 3 ? l.lastChild : l.lastChild.firstChild); return Math.abs(r.getBoundingClientRect().left - window.__x); }); check("- 露出来、画成圆点，字都在原处", hop < 0.1, J(hop));
     // 点
     await caret(A, "正文里"); await click(A, ".md-math-block"); s = await look(A); check("点公式块：光标进去，露原文", s.sel[0] > at("$$\n") && s.sel[0] <= at("\\frac{a}{b}") + 11 && s.card, J([s.sel, s.card]));
     await caret(A, "正文里"); await click(A, ".md-table td", { n: 2 }); s = await look(A); check("点格子：光标到那一格", s.sel[0] === at("乙 | 2"), J([s.sel, at("乙 | 2")]));
@@ -184,7 +187,7 @@ try {
     await A.eval(() => { window.__opened = []; window.open = (u) => { window.__opened.push(u); return null; }; }); await caret(A, "正文里"); await click(A, "a.md-link"); s = await look(A); check("点链接：打开，光标不动", (await A.eval(() => window.__opened.join())) === "https://example.com/a" && s.sel[0] === at("正文里") + 3 && s.marks === 0, J([await A.eval(() => window.__opened), s.sel, s.marks]));
     await click(A, ".md-check"); s = await look(A); check("点方框：打上勾，光标不动", s.value === MIX.replace("- [ ] 没做", "- [x] 没做") && s.sel[0] === at("正文里") + 3, J(s.sel)); await click(A, ".md-check"); check("再点：去掉", (await look(A)).value === MIX); await click(A, ".md-check", { n: 1 }); check("另一个方框", (await look(A)).value === MIX.replace("- [x] 做了", "- [ ] 做了")); await key(A, "Control+z"); check("方框也能撤销", (await look(A)).value === MIX);
     // 拖选
-    await caret(A, "正文里"); const pts = await A.eval(() => { const l = [...document.querySelectorAll("#markdownPage .cm-line")], a = l.find((x) => x.textContent.startsWith("正文里")).getBoundingClientRect(), b = l.find((x) => x.textContent.startsWith("引用")).getBoundingClientRect(); return [a.left + 30, a.top + 20, b.left + 60, b.top + 20]; });
+    await caret(A, "正文里"); const pts = await A.eval(() => { const l = [...document.querySelectorAll("#markdownPage .cm-line")], a = l.find((x) => x.textContent.startsWith("正文里")).getBoundingClientRect(), b = l.find((x) => x.textContent.startsWith("> 引用")).getBoundingClientRect(); return [a.left + 30, a.top + 20, b.left + 60, b.top + 20]; });
     await A.page.mouse.move(pts[0], pts[1]); await A.page.mouse.down(); await A.page.mouse.move(pts[0] + 40, pts[1] + 60, { steps: 4 }); const mid = await look(A); await A.page.mouse.move(pts[2], pts[3], { steps: 8 }); const held = await look(A); await A.page.mouse.up(); await A.wait(150); s = await look(A);
     check("拖着选：按着的时候样子不变，选到哪是哪", held.marks === 0 && mid.marks === 0 && MIX.slice(...s.sel).includes("| 甲 | 1 |") && MIX.slice(...s.sel).includes("引"), J([held.marks, MIX.slice(...s.sel)]));
     // 纸的空白处

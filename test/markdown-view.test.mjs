@@ -1,11 +1,12 @@
-// 排好版的 Markdown 页（锁着的成品 v4.0.4、所见即所得 v4.0.9）：地址认页、行首前缀和回车的纯函数 + 「两个包用到才取」「两个编辑面不同时活着」的结构守卫。
-//   画出来的样子和真的打字在 probe/md-locked、probe/md-wysiwyg。created 2026-12-24 by Claude Code（会话 wxhw-md5；前缀、回车、编辑面 = wxhw-md7）
+// 排好版的 Markdown 页（锁着的成品 v4.0.4、所见即所得 v4.0.9）：地址认页、行首多宽和回车的纯函数 + 「两个包用到才取」「两个编辑面不同时活着」的结构守卫。
+//   画出来的样子和真的打字在 probe/md-locked、probe/md-wysiwyg。created 2026-12-24 by Claude Code（会话 wxhw-md5；编辑面 = wxhw-md7；行首、回车 = wxhw-paper2）
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it, eq, assert } from "./runner.mjs";
 import { relativeAddress, resolvePageTarget } from "../src/markdown/page-target.ts";
 import { compile } from "../src/markdown/compile.ts";
-import { newline, prefixPieces } from "../src/markdown/prefix.ts";
+import { newline } from "../src/markdown/indent.ts";
+import { leadAt, textStart } from "../src/markdown/lead.ts";
 
 const PAGES = ["序.md", "册.md", "册/图 页.md", "册/甲.png", "册/图 页/乙(1).png", "丙.png", "100%.png", "Photo.PNG", "左/同名.png", "右/同名.png"];
 const from = (page) => (address) => { const r = resolvePageTarget(address, page, PAGES); return r.kind === "page" ? r.path : r.kind === "url" ? `网 ${r.url}` : `没有 ${r.suggest ?? "—"}`; };
@@ -31,33 +32,36 @@ describe("markdown 地址认页", () => {
   });
 });
 
-// 「|」= 光标（两个 = 选中的一段）。按一下回车之后的样子
-const enter = (marked, soft = false) => {
-  const from = marked.indexOf("|"), rest = marked.slice(0, from) + marked.slice(from + 1), second = rest.indexOf("|"), to = second < 0 ? from : second, text = second < 0 ? rest : rest.slice(0, second) + rest.slice(second + 1);
-  const e = newline(text, compile(text), from, to, soft);
-  return text.slice(0, e.from) + e.insert + "|" + text.slice(e.to);
-};
-describe("markdown 行首的前缀", () => {
-  const pieces = (text) => { const c = compile(text); return c.lines.map((l) => prefixPieces(text, l, c.spans.filter((s) => s.from >= l.from && s.from <= l.to)).map((p) => `${p.kind}:${text.slice(p.from, p.to)}`).join("|")); };
-  it("从外到里一段一段：引用、列表、缩进、任务的方框", () => {
-    eq(pieces("- 甲").join("/"), "list:- "); eq(pieces("- [x] 甲").join("/"), "list:- |check:[x] "); eq(pieces("> 甲").join("/"), "quote:> ");
-    eq(pieces("正文").join("/"), ""); eq(pieces("# 标题").join("/"), "");
-    eq(pieces("> - 甲").join("/"), "quote:> |list:- "); eq(pieces("- 甲\n  - 乙").join("/"), "list:- /indent:  |list:- ");
+// 一个字 10 px。每一段：原文=宽
+const lead = (text, columns = 28) => { const c = compile(text); return c.lines.map((l) => { const { pieces, hang } = leadAt(text, c, l, { font: 10, columns }); return `${pieces.map((p) => `${text.slice(p.from, p.to).replace(/ /g, "·")}=${p.width}${p.kind === "item" ? p.mark : ""}`).join(" ")} @${hang}`; }).join(" / "); };
+describe("markdown 行首画多宽", () => {
+  it("一列半个字：四格 = 两个字；记号照字数占，后面那一格也是半个字", () => {
+    eq(lead("    甲"), "····=20 @20"); eq(lead("- 甲"), "-=5• ·=5 @10"); eq(lead("10. 甲"), "10.=1510. ·=5 @20"); eq(lead("正文"), " @0"); eq(lead("# 标题"), " @0");
+  });
+  it("同一列落在同一处：项、项下面的正文、小结", () => {
+    eq(lead("- 甲\n    乙\n    - 丙\n        丁\n    戊"), "-=5• ·=5 @10 / ····=20 @20 / ····=20 -=5◦ ·=5 @30 / ········=40 @40 / ····=20 @20");
+  });
+  it("一行放不下二十个字：前导空白收一半，记号和它后面那一格不收", () => { eq(lead("    - 甲", 20), "····=20 -=5• ·=5 @30"); eq(lead("    - 甲", 19), "····=10 -=5• ·=5 @20"); });
+  it("Tab 走到下一个四的倍数", () => { eq(lead("\t甲"), "\t=20 @20"); eq(lead("  \t甲"), "··=10 \t=10 @20"); });
+  it("引用的 > 连后面一格占一个字，后面有没有空格都一样；套几层就占几份", () => { eq(lead("> 甲\n>乙"), ">·=10 @10 / >=10 @10"); eq(lead(">> 甲"), ">=10 >·=10 @20"); eq(lead(">     甲"), ">·=10 ····=20 @30"); });
+  it("圆点看套在第几层列表里", () => eq(lead("- - 甲\n    - 乙\n        - 丙"), "-=5• ·=5 -=5◦ ·=5 @20 / ····=20 -=5▪ ·=5 @30 / ········=40 -=5• ·=5 @50"));
+  it("缩进深过半行：字不再往里让", () => eq(lead(" ".repeat(80) + "甲", 20), `${"·".repeat(80)}=400 @100`));
+  it("Home 到的地方：空白、记号、> 、任务的方框后面", () => {
+    const at = (text) => text.slice(textStart(text, compile(text), 0));
+    eq(at("    甲"), "甲"); eq(at("- 甲"), "甲"); eq(at("> - [x] 甲"), "甲"); eq(at("# 标题"), "# 标题"); eq(at("    "), "");
   });
 });
+
+// 「|」= 光标（两个 = 选中的一段）。按一下回车之后的样子
+const enter = (marked) => {
+  const from = marked.indexOf("|"), rest = marked.slice(0, from) + marked.slice(from + 1), second = rest.indexOf("|"), to = second < 0 ? from : second, text = second < 0 ? rest : rest.slice(0, second) + rest.slice(second + 1);
+  const e = newline(text, from, to);
+  return text.slice(0, e.from) + e.insert + "|" + text.slice(e.to);
+};
 describe("markdown 所见即所得里按回车", () => {
-  it("正文、标题、前缀里面：就是换行", () => { eq(enter("甲|乙"), "甲\n|乙"); eq(enter("# 标题|"), "# 标题\n|"); eq(enter("|- 甲"), "\n|- 甲"); eq(enter("甲|乙|丙"), "甲\n|丙"); });
-  it("列表续一项：记号照抄、编号加一、任务的方框是没勾的；从中间断开，后半截成下一项", () => {
-    eq(enter("- 甲|"), "- 甲\n- |"); eq(enter("* 甲|乙"), "* 甲\n* |乙"); eq(enter("9. 甲|"), "9. 甲\n10. |"); eq(enter("2) 甲|"), "2) 甲\n3) |");
-    eq(enter("- [x] 甲|"), "- [x] 甲\n- [ ] |"); eq(enter("- 甲\n  - 乙|"), "- 甲\n  - 乙\n  - |");
-  });
-  it("引用续一行；引用里的列表两样都续", () => { eq(enter("> 甲|"), "> 甲\n> |"); eq(enter("> - 甲|"), "> - 甲\n> - |"); });
-  it("空着的一项再按 = 退出来一层，一层一层退完", () => {
-    eq(enter("- 甲\n- |"), "- 甲\n|"); eq(enter("- 甲\n- [ ] |"), "- 甲\n|"); eq(enter("> 甲\n> |"), "> 甲\n|"); eq(enter("> - 甲\n> - |"), "> - 甲\n> |");
-    eq(enter("- 甲\n  - 乙\n  - |"), "- 甲\n  - 乙\n- |"); eq(enter("1. 甲\n   - 乙\n   - |"), "1. 甲\n   - 乙\n2. |");
-  });
-  it("Shift + 回车：换行，但还在这一项里", () => { eq(enter("- 甲|", true), "- 甲\n  |"); eq(enter("> 甲|", true), "> 甲\n> |"); });
-  it("列表里的代码块：缩进跟着走，不开新的一项", () => eq(enter("- 甲\n  ```\n  码|\n  ```"), "- 甲\n  ```\n  码\n  |\n  ```"));
+  it("换一行；选中的换掉", () => { eq(enter("甲|乙"), "甲\n|乙"); eq(enter("# 标题|"), "# 标题\n|"); eq(enter("|- 甲"), "\n|- 甲"); eq(enter("甲|乙|丙"), "甲\n|丙"); });
+  it("照抄这一行开头的空白，Tab 也照抄；不续记号", () => { eq(enter("    甲|"), "    甲\n    |"); eq(enter("\t甲|乙"), "\t甲\n\t|乙"); eq(enter("    - 甲|"), "    - 甲\n    |"); eq(enter("> 甲|"), "> 甲\n|"); eq(enter("上\n  下|"), "上\n  下\n  |"); });
+  it("光标停在空白中间：只抄左边的", () => { eq(enter("  |  甲"), "  \n  |  甲"); eq(enter("|    甲"), "\n|    甲"); });
 });
 
 const sources = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? sources(join(dir, e.name)) : e.name.endsWith(".ts") ? [join(dir, e.name)] : []));

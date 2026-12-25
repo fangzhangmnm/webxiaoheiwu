@@ -5,7 +5,9 @@
 //   画法：
 //     · 原文一个字不动地放进 CodeMirror，去向变成装饰：属性 = mark，藏 = 空的 replace，盒子 = 带 widget 的 replace。所以选中复制出来的就是 Markdown 原文。
 //     · 公式块和表格把自己占的几行整个换成一块；别的盒子都在行内。
-//     · 引用的竖线、圆点、编号画在每一行左边让出来的空里（.md-prefix），不占字的位置。
+//     · 行首的空白、- 、编号、> 都是原文的字，留在原处、光标停得进去，只是照列给了固定的宽（lead.ts）：前导空白一列半个字，窄的排版收一半（文件里存四格、显示两格）。
+//       - 在原位画成圆点，> 画成竖线，宽度不变；光标碰到就露原字。折行的后几行和字的第一个字对齐，也从这份宽度算。
+//       整块换掉的（公式块、表格）没有行首的字，记号照同一份宽度画在外框左边（.md-prefix）。
 //     · 画不了的照原文露出来：写错的公式、找不到的图、HTML、链接定义。
 //   上下对行（v4.0.5，第 13 刀）：只有一条规则——每一块里面照自己的高度排，外框补到整数行，于是字的基线始终在稿纸的格子上。纸上画没画线，这里不知道也不问。
 //     · 正文、标题、代码、行内的公式：样式管（styles.css「上下对行」一节，.md-rows）。DOM 两种排法都一样，只差这个 class。
@@ -17,9 +19,9 @@
 import { EditorState, type Range as Placed } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, keymap } from "@codemirror/view";
 import { selectAll } from "@codemirror/commands";
-import { compile, type Attr, type Box, type Cell, type Compiled, type Container, type Line, type Range, type Span } from "./compile.ts";
+import { compile, type Attr, type Box, type Cell, type Compiled, type Line, type Range, type Span } from "./compile.ts";
+import { depthIn, leadOf, textStart, type Lead, type Piece } from "./lead.ts";
 import { drawMath, type MathEngine } from "./math-render.ts";
-import { isPrefix, prefixPieces } from "./prefix.ts";
 
 /** 图从哪来：url = 直接给 <img> 用的地址；note = 画不出来，照这句话说（external = 外站的图，不取，地址留着让人自己点）。 */
 export type PageImage = { kind: "image"; url: string } | { kind: "note"; text: string; external?: string };
@@ -32,8 +34,8 @@ export interface ViewDeps {
   /** 公式写错了：KaTeX 的说明 → 给人看的一句。 */
   mathError(why: string): string;
 }
-/** 排版照着的尺寸（CSS px）。rows = 上下对行开着：字的基线和写字线在一行里的位置；null = 各块按自己的高度排。 */
-export interface Layout { lineHeight: number; font: number; rows: { base: number; rule: number } | null }
+/** 排版照着的尺寸（CSS px）。columns = 一行放得下几个正文的字；blank = 正文字体里一个空格本来多宽；rows = 上下对行开着：字的基线和写字线在一行里的位置；null = 各块按自己的高度排。 */
+export interface Layout { lineHeight: number; font: number; columns: number; blank: number; rows: { base: number; rule: number } | null }
 export interface FinishedPage {
   /** 视口里这条水平线上是原文的第几个字。 */
   offsetAt(clientY: number): number;
@@ -76,46 +78,15 @@ const swap = (ink: Ink, key: string, draw: () => HTMLElement): Decoration => Dec
 const clickable = (href: string): boolean => /^(https?:\/\/|mailto:)/i.test(href);
 const LINK_ATTRS = { target: "_blank", rel: "noopener noreferrer" };
 const attrClass = (attrs: readonly Attr[]): string => attrs.map((a) => `md-${a}`).join(" ");
-/** 让出多宽（单位 = 正文的一个字）。 */
-const ems = (n: number): string => `calc(${n} * var(--editor-font))`;
 
-// ── 引用和列表的前缀 ──
-
-const QUOTE_WIDTH = 1;
-/** 一层让出多宽：编号按位数给够，别的列表项都一样宽。 */
-const widthOf = (c: Container): number => (c.type === "quote" ? QUOTE_WIDTH : c.number == null ? 1.4 : Math.max(1.9, 0.6 * String(c.number).length + 0.7));
-const indentOf = (line: Line): number => line.in.reduce((sum, c) => sum + widthOf(c), 0);
-const BULLETS = ["•", "◦", "▪"];
+/** 引用的竖线：画在一行、一块的 ::before 上（.md-quoted），折了行也从头画到底。 */
+const barsOf = (pieces: readonly Piece[]): string => pieces.filter((p) => p.kind === "quote").map((p) => `linear-gradient(var(--line-strong), var(--line-strong)) ${p.x}px 0 / 3px 100% no-repeat`).join(", ");
 
 const checkbox = (done: boolean, editing: boolean): HTMLElement => {
   const box = el("span", `md-check${done ? " is-done" : ""}`);
   box.setAttribute("role", "checkbox"); box.setAttribute("aria-checked", String(done)); if (!editing) box.setAttribute("aria-disabled", "true");
   return box;
 };
-/** 这一行左边的竖线和记号。check = 任务列表：方框画在圆点的位置上。 */
-function prefix(line: Line, check: boolean | null, editing: boolean): HTMLElement {
-  const total = indentOf(line), root = el("span", "md-prefix");
-  root.style.left = ems(-total); root.style.width = ems(total);
-  let x = 0, depth = 0;
-  line.in.forEach((c, i) => {
-    const width = widthOf(c);
-    if (c.type === "quote") { const bar = el("span", "md-bar"); bar.style.left = ems(x); root.append(bar); }
-    else {
-      if (c.first) {
-        const mark = el("span", "md-marker");
-        mark.style.left = ems(x); mark.style.width = ems(width);
-        if (c.number != null) mark.textContent = `${c.number}${c.marker.slice(-1)}`;   // 数出来的第几 + 原文写的 . 或 )
-        else if (check != null && !line.in.slice(i + 1).some((next) => next.type === "item" && next.first)) mark.append(checkbox(check, editing));
-        else mark.textContent = BULLETS[depth % BULLETS.length]!;
-        root.append(mark);
-      }
-      depth++;
-    }
-    x += width;
-  });
-  return root;
-}
-
 // ── 上下对行 ──
 
 /** 公式里每一块（KaTeX 的 .base）自己报的高和深，单位 = 公式的一个字。 */
@@ -327,7 +298,7 @@ function tableNode(ink: Ink, box: Extract<Box, { type: "table" }>, base: number)
 /** 独占一行的图。 */
 const isPicture = (s: Span): boolean => s.kind === "box" && s.box.type === "image" && s.box.block;
 /** 自己上下就留着空的行：挨着它的空行不用再空一整行。 */
-const ALONE: readonly Line["role"]["type"][] = ["heading", "rule", "code", "math", "table"];
+const ALONE: readonly Line["role"]["type"][] = ["heading", "underline", "rule", "code", "math", "table"];
 // 行内的公式前后能折行，标点就会落到行首（「$x$：」折成下一行开头一个冒号）：把紧挨着的标点和它绑在一起。inclusive：和公式同一个起点时要排在它前面，才包得住它
 const OPENING = "（［｛「『《〈【〔“‘([{", CLOSING = "，。、：；！？…）］｝」』》〉】〕”’,.:;!?)]}%";
 function keepTogether(source: string, s: Span): Placed<Decoration>[] {
@@ -337,10 +308,17 @@ function keepTogether(source: string, s: Span): Placed<Decoration>[] {
   return from < s.from || to > s.to ? [Decoration.mark({ class: "md-keep", inclusive: true }).range(from, to)] : [];
 }
 
-/** 一块的外框：左边让出引用、列表的缩进，画上它们的记号。 */
-function frame(line: Line, editing: boolean): HTMLElement {
-  const root = el("div", "md-block"), indent = indentOf(line);
-  if (indent) { root.style.marginLeft = ems(indent); root.append(prefix(line, null, editing)); }
+/** 一块的外框：从它的列开始，左边画上引用的竖线、列表的记号。 */
+function frame({ pieces, hang }: Lead): HTMLElement {
+  const root = el("div", "md-block"), bars = barsOf(pieces), items = pieces.filter((p) => p.kind === "item");
+  if (!hang) return root;
+  root.style.marginLeft = `${hang}px`; root.style.setProperty("--out", `${-hang}px`);
+  if (bars) { root.classList.add("md-quoted"); root.style.setProperty("--bars", bars); }
+  if (items.length) {
+    const prefix = el("span", "md-prefix");
+    for (const { x, width, mark } of items) { const node = el("span", "md-item is-drawn", mark); node.style.left = `${x}px`; node.style.width = `${width}px`; prefix.append(node); }
+    root.append(prefix);
+  }
   return root;
 }
 /** 正在排好的样子上改的那一条公式。from = 它在原文里的起点；empty = 稿子里现在没有它（还没写、删空了），画在 from 那里。 */
@@ -348,8 +326,8 @@ export interface Seat { from: number; empty: boolean; block: boolean; widget: Se
 /** 编辑面坐的地方。一直是同一块 DOM：CodeMirror 重画多少次都不换，焦点和光标才留得住。里面的事件都归编辑面。 */
 export class SeatWidget extends WidgetType {
   readonly root: HTMLElement;
-  /** line = 独占一行的公式在哪一行（要它的缩进和记号）；夹在字里的 = null。 */
-  constructor(line: Line | null, field: HTMLElement) { super(); this.root = line ? frame(line, true) : el("span", "md-math"); this.root.append(field); }
+  /** lead = 独占一行的公式那一行的行首；夹在字里的 = null。 */
+  constructor(lead: Lead | null, field: HTMLElement) { super(); this.root = lead ? frame(lead) : el("span", "md-math"); this.root.append(field); }
   override eq(other: SeatWidget): boolean { return other === this; }
   toDOM(): HTMLElement { return this.root; }
   override ignoreEvent(): boolean { return true; }
@@ -359,27 +337,52 @@ export class SeatWidget extends WidgetType {
 export interface Reveal {
   /** 挨着边也算（写完 **字** 停在后面，还露着）。 */
   touches(r: Range): boolean;
-  /** 光标停在它后面不算：行首的前缀用。一般写字、按 Home 都停在那里，一露一收整行字会左右跳。 */
+  /** 光标停在它后面不算：行首的 > 、任务的方框用。一般写字、按 Home 都停在那里。 */
   enters(r: Range): boolean;
   /** 这条公式在排好的样子上改，光标碰到也不露。 */
   sealed(s: Span): boolean;
 }
 const blockOf = (mine: readonly Span[]): (Span & { kind: "box" }) | undefined => mine.find((s): s is Span & { kind: "box" } => s.kind === "box" && (s.box.type === "table" || (s.box.type === "math" && s.box.block)));
 
-/** 画的时候顺手记下的位置，编辑时挪光标要用：整块换掉的（公式块、表格）；藏着的行首前缀，一段一段。 */
-export interface Places { blocks: Range[]; prefixes: Range[] }
+/** 画的时候顺手记下的位置，编辑时挪光标要用：整块换掉的（公式块、表格）。 */
+export interface Places { blocks: Range[] }
+/** 代码块的字离底色的边多远（正文的字）。 */
+const CODE_PAD = 0.8;
+const styled = (classes: string[], bars: string, style: string): Decoration => {
+  const all = bars ? [...classes, "md-quoted"] : classes;
+  return Decoration.line({ ...(all.length ? { class: all.join(" ") } : {}), attributes: { style: style + (bars ? `; --bars: ${bars}` : "") } });
+};
+/** 一行：字从 hang 起，折行的后几行也从那里起；行首的字往左画出去。 */
+const lineStyle = ({ hang }: Lead, bars: string, classes: string[]): Decoration => styled(classes, bars, hang ? `padding-left: ${hang}px; text-indent: ${-hang}px` : "");
+/** 代码块的一行：底色从 left 起，行首的字画在底色外面。这一行自己没有行首的字（空行）= 不用往左画。 */
+const codeStyle = ({ width }: Lead, left: number, font: number, bars: string, classes: string[]): Decoration =>
+  styled(classes, bars, `padding: 0 ${CODE_PAD * font}px${left ? `; margin-left: ${left}px; --out: ${-left}px` : ""}${width ? `; text-indent: ${-(left + CODE_PAD * font)}px` : ""}`);
 
 /** 去向 → 装饰。 */
-export function decorate(ink: Ink, { lines, spans }: Compiled, { lineHeight }: Layout, reveal: Reveal | null = null, places: Places | null = null, seat: Seat | null = null): Placed<Decoration>[] {
-  const { source } = ink, { rows, editing } = ink.tools;
+export function decorate(ink: Ink, compiled: Compiled, layout: Layout, reveal: Reveal | null = null, places: Places | null = null, seat: Seat | null = null): Placed<Decoration>[] {
+  const { source } = ink, { rows, editing } = ink.tools, { lines, spans } = compiled, { font, blank, lineHeight } = layout, depth = depthIn(compiled);
   const out: Placed<Decoration>[] = [];
+  /** 行首的字各给各的宽。gap = 最后一段右边再空多少；boxed = 换成方框的那个记号。返回还画着的竖线。 */
+  const drawLead = ({ pieces }: Lead, gap = 0, boxed: Piece | null = null): string => {
+    const shown: Piece[] = [];
+    pieces.forEach((p, i) => {
+      const spaced = source[p.to - 1] === " ", bare = p.kind === "quote" ? !!reveal && (spaced ? reveal.enters(p) : reveal.touches(p)) : p.kind === "item" && !!reveal?.touches(p);
+      if (p.kind === "quote" && !bare) shown.push(p);
+      if (p === boxed) return;
+      const drawn = p.kind === "item" && !/\d/.test(p.mark) && !bare, right = gap && i === pieces.length - 1 ? `; margin-right: ${gap}px` : "";
+      const style = p.kind === "spaces" ? `letter-spacing: ${p.width / (p.to - p.from) - blank}px` : p.kind === "tab" ? `width: ${p.width}px; tab-size: ${p.width}px` : `width: ${p.width}px`;
+      out.push(Decoration.mark({ class: `md-lead md-${p.kind}${drawn ? " is-bullet" : bare ? " is-bare" : ""}`, attributes: { style: style + right, ...(drawn ? { "data-mark": p.mark } : {}) } }).range(p.from, p.to));
+    });
+    return barsOf(shown);
+  };
   const key = (kind: string, span: Range & { attrs?: Attr[]; href?: string }): string => `${kind}\u0000${source.slice(span.from, span.to)}\u0000${span.attrs ?? ""}\u0000${span.href ?? ""}`;
   let next = 0;   // 下一个还没画的 span
   const pictures = new Set(spans.filter(isPicture).map((s) => source.lastIndexOf("\n", s.from - 1) + 1));   // 独占一行的图在哪几行（记行首的位置）
   const seated = (s: Span): boolean => !!seat && !seat.empty && s.from === seat.from && s.kind === "box" && s.box.type === "math";
   const standsAlone = (line: Line | undefined): boolean => !!line && (ALONE.includes(line.role.type) || pictures.has(line.from));
+  let fence = 0;   // 眼前这个代码块的底色从哪开始（px）：开头那一行说了算
   for (let l = 0; l < lines.length; l++) {
-    const line = lines[l]!, mine: Span[] = [];
+    const line = lines[l]!, mine: Span[] = [], lead = leadOf(source, line, depth(line), layout);
     while (next < spans.length && spans[next]!.from <= line.to) mine.push(spans[next++]!);
 
     // 公式块、表格：从这一行的行首换到它最后一行的行尾
@@ -391,16 +394,17 @@ export function decorate(ink: Ink, { lines, spans }: Compiled, { lineHeight }: L
       while (next < spans.length && spans[next]!.from <= end) next++;
       const whole = { from: line.from, to: end };
       if (seated(block)) { places?.blocks.push(whole); out.push(Decoration.replace({ block: true, widget: seat!.widget }).range(line.from, end)); continue; }
-      if (reveal?.touches(whole) && !reveal.sealed(block)) {   // 光标在里面：几行原文，连行首的前缀
+      if (reveal?.touches(whole) && !reveal.sealed(block)) {   // 光标在里面：几行原文
         for (const at of lines.slice(top, l + 1)) {
-          out.push(Decoration.line({ class: "md-source" }).range(at.from));
-          if (at.to > at.from) out.push(TEXT.range(at.from, at.to));
+          const own = leadOf(source, at, depth(at), layout);
+          out.push(lineStyle(own, drawLead(own), ["md-source"]).range(at.from));
+          if (at.to > at.start) out.push(TEXT.range(at.start, at.to));
         }
         continue;
       }
       places?.blocks.push(whole);
-      out.push(Decoration.replace({ block: true, widget: new Drawn(ink, `${key(box.type, whole)}${JSON.stringify(line.in)}`, () => {
-        const root = frame(line, editing);
+      out.push(Decoration.replace({ block: true, widget: new Drawn(ink, `${key(box.type, whole)}\u0000${depth(line)}`, () => {
+        const root = frame(lead);
         const inner = box.type === "table" ? tableNode(ink, box, line.from) : mathNode(ink, block, box as Extract<Box, { type: "math" }>);
         if (box.type === "math") root.dataset.at = String(block.from - line.from + /^\S{2}\s*/.exec(source.slice(block.from, block.to))![0].length);   // 编辑时点公式：光标到定界符后面
         root.append(inner);
@@ -416,48 +420,45 @@ export function decorate(ink: Ink, { lines, spans }: Compiled, { lineHeight }: L
       out.push(Decoration.widget({ side: 1, widget: seat.widget }).range(seat.from));
     }
 
-    // 任务列表的方框挪到圆点的位置：原文里的 [ ] 和后面那一格不再占地方
-    const innermost = line.in.filter((c) => c.type === "item").pop(), first = innermost?.type === "item" && innermost.first && innermost.number == null;
-    const check = first ? mine.find((s) => s.kind === "box" && s.box.type === "check") : undefined;
-    // 光标走进行首的前缀：整个前缀露原文，这一行不再往里让
-    const lead = reveal ? prefixPieces(source, line, mine).filter((p) => p.kind !== "check" || check) : [], whole = { from: line.from, to: lead.at(-1)?.to ?? line.from };
-    const bare = lead.length > 0 && (/\s/.test(source[whole.to - 1]!) ? reveal!.enters(whole) : reveal!.touches(whole));   // 记号后面还没有空格（刚打了一个 -）：说不定不是列表，先露着
-    if (lead.length && !bare) places?.prefixes.push(...lead);
+    // 任务列表的方框画在圆点的位置：原文里的 [ ] 和后面那一格不再占地方。光标走进来就露原文
+    const last = line.heads.at(-1), marker = last?.type === "item" && !/\d/.test(last.text) ? lead.pieces.find((p) => p.from === last.from)! : null;
+    const found = marker ? mine.find((s) => s.kind === "box" && s.box.type === "check" && s.from === line.start) : undefined, end = found ? textStart(source, { lines: [line], spans: [found] }, line.from) : 0;
+    const check = found && !reveal?.enters({ from: marker!.from, to: end }) ? found : undefined;
 
     const role = line.role, classes: string[] = [];
     const ruled = role.type === "rule" ? mine.find((s) => s.kind === "box" && s.box.type === "rule") : undefined, open = (s: Span): boolean => !!reveal?.touches(s.kind === "hide" ? s.of : s) && !reveal.sealed(s);
     if (!editing && role.type === "blank" && (standsAlone(lines[l - 1]) || standsAlone(lines[l + 1]))) classes.push("md-gap");   // 编辑时空行都是整行：光标要待得住
     if (role.type === "heading") classes.push("md-heading", `md-h${role.level}`);
+    if (role.type === "underline") classes.push(editing ? "md-heading" : "md-underline");   // 标题底下的 ===：成品里不占地方，编辑时照样占一行（同代码的围栏）
     if (role.type === "rule" && !(ruled && open(ruled))) classes.push("md-rule");
-    if (pictures.has(line.from) && !mine.some((s) => isPicture(s) && open(s))) classes.push("md-picture");
+    if (pictures.has(line.from) && !mine.some((s) => isPicture(s) && open(s))) classes.push("md-picture", ...(lead.width ? ["is-indented"] : []));   // 顶格的图居中，有缩进、有记号的从它的列开始
     if (role.type === "html" || role.type === "definition") classes.push("md-aside");
     if (role.type === "code") {
       classes.push("md-codeblock", `is-${editing ? "body" : role.part}`);   // 编辑时围栏那两行也各占一行，光标进出不会多两行少两行
+      if (role.part === "open") { fence = lead.hang; if (line.heads.some((h) => h.type === "item")) classes.push("is-headed"); }   // 记号和围栏在同一行：成品里这一行要留着
       const before = lines[l - 1]?.role, after = lines[l + 1]?.role;
       if (role.part === "open" || before?.type !== "code" || before.part === "close") classes.push("is-first");
       if (role.part === "close" || after?.type !== "code" || after.part === "open") classes.push("is-last");
     }
-    const indent = bare ? 0 : indentOf(line), attributes: Record<string, string> = {};
-    if (indent) attributes.style = `margin-left: ${ems(indent)}`;
-    if (classes.length || indent) out.push(Decoration.line({ ...(classes.length ? { class: classes.join(" ") } : {}), attributes }).range(line.from));
-    if (indent) {
-      const done = check?.kind === "box" && check.box.type === "check" ? check.box.done : null;
-      out.push(Decoration.widget({ side: -1, widget: new Drawn(ink, `prefix ${done} ${JSON.stringify(line.in)}`, () => prefix(line, done, editing)) }).range(line.from));
+    const bars = drawLead(lead, role.type === "code" ? CODE_PAD * font + fence - lead.width : 0, check ? marker : null);
+    if (classes.length || lead.width) out.push((role.type === "code" ? codeStyle(lead, fence, font, bars, classes) : lineStyle(lead, bars, classes)).range(line.from));
+    if (check?.kind === "box" && check.box.type === "check") {
+      const { done } = check.box;
+      out.push(swap(ink, `check ${done} ${marker!.width}`, () => { const root = el("span", "md-lead md-item"); root.style.width = `${marker!.width}px`; root.append(checkbox(done, editing)); return root; }).range(marker!.from, marker!.to));
     }
 
-    if ((role.type === "heading" || (role.type === "code" && (editing || role.part === "body"))) && line.to > line.from) out.push(TEXT.range(line.from, line.to));   // 字号、字体和正文不一样的行：字单独包一层，上下对行时行还是正文的行
+    if ((role.type === "heading" || (role.type === "code" && (editing || role.part === "body"))) && line.to > line.start) out.push(TEXT.range(line.start, line.to));   // 字号、字体和正文不一样的行：字单独包一层，上下对行时行还是正文的行
     for (const s of mine) {
-      if (bare && s.from < whole.to) { out.push(Decoration.mark({ class: "md-mark" }).range(s.from, s.to)); continue; }
-      if (s === check) { out.push(GONE.range(s.from, source[s.to] === " " ? s.to + 1 : s.to)); continue; }
+      if (s === check) { out.push(GONE.range(s.from, end)); continue; }
       if (s.kind === "hide") {
-        if (!isPrefix(s) && open(s)) { out.push(Decoration.mark({ class: "md-mark" }).range(s.from, s.to)); continue; }
+        if (open(s)) { out.push(Decoration.mark({ class: "md-mark" }).range(s.from, s.to)); continue; }
         const lang = s.mark === "fence" && role.type === "code" && role.part === "open" ? role.lang : "";
         out.push((lang ? swap(ink, `lang ${lang}`, () => el("span", "md-lang", lang)) : GONE).range(s.from, s.to));
       } else if (s.kind === "box") {
         if (seated(s)) { out.push(Decoration.replace({ widget: seat!.widget }).range(s.from, s.to), ...keepTogether(source, s)); continue; }
         if (open(s)) {
           out.push(Decoration.mark({ class: s.box.type === "math" ? "md-tex" : "md-mark" }).range(s.from, s.to));
-          if (isPicture(s)) out.push(Decoration.widget({ side: 1, block: true, widget: new Drawn(ink, key("picture below", s), () => { const root = el("div", "md-block md-picture"); root.append(inlineBox(ink, s)); return root; }) }).range(line.to));   // 图留在原文下面，光标经过时整页不会跳一大截
+          if (isPicture(s)) out.push(Decoration.widget({ side: 1, block: true, widget: new Drawn(ink, key(`picture below ${lead.hang}`, s), () => { const root = el("div", "md-block md-picture"); if (lead.hang) { root.classList.add("is-indented"); root.style.marginLeft = `${lead.hang}px`; } root.append(inlineBox(ink, s)); return root; }) }).range(line.to));   // 图留在原文下面，光标经过时整页不会跳一大截
           continue;
         }
         out.push(swap(ink, key(s.box.type, s), () => inlineBox(ink, s)).range(s.from, s.to));

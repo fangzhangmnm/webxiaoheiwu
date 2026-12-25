@@ -42,6 +42,9 @@ export interface Paper {
   /** 字的基线、写字线在一行里的位置（从这一行的上沿往下，CSS px）。 */
   baseline(): number;
   ruleTop(): number;
+  /** 一行放得下几个正文的字；一个空格本来多宽（CSS px）。Markdown 的缩进照它们画（src/markdown/view.ts leadOf）。 */
+  columns(): number;
+  blank(): number;
   /** 正文内容的高度（不碰正文框本身：量一个看不见的孪生框）。 */
   contentHeight(): number;
   /** 光标（selectionEnd）所在那一行的底边，相对正文框上沿（px）。光标在末尾时 = contentHeight，不用再量一次。 */
@@ -57,7 +60,7 @@ const SHORT_MAX_HEIGHT = 300;
 const RULE_BELOW_BASELINE_EM = 0.18;
 
 export function createPaper(d: PaperDeps): Paper {
-  let lh = 0, baseY = 0, ruleY = -1, ruleW = 0, short: boolean | null = null;
+  let lh = 0, baseY = 0, ruleY = -1, ruleW = 0, perLine = 0, space = 0, short: boolean | null = null;
   const probe = document.createElement("div");
   probe.setAttribute("aria-hidden", "true");
   probe.style.cssText = "position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;white-space:nowrap;margin:0;padding:0;border:0";
@@ -66,6 +69,10 @@ export function createPaper(d: PaperDeps): Paper {
   const mark = document.createElement("span");
   mark.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline";
   probe.appendChild(mark);
+  const spaces = document.createElement("span");   // 十个空格：量一个空格多宽
+  spaces.style.cssText = "white-space:pre;position:absolute";
+  spaces.textContent = " ".repeat(10);
+  probe.appendChild(spaces);
   const mirror = document.createElement("textarea");
   mirror.className = "body body-mirror"; mirror.tabIndex = -1; mirror.readOnly = true; mirror.rows = 1;
   mirror.setAttribute("aria-hidden", "true");
@@ -103,6 +110,8 @@ export function createPaper(d: PaperDeps): Paper {
       d.page.style.setProperty("--rule-w", `${ruleW}px`);
       changed = true;
     }
+    const nextPerLine = Math.floor((d.editor.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0)) / font), nextSpace = spaces.getBoundingClientRect().width / 10;
+    if (nextPerLine > 0 && (nextPerLine !== perLine || nextSpace !== space)) { perLine = nextPerLine; space = nextSpace; changed = true; }   // 宽 0 = 还没显示出来
     if (changed) d.onChanged();
   }
   let lastText: string | null = null, lastWidth = -1, lastHeight = 0;
@@ -130,5 +139,5 @@ export function createPaper(d: PaperDeps): Paper {
     const pad = Math.ceil(top - 0.01) - top;
     el.style.marginTop = pad > 0.01 ? `${pad.toFixed(3)}px` : "0px";
   }
-  return { refresh, lineHeight: () => lh || 24, baseline: () => baseY, ruleTop: () => ruleY, contentHeight, caretBottom, rowTop, alignTop };
+  return { refresh, lineHeight: () => lh || 24, baseline: () => baseY, ruleTop: () => ruleY, columns: () => perLine || 20, blank: () => space, contentHeight, caretBottom, rowTop, alignTop };
 }

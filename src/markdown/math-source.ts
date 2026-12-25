@@ -40,7 +40,7 @@ export function mathSource(source: string, from: number, compiled: Compiled = co
   /** 除了这一条公式，编译出来的一切。until 往后的位置加上 shift，两份才好比。 */
   const others = (c: Compiled, own: unknown, until: number, shift: number): string => JSON.stringify(
     [c.spans, c.lines.filter((l) => l.to < from || l.from > until)],
-    (key, v: unknown) => (v === own ? null : (key === "from" || key === "to") && (v as number) >= until ? (v as number) + shift : v),
+    (key, v: unknown) => (v === own ? null : typeof v === "number" && ["from", "to", "start", "owner"].includes(key) && v >= until ? v + shift : v),
   );
   const holds = (full: string, tex: string): boolean => {
     const next = compile(full), after = [...formulas(next.spans)], now = after.find((s) => s.from === from), grown = full.length - source.length;

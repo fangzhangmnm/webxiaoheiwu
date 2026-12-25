@@ -1,34 +1,51 @@
-// Markdown 的方言：@lezer/markdown（CommonMark）+ 表格、任务列表 + 下面几处改动。纯函数，不碰 DOM。created 2026-12-24 by Claude Code（会话 wxhw-md4）
-//   工单 ai-docs/workorders/markdown-epoch.md 第 4 刀。只给 compile.ts 用；别处要的是 compile() 的结果，不是语法树。
+// Markdown 的方言，行内那一半：@lezer/markdown（CommonMark）认强调、代码、链接、转义，加上下面几处改动。纯函数，不碰 DOM。created 2026-12-24 by Claude Code（会话 wxhw-md4）
+//   工单 ai-docs/workorders/markdown-epoch.md 第 4 刀。只给 compile.ts、blocks.ts 用；别处要的是 compile() 的结果，不是语法树。
+//   块一级（一行归谁、列表、引用、标题、代码块、表格）不归 Lezer，在 blocks.ts（markdown-paper 工单第 2 刀）。
 //
 // 和 CommonMark / GFM 不一样的地方（文件仍是标准 Markdown，这些只是读法）：
-//   1. 公式 $…$、$$…$$、\(…\)、\[…\]（工单「方言」）。行内的不跨行；独占几行的 $$ / \[ 中间不许有空行（LaTeX 的独立公式本来就不许），没有关上的不算公式、照原文。
+//   1. 公式 $…$、$$…$$、\(…\)、\[…\]（工单「方言」）。行内的不跨行；独占几行的在 blocks.ts。
 //      代价：\( \) \[ \] 成对出现就是公式，不再当「转义的括号」读（Pandoc 的 tex_math_single_backslash 同一条代价）。
-//   2. 下划线式标题不认：一行字下面紧跟 --- 是分隔线，=== 是普通字。
-//      --- 在这里有用处（12-08 立项讨论：线以上是共同看的，线以下是话），而一行一条地写的稿子里，标准读法会把线上面整段变成二级标题。TXT 导出（export/markdown-tree.ts）本来就不认它。
-//   3. 强调的定界符挨着中日韩文字时放宽：「**重点：**后面」在 CommonMark 里关不上、星号原样露出来，这里认。
+//   2. 强调的定界符挨着中日韩文字时放宽：「**重点：**后面」在 CommonMark 里关不上、星号原样露出来，这里认。
 //      规则照 markdown-cjk-friendly 那份提案：全角标点不当标点；半角标点另一侧是中日韩文字也算数。~~删除线~~ 同一条。
-//   4. [方括号] 只有真的指向某处才是链接：后面跟 (网址)，或者文里有 [方括号]: 网址 这样的定义。Lezer 自己不核对定义，凡是方括号都当链接。
+//   3. [方括号] 只有真的指向某处才是链接：后面跟 (网址)，或者文里有 [方括号]: 网址 这样的定义。Lezer 自己不核对定义，凡是方括号都当链接。
 //      [^1] 这种脚注记号一律当普通字。
-//   5. 网址自动认成链接时，碰到中文标点就停（「见 https://a.b/c，然后」）。电子邮件地址不认。
-import { parser as commonmark, InlineContext, Strikethrough, Table, TaskList } from "@lezer/markdown";
-import type { BlockContext, DelimiterType, Element, InlineParser, Line, MarkdownConfig } from "@lezer/markdown";
-import type { Tree } from "@lezer/common";
+import { parser as commonmark, InlineContext, Strikethrough } from "@lezer/markdown";
+import type { DelimiterType, Element, InlineParser, MarkdownConfig } from "@lezer/markdown";
 
 /** 链接定义的名字（labelKey）→ 它指向哪；url / title 是原文，没去掉尖括号、引号和转义。 */
 export type Definitions = ReadonlyMap<string, { url: string; title: string }>;
 
-// 解析是同步的，解析器本身没有地方放「这一次的全文」和「文里有哪些链接定义」，放在这里；只有 parse() 写。
-let source = "";
-let defined: ReadonlySet<string> = new Set();
-let unclosed = new Map<string, number>();   // 独立公式：这一种开头（定界符 + 套在哪）往后找，找到第几个字都没关上；同一段里后面的开头不用再找一遍
+// 解析是同步的，解析器本身没有地方放「文里有哪些链接定义」，放在这里；只有 parseInline() 写。
+let defined: Definitions = new Map();
+
+// ── 转义和字符引用 ──
+
+/** 字符引用：U+00A0–U+00FF 那一段的全部名字，加上写作里会碰到的。不在表里的照原文露出来（规范有两千多个）。 */
+const ENTITIES: ReadonlyMap<string, string> = new Map([
+  ...("nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn sup2 sup3 acute micro para middot cedil sup1 ordm raquo frac14 frac12 frac34 iquest "
+    + "Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig "
+    + "agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave uacute ucirc uuml yacute thorn yuml")
+    .split(" ").map((name, i): [string, string] => [name, String.fromCharCode(0xa0 + i)]),
+  ["amp", "&"], ["lt", "<"], ["gt", ">"], ["quot", "\""], ["apos", "'"], ["ensp", "\u2002"], ["emsp", "\u2003"], ["thinsp", "\u2009"],
+  ["ndash", "\u2013"], ["mdash", "\u2014"], ["lsquo", "\u2018"], ["rsquo", "\u2019"], ["ldquo", "\u201c"], ["rdquo", "\u201d"], ["bull", "\u2022"], ["hellip", "\u2026"],
+  ["euro", "\u20ac"], ["trade", "\u2122"], ["larr", "\u2190"], ["uarr", "\u2191"], ["rarr", "\u2192"], ["darr", "\u2193"], ["harr", "\u2194"],
+]);
+/** "&…;" → 那个字；不认识 = null。 */
+export function entity(raw: string): string | null {
+  const num = /^&#(?:x([\da-f]{1,6})|(\d{1,7}));$/i.exec(raw);
+  if (!num) return ENTITIES.get(raw.slice(1, -1)) ?? null;
+  const code = num[1] ? parseInt(num[1], 16) : parseInt(num[2]!, 10);
+  return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : "�";
+}
+/** 网址、图注里的 \* 和 &amp;。 */
+export const unescape = (raw: string): string => raw.replace(/\\([!-/:-@[-`{-~])|&(?:#\w+|\w+);/g, (all, ch: string | undefined) => ch ?? entity(all) ?? all);
 
 const DOLLAR = 36, BACKSLASH = 92, NEWLINE = 10, BACKTICK = 96;
 
 // ── 公式 ──
 
 /** text 里从 from 起第一个没被反斜杠转义的 close（"$$" / "\\]" / "\\)"）；没有 = -1。不过行尾。 */
-function closerIn(text: string, from: number, close: string): number {
+export function closerIn(text: string, from: number, close: string): number {
   for (let i = from; i < text.length; i++) {
     if (text.startsWith(close, i)) return i;
     const ch = text.charCodeAt(i);
@@ -66,73 +83,6 @@ const inlineMath: InlineParser = {
     const to = cx.offset + end + size;
     return cx.addElement(cx.elt("MathInline", pos, to, [cx.elt("MathMark", pos, pos + size), cx.elt("MathMark", to - size, to)]));
   },
-};
-
-/** 行首的空白有几列（制表符到下一个 4 的倍数）。 */
-function columns(text: string): number {
-  let col = 0;
-  for (const ch of text) { if (ch === " ") col++; else if (ch === "\t") col += 4 - (col % 4); else break; }
-  return col;
-}
-
-/** 这一行起是不是一个独占整行的公式：是 = 占几行，不是 = 0。只往后看，不动解析位置。 */
-function mathLines(cx: BlockContext, line: Line): number {
-  const { text } = line, open = text.slice(line.pos, line.pos + 2);
-  const close = open === "$$" ? "$$" : open === "\\[" ? "\\]" : "";
-  if (!close) return 0;
-  const same = closerIn(text, line.pos + 2, close);
-  if (same >= 0) return !text.slice(same + 2).trim() && text.slice(line.pos + 2, same).trim() ? 1 : 0;
-  // 关在后面的行上：同一个引用 / 列表项里、中间没有空行、关上之后那一行没有别的字
-  const quotes = text.slice(0, line.basePos).split(">").length - 1;
-  const kind = `${close} ${quotes} ${line.baseIndent}`;
-  if (cx.lineStart < (unclosed.get(kind) ?? 0)) return 0;
-  const inQuotes = new RegExp(`^(?:[ \\t]*>){${quotes}}`);
-  let body = text.slice(line.pos + 2).trim();
-  for (let n = 2, from = cx.lineStart + text.length + 1; from <= source.length; n++) {
-    let to = source.indexOf("\n", from);
-    if (to < 0) to = source.length;
-    const raw = source.slice(from, to), prefix = inQuotes.exec(raw)?.[0].length ?? -1;
-    const rest = raw.slice(Math.max(prefix, 0));
-    if (prefix < 0 || !rest.trim() || (!quotes && columns(raw) < line.baseIndent)) { unclosed.set(kind, from); return 0; }   // 掉出引用了 / 空行 / 掉出列表项了
-    const end = closerIn(rest, 0, close);
-    if (end >= 0) return !rest.slice(end + 2).trim() && (body + rest.slice(0, end)).trim() ? n : 0;
-    body += rest.trim();
-    from = to + 1;
-  }
-  unclosed.set(kind, source.length + 1);
-  return 0;
-}
-
-const mathBlock: MarkdownConfig = {
-  defineNodes: [{ name: "MathBlock", block: true }, "MathInline", "MathMark", "MathText"],
-  parseBlock: [{
-    name: "MathBlock",
-    after: "IndentedCode",
-    endLeaf: (cx, line) => mathLines(cx, line) > 0,   // 紧跟在一行字后面也算（AI 的回复常这么写）
-    parse(cx, line) {
-      const lines = mathLines(cx, line);
-      if (!lines) return false;
-      const from = cx.lineStart + line.pos, close = line.text[line.pos] === "$" ? "$$" : "\\]";
-      const parts = [cx.elt("MathMark", from, from + 2)];
-      for (let n = 1, start = line.pos + 2; ; n++, start = line.basePos) {
-        const end = n === lines ? closerIn(line.text, start, close) : line.text.length;
-        if (end > start) parts.push(cx.elt("MathText", cx.lineStart + start, cx.lineStart + end));
-        if (n === lines && end >= 0) {
-          const to = cx.lineStart + end + 2;
-          parts.push(cx.elt("MathMark", to - 2, to));
-          cx.nextLine();
-          cx.addElement(cx.elt("MathBlock", from, to, parts));
-          return true;
-        }
-        // 引用套列表这类缩进没有逐列核对：真走到这里发现掉出去了，已经读过的几行当普通字，一个字不丢
-        if (n === lines || !cx.nextLine() || (line as unknown as { depth: number }).depth < cx.depth) {
-          cx.addElement(cx.elt("Paragraph", from, cx.prevLineEnd()));
-          return true;
-        }
-      }
-    },
-  }],
-  parseInline: [inlineMath],
 };
 
 // ── 强调和删除线：定界符能不能开、能不能关 ──
@@ -209,48 +159,17 @@ const linkEnd: InlineParser = {
   },
 };
 
-// 网址：协议或 www. 起头，到空白 / < / 反引号 / 中日韩标点为止；末尾的标点和多出来的右括号不算（GFM 的规矩）
-const URL_HERE = /(?:https?:\/\/|www\.)[\w-]+(?:\.[\w-]+)*(?::\d+)?(?:[/?#][^\s<`　-〿＀-／：-＠［-｀｛-･—‘’“”…]*)?/iy;
-const count = (s: string, ch: string): number => s.split(ch).length - 1;
-const autolink: MarkdownConfig = {
-  parseInline: [{
-    name: "Autolink",
-    parse(cx, next, pos) {
-      const at = pos - cx.offset;
-      if ((next | 32) !== 104 && (next | 32) !== 119) return -1;   // h / w
-      if (at && /\w/.test(cx.text[at - 1]!)) return -1;
-      URL_HERE.lastIndex = at;
-      let url = URL_HERE.exec(cx.text)?.[0] ?? "";
-      if (cx.hasOpenLink) url = /^(?:[^[\]]|\[[^\]]*\])*/.exec(url)![0];
-      while (/[?!.,:*_~'"]$/.test(url) || (url.endsWith(")") && count(url, ")") > count(url, "("))) url = url.slice(0, -1);
-      if (/^(?:https?:\/*|www)?$/i.test(url)) return -1;
-      return cx.addElement(cx.elt("URL", pos, pos + url.length));
-    },
-  }],
-};
-
 const dialect = commonmark.configure([
-  { remove: ["SetextHeading"] },
-  Table, TaskList, strikethrough, autolink, mathBlock,
+  { defineNodes: ["MathInline", "MathMark"], parseInline: [inlineMath] },
+  strikethrough,
   { parseInline: [emphasis, linkEnd] },
 ]);
 
-/** 全文 → 语法树和文里的链接定义。定义可能写在用到它的地方后面，所以文里有像定义的写法时解析两遍。 */
-export function parse(text: string): { tree: Tree; definitions: Definitions } {
-  source = text; defined = new Set();
-  const definitions = new Map<string, { url: string; title: string }>();
-  try {
-    unclosed = new Map();
-    let tree = dialect.parse(text);
-    if (/\]:/.test(text)) {
-      tree.iterate({ enter(n) {
-        if (n.name !== "LinkReference") return;
-        const label = n.node.getChild("LinkLabel"), url = n.node.getChild("URL"), title = n.node.getChild("LinkTitle");
-        const key = label && url ? labelKey(text.slice(label.from + 1, label.to - 1)) : "";
-        if (key && !key.startsWith("^") && !definitions.has(key)) definitions.set(key, { url: text.slice(url!.from, url!.to), title: title ? text.slice(title.from, title.to) : "" });   // 同名的以第一个为准（规范）
-      } });
-      if (definitions.size) { defined = new Set(definitions.keys()); tree = dialect.parse(text); }
-    }
-    return { tree, definitions };
-  } finally { source = ""; }
+/** 行内的一个标记。位置是全文的。 */
+export interface Inline { name: string; from: number; to: number; children: Inline[] }
+const nodeOf = (e: Element): Inline => ({ name: dialect.nodeSet.types[e.type]!.name, from: e.from, to: e.to, children: (e as unknown as { children: Element[] }).children.map(nodeOf) });
+/** 一段字里的行内标记。text 从全文第 offset 个字起。 */
+export function parseInline(text: string, offset: number, definitions: Definitions): Inline[] {
+  defined = definitions;
+  try { return dialect.parseInline(text, offset).map(nodeOf); } finally { defined = new Map(); }
 }

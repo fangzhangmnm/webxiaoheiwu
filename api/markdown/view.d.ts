@@ -1,6 +1,7 @@
 import { type Range as Placed } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType } from "@codemirror/view";
-import { type Compiled, type Line, type Range, type Span } from "./compile.ts";
+import { type Compiled, type Range, type Span } from "./compile.ts";
+import { type Lead } from "./lead.ts";
 import { type MathEngine } from "./math-render.ts";
 /** 图从哪来：url = 直接给 <img> 用的地址；note = 画不出来，照这句话说（external = 外站的图，不取，地址留着让人自己点）。 */
 export type PageImage = {
@@ -20,10 +21,12 @@ export interface ViewDeps {
     /** 公式写错了：KaTeX 的说明 → 给人看的一句。 */
     mathError(why: string): string;
 }
-/** 排版照着的尺寸（CSS px）。rows = 上下对行开着：字的基线和写字线在一行里的位置；null = 各块按自己的高度排。 */
+/** 排版照着的尺寸（CSS px）。columns = 一行放得下几个正文的字；blank = 正文字体里一个空格本来多宽；rows = 上下对行开着：字的基线和写字线在一行里的位置；null = 各块按自己的高度排。 */
 export interface Layout {
     lineHeight: number;
     font: number;
+    columns: number;
+    blank: number;
     rows: {
         base: number;
         rule: number;
@@ -91,8 +94,8 @@ export interface Seat {
 /** 编辑面坐的地方。一直是同一块 DOM：CodeMirror 重画多少次都不换，焦点和光标才留得住。里面的事件都归编辑面。 */
 export declare class SeatWidget extends WidgetType {
     readonly root: HTMLElement;
-    /** line = 独占一行的公式在哪一行（要它的缩进和记号）；夹在字里的 = null。 */
-    constructor(line: Line | null, field: HTMLElement);
+    /** lead = 独占一行的公式那一行的行首；夹在字里的 = null。 */
+    constructor(lead: Lead | null, field: HTMLElement);
     eq(other: SeatWidget): boolean;
     toDOM(): HTMLElement;
     ignoreEvent(): boolean;
@@ -101,18 +104,17 @@ export declare class SeatWidget extends WidgetType {
 export interface Reveal {
     /** 挨着边也算（写完 **字** 停在后面，还露着）。 */
     touches(r: Range): boolean;
-    /** 光标停在它后面不算：行首的前缀用。一般写字、按 Home 都停在那里，一露一收整行字会左右跳。 */
+    /** 光标停在它后面不算：行首的 > 、任务的方框用。一般写字、按 Home 都停在那里。 */
     enters(r: Range): boolean;
     /** 这条公式在排好的样子上改，光标碰到也不露。 */
     sealed(s: Span): boolean;
 }
-/** 画的时候顺手记下的位置，编辑时挪光标要用：整块换掉的（公式块、表格）；藏着的行首前缀，一段一段。 */
+/** 画的时候顺手记下的位置，编辑时挪光标要用：整块换掉的（公式块、表格）。 */
 export interface Places {
     blocks: Range[];
-    prefixes: Range[];
 }
 /** 去向 → 装饰。 */
-export declare function decorate(ink: Ink, { lines, spans }: Compiled, { lineHeight }: Layout, reveal?: Reveal | null, places?: Places | null, seat?: Seat | null): Placed<Decoration>[];
+export declare function decorate(ink: Ink, compiled: Compiled, layout: Layout, reveal?: Reveal | null, places?: Places | null, seat?: Seat | null): Placed<Decoration>[];
 export declare const hasMath: (spans: readonly Span[]) => boolean;
 /** 屏上的位置 ↔ 原文第几个字：成品和编辑面共用。layout = 现在照什么尺寸排的。 */
 export declare function geometry(view: EditorView, layout: () => Layout): Pick<FinishedPage, "top" | "offsetAt" | "reveal"> & {
