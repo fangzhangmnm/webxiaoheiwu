@@ -1929,6 +1929,10 @@ body.ime-docked .gallery-full { bottom: var(--dock-h, 0px); }
 .ime-tools { flex: 1 1 0; min-width: 0; height: var(--strip-cand-h); display: flex; align-items: center; gap: 6px; padding: 0 6px; }
 .ime-tool { flex: 0 1 auto; min-width: 0; height: calc(var(--strip-cand-h) - 8px); padding: 0 14px; border: 0; border-radius: 8px; background: var(--key-fn-bg); color: var(--ink-soft); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
 .ime-tool:active { background: var(--key-pressed); }
+/* 半角记号键（v4.0.18）：和字母键一个颜色，它落字。手机一条 325px 要放下五个记号和四个工具：字小一号、挨紧 */
+.ime-tool.mark { flex: 1 1 0; max-width: 54.5px; padding: 0; background: var(--key-bg); color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 20px; touch-action: none; }
+.ime-dock:has(.ime-keys[data-form="phone"]) .ime-tools { gap: 3px; padding: 0 3px; }
+.ime-dock:has(.ime-keys[data-form="phone"]) .ime-tool:not(.mark) { flex: none; padding: 0 3px; font-size: 12px; }
 /* 正在改公式：字母键和候选条让开，换上公式键面 */
 .ime-dock.formula > .ime-strip, .ime-dock.formula > .ime-keys { display: none; }
 .ime-strip-hide .ico { width: 20px; height: 20px; pointer-events: none; }

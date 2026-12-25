@@ -52,6 +52,8 @@ export interface SoftKeyboard {
   reset(): void;
   /** 话筒键的样子：absent = 这台设备 / 这一页没有语音（空格吃掉那格）；其余照纸面话筒钮的 data-state。 */
   setMic(state: MicKeyState): void;
+  /** 还按着没抬的键现在就算数（旁边不归键盘管的键要落字之前叫）。 */
+  settle(): void;
   /** 正在组字（拼音 / 临时英文）：回车键帽写「确认」（照 iOS；回车 = 原样上屏，v2.3.33）。 */
   setComposing(on: boolean): void;
 }
@@ -206,10 +208,11 @@ export function createSoftKeyboard(d: SoftKeyboardDeps): SoftKeyboard {
     if (commit && k && !(k.act === "key" && k.v === "Backspace")) fire(k);   // 退格在按下时已经删过
     if (!pending.size && renderDue) render();
   };
+  const settle = (): void => { stopRepeat(); for (const id of [...pending.keys()]) release(id, true); };
   el.addEventListener("pointerdown", (e: PointerEvent) => {
     const node = keyAt(e.target, e.clientX, e.clientY); if (!node) return;
     e.preventDefault();
-    for (const id of [...pending.keys()]) release(id, true);   // 前一根手指还按着的键先算数
+    settle();   // 前一根手指还按着的键先算数
     const i = Number(node.dataset.i), k = keys[i]; if (!k) return;
     pending.set(e.pointerId, { i, node }); node.classList.add("pressed");
     try { el.setPointerCapture(e.pointerId); } catch { /* 合成事件 / 老浏览器：没有捕获也能用，只是滑出键盘再抬手收不到 */ }
@@ -241,6 +244,7 @@ export function createSoftKeyboard(d: SoftKeyboardDeps): SoftKeyboard {
     setExtraLetters(list) { if (list.join() !== extra.join()) { extra = [...list]; invalidate(); } },
     reset() { stopRepeat(); pending.clear(); if (layer !== "letters" || shift !== "off" || renderDue) { layer = "letters"; shift = "off"; render(); } },
     refresh() { invalidate(); },
+    settle,
     setComposing(on) { if (composing !== on) { composing = on; invalidate(); } },
     setMic(m) { if (mic !== m) { const relayout = (mic === "absent") !== (m === "absent"); mic = m; if (relayout || form === "phone") invalidate(); } },
   };

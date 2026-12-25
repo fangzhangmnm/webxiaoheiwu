@@ -20,20 +20,24 @@ const HIDE_DELAY_MS = 120;     // 焦点离开文本框后晚这么久才收键�
 
 const DOCK_PAGE_SIZE = 40, FLOAT_PAGE_SIZE = 5;   // 悬浮条（实体键盘）5 个：数字选词盲打够用、眼睛不用扫（user 2026-09-30「硬键盘候选还是只有五个吧，方便盲打」；此前 9）
 export type DockTool = "formula" | "formulaBlock" | "outdent" | "indent";
-const TOOLS: readonly DockTool[] = ["formula", "formulaBlock", "outdent", "indent"];
+/** Markdown 的记号：半角，键帽写什么就落什么，一下一个字。中文状态也是它——符号层里那几个是全角的，当不了记号。 */
+export type Mark = "-" | "*" | ">" | "#" | "`";
+export const MARKS: readonly Mark[] = ["-", "*", ">", "#", "`"];
+const TOOLS: readonly DockTool[] = ["indent", "outdent", "formula", "formulaBlock"];
+const isMark = (x: string): x is Mark => (MARKS as readonly string[]).includes(x);
 export interface ImeDockDeps {
   ime: NaturalCodeIME;
   pipeline: InputPipeline;
   /** 手机式那一块（#imeDock）与 PC 式悬浮条（#candidateBar）。 */
   dock: HTMLElement;
   floating: HTMLElement;
-  labels: SoftKeyboardDeps["labels"] & Record<DockTool, string> & { hide: string; prevPage: string; nextPage: string; toggleMode: string };
+  labels: SoftKeyboardDeps["labels"] & Record<DockTool, string> & { marks: Record<Mark, string> } & { hide: string; prevPage: string; nextPage: string; toggleMode: string };
   /** 手机键盘底排的话筒键（v2.3.31）：点了 = 纸面话筒钮同一个动作。 */
   onMic?(): void;
   /** 正在改公式时换上的那块键面；没在改 = null（formula-panel.ts）。它露着的时候候选条和字母键都让开。 */
   formulaKeys(): HTMLElement | null;
-  /** 候选条空着的时候摆哪几个正文工具；一个都不摆 = 空的（wxhw 原版就是空的）。 */
-  tools(): readonly DockTool[];
+  /** 候选条空着的时候摆哪几个记号键、哪几个正文工具；一个都不摆 = 空的（wxhw 原版就是空的）。 */
+  tools(): readonly (Mark | DockTool)[];
   onTool(tool: DockTool): void;
   /** 软键盘现在该不该露（设置 + 设备 + 有没有见过实体键盘，app 说了算）。 */
   keyboardWanted(): boolean;
@@ -68,12 +72,16 @@ export function createImeDock(d: ImeDockDeps): ImeDock {
   // v2.1.33：拼音以小字回到候选条（user 2026-09-30「拼音还是用比较小的字体显示一下吧」）——贴在条的左上角一行 11px，不占候选的宽度
   // v2.3.31：手机的「收起」回到候选条右端（user 2026-10-04「手机侧可以也学苹果放在候选栏的旁边」，iPhone 截图里候选条右端那枚 ⌄ + 一道竖线）；
   //   平板的「收起」在键盘最右下（iPad），条上这枚藏着。翻的是 v2.1.24 的「吃掉了候选词需要的宝贵的横向空间」——user 自己提的。
-  d.dock.innerHTML = `<div class="ime-strip"><div class="ime-preedit ime-preedit-small" aria-hidden="true"></div><div class="ime-cands" role="listbox"></div><div class="ime-tools" role="toolbar" hidden>${TOOLS.map((id) => `<button type="button" class="ime-tool" data-tool="${id}">${esc(d.labels[id])}</button>`).join("")}</div><button type="button" class="ime-strip-hide" aria-label="${esc(d.labels.hide)}" title="${esc(d.labels.hide)}">${iconHtml("chevron-down", { cls: "ico" })}</button></div>`;
+  d.dock.innerHTML = `<div class="ime-strip"><div class="ime-preedit ime-preedit-small" aria-hidden="true"></div><div class="ime-cands" role="listbox"></div><div class="ime-tools" role="toolbar" hidden>${MARKS.map((m) => `<button type="button" class="ime-tool mark" data-tool="${esc(m)}" aria-label="${esc(d.labels.marks[m])}">${esc(m)}</button>`).join("")}${TOOLS.map((id) => `<button type="button" class="ime-tool" data-tool="${id}">${esc(d.labels[id])}</button>`).join("")}</div><button type="button" class="ime-strip-hide" aria-label="${esc(d.labels.hide)}" title="${esc(d.labels.hide)}">${iconHtml("chevron-down", { cls: "ico" })}</button></div>`;
   d.dock.appendChild(keyboard.el);
   d.dock.setAttribute("data-ime-ui", ""); d.floating.setAttribute("data-ime-ui", "");   // 输入管线：在这两块上按手指不算「去点别处」（不提前落 app 道里的改字）
   const cands = d.dock.querySelector<HTMLElement>(".ime-cands")!, dPreedit = d.dock.querySelector<HTMLElement>(".ime-preedit")!;
   const tools = d.dock.querySelector<HTMLElement>(".ime-tools")!;
-  tools.addEventListener("click", (e) => { const tool = (e.target as Element).closest<HTMLElement>(".ime-tool")?.dataset.tool; if (tool) d.onTool(tool as DockTool); });
+  const toolAt = (e: Event): string => (e.target as Element).closest<HTMLElement>(".ime-tool")?.dataset.tool ?? "";
+  // 记号是打字：按下就落，两只手接着打时后一根手指不用等前一根抬起来（那时浏览器不给 click）。字母键上还按着的先算数，次序不乱。
+  const mark = (m: Mark): void => { keyboard.settle(); void pipeline.literal(m); };
+  tools.addEventListener("pointerdown", (e) => { const id = toolAt(e); if (isMark(id) && e.button === 0) mark(id); });
+  tools.addEventListener("click", (e) => { const id = toolAt(e); if (!id) return; if (!isMark(id)) d.onTool(id as DockTool); else if (e.detail === 0) mark(id); });   // detail 0 = 读屏点的，没有 pointerdown
   const stripHide = d.dock.querySelector<HTMLButtonElement>(".ime-strip-hide")!;
   stripHide.addEventListener("click", (e) => { e.preventDefault(); d.onHideRequest(); render(); });
   // PC 式悬浮条（v2.1.26）：左端一枚「中 / 英」芯片（原顶栏那一字搬来；user 2026-09-30「输入法也许可以收到悬浮框里面」），点 = 切中 / 英；右边拼音行 + 候选行。
@@ -140,7 +148,7 @@ export function createImeDock(d: ImeDockDeps): ImeDock {
       //   块的高度由 ResizeObserver 盯着（setShown / 字号档 / 换布局都会触发），这里不再每次读。
       const html = composing ? candHtml(s, false) : "";
       const offer = composing || formulaKeys ? [] : d.tools();
-      for (const b of tools.children) { const off = !offer.includes((b as HTMLElement).dataset.tool as DockTool); if ((b as HTMLElement).hidden !== off) (b as HTMLElement).hidden = off; }
+      for (const b of tools.children) { const off = !offer.includes((b as HTMLElement).dataset.tool as Mark | DockTool); if ((b as HTMLElement).hidden !== off) (b as HTMLElement).hidden = off; }
       if (tools.hidden !== !offer.length) { tools.hidden = !offer.length; cands.hidden = !tools.hidden; }
       if (html !== lastCandHtml) { lastCandHtml = html; cands.innerHTML = html; }
       const pre = composing ? s.buffer : "";

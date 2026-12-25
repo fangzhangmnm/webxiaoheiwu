@@ -130,9 +130,9 @@ describe("所见即所得里改公式的接线", () => {
     assert(/if \(face\) registerField\(face\);/.test(read("src/markdown/view-host.ts")), "register the formula's field when it opens");
     assert(/d\.onFormula\(it\.face\);\s*field\.el\.focus\(/.test(desk), "register before focusing");
   });
-  it("开关缺省关：设置里没选「原版＋公式」、或者用着系统输入法，就是 wxhw 原版", () => {
+  it("设置里选了 wxhw 原版、或者用着系统输入法，一个键都不多，公式也不接手；没选过 = 新键盘", () => {
     assert(/let on = false/.test(desk) && /let formulaOn = false;/.test(read("src/markdown/view-host.ts")), "off by default");
-    assert(/const formulaKeyboardOn = \(\): boolean => deviceKvGet\("keyboardFace"\) === "formula" && ime\.enabled;/.test(app), "a missing key means the original keyboard");
+    assert(/const formulaKeyboardOn = \(\): boolean => deviceKvGet\("keyboardFace"\) !== "builtin" && ime\.enabled;/.test(app), "a missing key means the new keyboard");
     eq([...app.matchAll(/enableFormula\(/g)].length, 2, "only applyFormulaKeyboard and the probe hook turn it on");
     assert(/if \(!formulaKeyboardOn\(\) \|\| markdownOpen\(\) !== "write"\) return \[\];/.test(app), "the original keyboard shows no tools");
   });

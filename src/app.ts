@@ -64,7 +64,7 @@ import { togglePopupMenu, currentPopupMenu } from "./ui/popup-menu.ts";
 import { setQuoteStyle, tidyPunctuation as tidyPunct } from "./zh-punct.ts";
 import { replaceRange } from "./text-edit.ts";
 import { createInputPipeline } from "./input/pipeline.ts";
-import { createImeDock, type DockTool } from "./input/dock.ts";
+import { createImeDock, MARKS, type DockTool, type Mark } from "./input/dock.ts";
 import { createFormulaPanel } from "./input/formula-panel.ts";
 import { loadKatex } from "./markdown/packages.ts";
 import type { MicKeyState } from "./input/soft-keyboard.ts";
@@ -2055,11 +2055,11 @@ const input = createInputPipeline({
     else if (kbSummoned) { kbSummoned = false; renderImeState(); }
   },
 });
-// ── 内置键盘：wxhw 原版 / 原版＋公式（工单 keyboard 第 5 刀）──
-//   原版 = 以前那一套，一个键都不多。原版＋公式：打中文照旧；所见即所得的 Markdown 页里公式在排好的样子上改，改的时候屏幕底下换成公式键面；
-//   候选条空着时摆出「公式 / 公式块 / 退一级 / 缩进」。缺省原版。改用系统输入法 = 内置键盘整套不用，公式也照旧露原文。
-//   device-kv `keyboardFace` = "formula"，缺 = 原版；`formulaKeys` = "open"：有实体键盘的时候人把键面留在展开，缺 = 收着。
-const formulaKeyboardOn = (): boolean => deviceKvGet("keyboardFace") === "formula" && ime.enabled;
+// ── 内置键盘：新键盘 / wxhw 原版（工单 keyboard 第 5、10 刀）──
+//   新键盘：打中文和原版一样，多出来的跟着光标所在的地方走，不用人选模式。小说那种 .txt 页一个键都不多；Markdown 页候选条空着时摆出半角记号键和缩进、公式；
+//   所见即所得里公式在排好的样子上改，改的时候屏幕底下换成公式键面。原版 = 以前那一套，到哪都一个键不多。改用系统输入法 = 内置键盘整套不用，公式也照旧露原文。
+//   缺省新键盘（仓主 2026-12-25「默认我们都是支持 Markdown 键盘」）。device-kv `keyboardFace` = "builtin" 才是原版；`formulaKeys` = "open"：有实体键盘的时候人把键面留在展开，缺 = 收着。
+const formulaKeyboardOn = (): boolean => deviceKvGet("keyboardFace") !== "builtin" && ime.enabled;
 const formulaFieldNow = (): Field | null => { const f = mdPage?.formulaField() ?? null; return f && input.focused() === f ? f : null; };
 const formulaPanel = createFormulaPanel({
   enabled: formulaKeyboardOn, desk: () => mdPage?.formula() ?? null, field: formulaFieldNow,
@@ -2085,12 +2085,12 @@ function warmFormula(): void {
   const go = (): void => { void loadKatex().then(() => Promise.all(["KaTeX_Main", "bold KaTeX_Main", "italic KaTeX_Math", "KaTeX_AMS", "KaTeX_Caligraphic", "KaTeX_Fraktur"].map((face) => document.fonts.load(face.replace(/(KaTeX_\w+)$/, "20px $1"))))).catch((e: unknown) => { formulaWarm = false; reportError(e, "log"); }); };
   if (typeof requestIdleCallback === "function") requestIdleCallback(go); else setTimeout(go, 1);
 }
-/** 候选条上的正文工具：能写的 Markdown 页才有；照原文写的页没有公式，只有缩进两个。 */
-function dockTools(): readonly DockTool[] {
+/** 候选条上的记号键和正文工具：能写的 Markdown 页才有；照原文写的页没有公式那两个。 */
+function dockTools(): readonly (Mark | DockTool)[] {
   if (!formulaKeyboardOn() || markdownOpen() !== "write") return [];
   const f = input.focused();
   if (!f || !isBody(f) || !canEditNow()) return [];
-  return mdPage?.editing() ? ["formula", "formulaBlock", "outdent", "indent"] : ["outdent", "indent"];
+  return mdPage?.editing() ? [...MARKS, "indent", "outdent", "formula", "formulaBlock"] : [...MARKS, "indent", "outdent"];
 }
 /** 在光标处插一条公式，光标进去。手上还没处理完的键先做完；拼音没选完就不插，也不替人选。 */
 async function insertFormula(display: boolean): Promise<void> {
@@ -2105,7 +2105,8 @@ async function insertFormula(display: boolean): Promise<void> {
 const imeDock = createImeDock({
   ime, pipeline: input, dock: $("imeDock"), floating: $("candidateBar"),
   labels: { space: t("kb.space"), symbols: t("kb.symbols"), letters: t("kb.letters"), more: t("kb.more"), zh: t("ime.modeZh"), en: t("ime.modeEn"), enter: t("kb.enter"), backspace: t("ui.voiceBackspace"), shift: t("kb.shift"), hide: t("kb.hide"), mic: t("voice.mic"), confirm: t("kb.confirm"), prevPage: t("kb.prevPage"), nextPage: t("kb.nextPage"), toggleMode: t("ime.clickToToggle"),
-    formula: t("fk.tool.formula"), formulaBlock: t("fk.tool.block"), outdent: t("fk.tool.outdent"), indent: t("fk.tool.indent") },
+    formula: t("fk.tool.formula"), formulaBlock: t("fk.tool.block"), outdent: t("fk.tool.outdent"), indent: t("fk.tool.indent"),
+    marks: { "-": t("kb.mark.dash"), "*": t("kb.mark.star"), ">": t("kb.mark.quote"), "#": t("kb.mark.hash"), "`": t("kb.mark.tick") } },
   formulaKeys: () => formulaPanel.sync(), tools: dockTools,
   onTool: (tool) => { if (tool === "indent" || tool === "outdent") void input.press(tool === "indent" ? "Tab" : "Shift+Tab"); else void insertFormula(tool === "formulaBlock"); },
   keyboardWanted,
@@ -2783,7 +2784,7 @@ const imeSchemaSelect = $<HTMLSelectElement>("imeSchemaSelect");
 const systemImeToggle = $<HTMLInputElement>("systemImeToggle");
 const softKeyboardSelect = $<HTMLSelectElement>("softKeyboardSelect");
 const keyboardFaceSelect = $<HTMLSelectElement>("keyboardFaceSelect");
-keyboardFaceSelect.addEventListener("change", () => { deviceKvSet("keyboardFace", keyboardFaceSelect.value === "formula" ? "formula" : null); renderImeState(); });
+keyboardFaceSelect.addEventListener("change", () => { deviceKvSet("keyboardFace", keyboardFaceSelect.value === "builtin" ? "builtin" : null); renderImeState(); });
 const imeScriptSelect = $<HTMLSelectElement>("imeScriptSelect");
 const quoteStyleSelect = $<HTMLSelectElement>("quoteStyleSelect");
 const imeBuiltinOptions = $("imeBuiltinOptions"), imeSystemOptions = $("imeSystemOptions"), autoTidyToggle = $<HTMLInputElement>("autoTidyToggle");   // 输入法节的两组（index.html）
@@ -2794,7 +2795,7 @@ function renderImeSection(): void {
   // 用系统输入法时（v2.3.58，user 2026-10-23「然后系统输入法的时候其他选项能隐藏吗」）：只对内置输入法有用的（说明 / 方案 / 模糊音 / 字形 / 软键盘）藏起来；
   //   引号样式两边都用（内置输入法 / 系统输入法自动规整 / 规整标点）留着；自动规整的总开关只在这时露
   imeBuiltinOptions.hidden = !ime.enabled; imeSystemOptions.hidden = ime.enabled; autoTidyToggle.checked = autoTidyPref();
-  imeSchemaSelect.value = imeSchemaPref(); systemImeToggle.checked = !ime.enabled; softKeyboardSelect.value = softKeyboardPref(); keyboardFaceSelect.value = deviceKvGet("keyboardFace") === "formula" ? "formula" : "builtin"; imeScriptSelect.value = imeSimplifiedPref() ? "simp" : "trad"; quoteStyleSelect.value = quoteStylePref();
+  imeSchemaSelect.value = imeSchemaPref(); systemImeToggle.checked = !ime.enabled; softKeyboardSelect.value = softKeyboardPref(); keyboardFaceSelect.value = deviceKvGet("keyboardFace") === "builtin" ? "builtin" : "new"; imeScriptSelect.value = imeSimplifiedPref() ? "simp" : "trad"; quoteStyleSelect.value = quoteStylePref();
   const fuzzy = imeFuzzyPref(); for (const box of fuzzyBoxes) box.checked = fuzzy.includes(box.dataset.fuzzy as FuzzyPair);
 }
 /** 模糊音：勾 / 取消 = 写 synced prefs + 让输入法重编（全量部署，PC 约 0.2 s）。编不成如实报。 */

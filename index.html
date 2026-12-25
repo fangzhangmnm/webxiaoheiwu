@@ -604,10 +604,10 @@
             <div class="voice-config-field">
               <label class="voice-config-label" for="keyboardFaceSelect" data-i18n="ui.ime.face">内置键盘（本机）</label>
               <select id="keyboardFaceSelect" class="voice-config-select">
+                <option value="new" data-i18n="ui.ime.face.new">新键盘（Markdown、公式）</option>
                 <option value="builtin" data-i18n="ui.ime.face.builtin">wxhw 原版</option>
-                <option value="formula" data-i18n="ui.ime.face.formula">原版＋公式</option>
               </select>
-              <p class="reading-mode-hint" data-i18n="ui.ime.faceHint">原版＋公式：打中文和原版一样。在 Markdown 页的所见即所得里，点公式就在排好的样子上改，下面换成公式键盘；软键盘的候选条空着时有「公式」「公式块」「退一级」「缩进」。实体键盘按 Alt+= 插公式，Alt+Shift+= 插公式块。换来换去不改稿子。</p>
+              <p class="reading-mode-hint" data-i18n="ui.ime.faceHint">新键盘：打中文和原版一样。在 Markdown 页里，软键盘的候选条空着时有半角的 - * &gt; # `、「缩进」「退一级」「公式」「公式块」，记号点一下落一个字，中文状态不用切。所见即所得里，点公式就在排好的样子上改，下面换成公式键盘。纯文本页不多任何键。实体键盘按 Alt+= 插公式，Alt+Shift+= 插公式块。换来换去不改稿子。</p>
             </div>
             <label class="voice-config-field">
               <span class="voice-config-label" data-i18n="ui.ime.softKeyboard">内置软键盘（本机）</span>
@@ -761,6 +761,6 @@
     <wp-reference-window id="referenceWindow" no-cloud></wp-reference-window>
     <input type="file" id="referenceFileInput" accept="image/*,text/plain,.txt,.md" multiple hidden />
 
-    <script type="module" src="./dist/xiaoheiwu-5ef6695c7e79.mjs"></script>
+    <script type="module" src="./dist/xiaoheiwu-9f7a34432189.mjs"></script>
   </body>
 </html>

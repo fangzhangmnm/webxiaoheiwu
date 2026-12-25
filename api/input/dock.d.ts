@@ -2,6 +2,9 @@ import type { NaturalCodeIME } from "../ime.ts";
 import type { InputPipeline } from "./pipeline.ts";
 import { createSoftKeyboard, type SoftKeyboardDeps } from "./soft-keyboard.ts";
 export type DockTool = "formula" | "formulaBlock" | "outdent" | "indent";
+/** Markdown 的记号：半角，键帽写什么就落什么，一下一个字。中文状态也是它——符号层里那几个是全角的，当不了记号。 */
+export type Mark = "-" | "*" | ">" | "#" | "`";
+export declare const MARKS: readonly Mark[];
 export interface ImeDockDeps {
     ime: NaturalCodeIME;
     pipeline: InputPipeline;
@@ -9,6 +12,8 @@ export interface ImeDockDeps {
     dock: HTMLElement;
     floating: HTMLElement;
     labels: SoftKeyboardDeps["labels"] & Record<DockTool, string> & {
+        marks: Record<Mark, string>;
+    } & {
         hide: string;
         prevPage: string;
         nextPage: string;
@@ -18,8 +23,8 @@ export interface ImeDockDeps {
     onMic?(): void;
     /** 正在改公式时换上的那块键面；没在改 = null（formula-panel.ts）。它露着的时候候选条和字母键都让开。 */
     formulaKeys(): HTMLElement | null;
-    /** 候选条空着的时候摆哪几个正文工具；一个都不摆 = 空的（wxhw 原版就是空的）。 */
-    tools(): readonly DockTool[];
+    /** 候选条空着的时候摆哪几个记号键、哪几个正文工具；一个都不摆 = 空的（wxhw 原版就是空的）。 */
+    tools(): readonly (Mark | DockTool)[];
     onTool(tool: DockTool): void;
     /** 软键盘现在该不该露（设置 + 设备 + 有没有见过实体键盘，app 说了算）。 */
     keyboardWanted(): boolean;

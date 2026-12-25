@@ -1,5 +1,5 @@
 // 公式键面接进正文（工单 keyboard「新键盘」第 5 刀）的无头实测，用真的 RIME。created 2026-12-25 by Claude Code（会话 wxhw-kb5）
-//   核：缺省是 wxhw 原版，一个键都不多；设置里换成「原版＋公式」之后，候选条空着时有正文工具，进公式换键面，回正文换回来、中英文状态和候选照旧；
+//   核：缺省是新键盘，设置里能换成 wxhw 原版（一个键都不多）；Markdown 页候选条空着时有半角记号键和正文工具，进公式换键面，回正文换回来、中英文状态和候选照旧；
 //       拼音没选完不进公式、不吞不代选；实体键盘接手、收起键面、中途换回原版、重开再换回来接着改，正文、选区、撤销都对。
 //   用法：在仓目录里 node probe/formula-panel/formula-panel.mjs [截图目录] [段名]
 const ROOT = process.cwd(), SHOTS = process.argv[2] || null, ONLY = process.argv[3] ?? "";
@@ -8,9 +8,10 @@ const { check, failed } = makeChecker();
 await buildBundle();
 const server = await startServer(), w = await createWorld(), J = JSON.stringify;
 const part = (name) => !ONLY || name.startsWith(ONLY);
+const MARKS = "-,*,>,#,`", RICH = `${MARKS},indent,outdent,formula,formulaBlock`, SOURCE = `${MARKS},indent,outdent`;
 const TOUCH = { hasTouch: true, isMobile: true, deviceScaleFactor: 2, permissions: ["clipboard-read", "clipboard-write"] };
 
-async function start(tag, text, { face = "formula", kind = "md", ...opts } = {}) {
+async function start(tag, text, { face = "new", kind = "md", ...opts } = {}) {
   const D = await w.device(tag, { ime: true, ...opts });
   await D.boot(server.url);
   await D.page.waitForFunction(() => window.__xhw.ime.initialized && !window.__xhw.ime.initializeError, null, { timeout: 30000 });
@@ -52,7 +53,7 @@ const word = async (D, pinyin) => { await abc(D, ...pinyin); await until(D, (s) 
 try {
   if (part("触")) for (const [tag, width, height] of [["phone", 390, 844], ["tablet", 744, 1133]]) {
     const T = await start(tag, "", { width, height, context: TOUCH }); T.touch = true; let s = await until(T, (x) => x.abc);
-    check(`${tag}：候选条空着：四个正文工具`, s.abc && s.tools === "formula,formulaBlock,outdent,indent", J(s)); const h0 = s.dockH; await shot(T, `${tag}-tools`);
+    check(`${tag}：候选条空着：五个记号、四个工具`, s.abc && s.tools === RICH, J(s)); const h0 = s.dockH; await shot(T, `${tag}-tools`);
     await abc(T, "s"); s = await until(T, (x) => x.cands > 0); check(`${tag}：一打拼音，工具让给候选，条不变高`, s.cands > 0 && s.tools === "" && s.dockH === h0, J(s)); await abc(T, "h", "e"); await until(T, (x) => x.buffer.replace(/ /g, "") === "she"); await hit(T, ...(await spot(T, "#imeDock .cand"))); s = await until(T, (x) => x.value.length > 0 && x.tools !== ""); check(`${tag}：选完字，工具回来`, /^[一-鿿]+$/.test(s.value) && s.tools !== "", J(s)); const zh = s.value;
     await tool(T, "formula"); s = await look(T); check(`${tag}：点「公式」：换成公式键面，展开着，稿子没变`, inside(s) && s.open && s.value === zh, J(s)); await shot(T, `${tag}-formula-empty`);
     await fk(T, "上档", "J", "下标", "m", "退出一层", "上标", "a"); s = await look(T); check(`${tag}：按出 J_m^a`, s.value === `${zh}$J_m^a$` && inside(s), J(s)); await shot(T, `${tag}-formula`);
@@ -75,19 +76,33 @@ try {
     await tool(T, "indent"); s = await look(T); check("缩进：和 Tab 一样，空格数归稿纸", s.value === "- 项\n    说明" && s.focus === "rich", J(s)); await tool(T, "outdent"); s = await look(T); check("退一级", s.value === "- 项\n说明", J(s.value));
     await fill(T, "```\n代码\n```\n"); await caret(T, "代"); await tool(T, "formula"); s = await look(T); check("代码里点「公式」：说插不了，稿子不动，键盘不换", s.tex === null && s.abc && s.value === "```\n代码\n```\n" && s.toast.includes("插不了"), J(s));
     await fill(T, "前\n"); await tool(T, "formulaBlock"); await fk(T, "e", "=", "m"); s = await look(T); check("公式块", s.value.includes("$$e=m$$") && inside(s), J(s.value)); await fk(T, "回正文");
-    await T.eval(() => document.getElementById("edgeWysiwyg").click()); await T.wait(400); await T.eval(() => window.__xhw.focusWriting()); s = await until(T, (x) => x.tools === "outdent,indent"); check("照原文写：只有缩进两个", s.tools === "outdent,indent" && s.focus === "editor", J(s)); const raw = s.value; await tool(T, "indent"); s = await look(T); check("原文里缩进也管用", s.value !== raw && s.value.includes("    "), J([raw, s.value])); await tool(T, "outdent"); check("退回来", (await look(T)).value === raw);
+    await T.eval(() => document.getElementById("edgeWysiwyg").click()); await T.wait(400); await T.eval(() => window.__xhw.focusWriting()); s = await until(T, (x) => x.tools === SOURCE); check("照原文写：记号和缩进，没有公式", s.tools === SOURCE && s.focus === "editor", J(s)); const raw = s.value; await tool(T, "indent"); s = await look(T); check("原文里缩进也管用", s.value !== raw && s.value.includes("    "), J([raw, s.value])); await tool(T, "outdent"); check("退回来", (await look(T)).value === raw);
     await clean(T, "级");
     const P = await start("plain", "一二", { kind: "txt", width: 390, height: 844, context: TOUCH }); s = await until(P, (x) => x.abc); check("纯文本稿：没有工具", s.abc && s.tools === "", J(s)); await clean(P, "纯文本");
   }
 
+  if (part("记")) for (const [tag, width, height] of [["375", 375, 667], ["390", 390, 844], ["ipad", 744, 1133]]) {
+    const T = await start(`marks-${tag}`, "", { width, height, context: TOUCH }); T.touch = true; let s = await until(T, (x) => x.abc);
+    const box = await T.eval(() => { const strip = document.querySelector("#imeDock .ime-tools"), r = strip.getBoundingClientRect(), b = [...strip.querySelectorAll(".ime-tool")].map((n) => { const q = n.getBoundingClientRect(); return [n.textContent, Math.round(q.width), n.scrollWidth <= n.clientWidth + 1, q.left >= r.left - 0.5 && q.right <= r.right + 0.5]; }); return b; });
+    check(`${tag}：九个键都放得下，记号键不窄于 28`, box.every(([, , fits, inside]) => fits && inside) && box.slice(0, 5).every(([, w]) => w >= 28), J(box)); await shot(T, `marks-${tag}`);
+    await tool(T, "#"); await tool(T, "#"); await abc(T, "空格"); await word(T, "biaoti"); s = await look(T); check(`${tag}：中文状态里打 ## 标题：半角，一直没切英文`, /^## [一-鿿]+$/.test(s.value) && !s.ascii && s.focus === "rich", J(s.value)); await abc(T, "换行 / 确定");
+    const above = (await look(T)).value; await tool(T, "-"); s = await look(T); check(`${tag}：点一下 - 只落一个 -，空格自己打`, s.value === `${above}-`, J(s.value)); await abc(T, "空格"); await word(T, "xiang"); await tool(T, "*"); await tool(T, "*"); s = await look(T); check(`${tag}：点两下 * 落两个，不补另一半`, /- [一-鿿]+\*\*$/.test(s.value), J(s.value)); await word(T, "zhong"); await tool(T, "*"); await tool(T, "*"); s = await look(T); check(`${tag}：粗体成对`, /- [一-鿿]+\*\*[一-鿿]+\*\*$/.test(s.value), J(s.value));
+    await abc(T, "换行 / 确定"); s = await look(T); check(`${tag}：回车不续记号`, s.value.endsWith("**\n"), J(s.value)); await tool(T, ">"); await abc(T, "空格"); await tool(T, "`"); s = await look(T); check(`${tag}：> 和反引号`, s.value.endsWith("\n> `"), J(s.value));
+    await abc(T, "n"); s = await until(T, (x) => x.cands > 0); check(`${tag}：一打拼音，这一排让给候选`, s.tools === "" && s.cands > 0, J(s)); await hit(T, ...(await spot(T, "#imeDock .cand"))); await T.wait(250); await caret(T, (await look(T)).value);
+    // 两根手指接着打：字母键还没抬，记号键就按下了；反过来也一样
+    await abc(T, "中"); const cdp = await T.page.context().newCDPSession(T.page), touch = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([x, y, id]) => ({ x, y, id })) }), a = await spot(T, "#imeDock .ime-key", "a"), b = await spot(T, "#imeDock .ime-key", "b"), dash = await spot(T, '#imeDock .ime-tool[data-tool="-"]'), was = (await look(T)).value;
+    await touch("touchStart", [[...a, 1]]); await touch("touchStart", [[...a, 1], [...dash, 2]]); await touch("touchEnd", [[...a, 1]]); await touch("touchStart", [[...dash, 2], [...b, 3]]); await touch("touchEnd", [[...dash, 2]]); await touch("touchEnd", [[...b, 3]]); await T.wait(300); s = await look(T); check(`${tag}：两根手指接着打：不丢字，次序不乱`, s.value === `${was}a-b`, J(s.value.slice(-8)));
+    await clean(T, `marks-${tag}`);
+  }
+
   if (part("原")) {
     const T = await start("builtin", "设 $x+y$ 吧", { face: null, width: 390, height: 844, context: TOUCH }); T.touch = true; let s = await until(T, (x) => x.abc);
-    check("缺省 = wxhw 原版：候选条空着", s.abc && s.tools === "" && (await T.eval(() => document.getElementById("keyboardFaceSelect").value)) === "builtin", J(s)); await hit(T, ...(await ink(T))); s = await until(T, (x) => x.latex > 0); check("原版里点公式：照旧露 LaTeX，键盘不换", s.tex === null && s.latex > 0 && s.abc && !s.fk, J(s)); await shot(T, "builtin");
+    check("没选过 = 新键盘", s.abc && s.tools === RICH && (await T.eval(() => document.getElementById("keyboardFaceSelect").value)) === "new", J(s)); await pickFace(T, "builtin"); await T.eval(() => window.__xhw.focusWriting()); s = await until(T, (x) => x.abc && x.tools === ""); check("换成 wxhw 原版：候选条空着", s.abc && s.tools === "", J(s)); await hit(T, ...(await ink(T))); s = await until(T, (x) => x.latex > 0); check("原版里点公式：照旧露 LaTeX，键盘不换", s.tex === null && s.latex > 0 && s.abc && !s.fk, J(s)); await shot(T, "builtin");
     // 中途换来换去
-    await pickFace(T, "formula"); await caret(T, "设"); await hit(T, ...(await ink(T))); await T.wait(300); await fk(T, "+", "z"); s = await look(T); check("换成原版＋公式：在排好的样子上改", inside(s) && s.value === "设 $x+y+z$ 吧", J(s)); await pickFace(T, "builtin"); s = await look(T); check("正改着换回原版：公式收好，字不变，字母键盘回来", s.tex === null && s.value === "设 $x+y+z$ 吧" && s.abc && !s.fk && s.tools === "", J(s)); await caret(T, "吧"); await word(T, "hao"); s = await look(T); check("原版里打中文", /^设 \$x\+y\+z\$ 吧[一-鿿]+$/.test(s.value), J(s.value)); const last = s.value;
+    await pickFace(T, "new"); await caret(T, "设"); await hit(T, ...(await ink(T))); await T.wait(300); await fk(T, "+", "z"); s = await look(T); check("换成新键盘：在排好的样子上改", inside(s) && s.value === "设 $x+y+z$ 吧", J(s)); await pickFace(T, "builtin"); s = await look(T); check("正改着换回原版：公式收好，字不变，字母键盘回来", s.tex === null && s.value === "设 $x+y+z$ 吧" && s.abc && !s.fk && s.tools === "", J(s)); await caret(T, "吧"); await word(T, "hao"); s = await look(T); check("原版里打中文", /^设 \$x\+y\+z\$ 吧[一-鿿]+$/.test(s.value), J(s.value)); const last = s.value;
     await keys(T, "Control+z", "Control+z"); s = await look(T); check("撤销跨过换键盘：先退中文，再退公式里的字", s.value === "设 $x+y+$ 吧", J(s.value)); await keys(T, "Control+y", "Control+y"); check("重做回来", (await look(T)).value === last, J((await look(T)).value));
-    await T.eval(() => document.getElementById("softKeyboardSelect").dispatchEvent(new Event("change"))); await pickFace(T, "formula"); await T.wait(700); await T.pushNow(); const name = await T.eval(() => window.__xhw.editor.state.name);
-    await T.page.reload(); await T.page.waitForFunction(() => window.__xhw?.ime.initialized && window.__xhw.gate.phase() !== "checking", null, { timeout: 30000 }); await T.eval((n) => window.__xhw.openAny(n), name); await T.page.waitForFunction(() => document.querySelector("#markdownPage .katex")); await T.eval(() => window.__xhw.focusWriting()); await T.wait(400); s = await until(T, (x) => x.tools !== ""); check("重开：还是原版＋公式，稿子一样", s.value === last && s.tools !== "", J(s)); await hit(T, ...(await ink(T))); await T.wait(300); await fk(T, "退格（按住连删）", "w"); s = await look(T); check("接着改同一条", inside(s) && s.value === last.replace("+z", "+w"), J(s.value));
+    await T.eval(() => document.getElementById("softKeyboardSelect").dispatchEvent(new Event("change"))); await pickFace(T, "new"); await T.wait(700); await T.pushNow(); const name = await T.eval(() => window.__xhw.editor.state.name);
+    await T.page.reload(); await T.page.waitForFunction(() => window.__xhw?.ime.initialized && window.__xhw.gate.phase() !== "checking", null, { timeout: 30000 }); await T.eval((n) => window.__xhw.openAny(n), name); await T.page.waitForFunction(() => document.querySelector("#markdownPage .katex")); await T.eval(() => window.__xhw.focusWriting()); await T.wait(400); s = await until(T, (x) => x.tools !== ""); check("重开：还是新键盘，稿子一样", s.value === last && s.tools !== "", J(s)); await hit(T, ...(await ink(T))); await T.wait(300); await fk(T, "退格（按住连删）", "w"); s = await look(T); check("接着改同一条", inside(s) && s.value === last.replace("+z", "+w"), J(s.value));
     // 用系统输入法 = 整套不用
     await T.eval(() => window.__xhw.setImeEnabled(false)); await T.wait(300); s = await look(T); check("改用系统输入法：公式收掉，内置键盘不露", s.tex === null && !s.dock && s.value === last.replace("+z", "+w"), J(s)); await T.eval(() => window.__xhw.setImeEnabled(true)); s = await until(T, (x) => x.abc || x.dock, 1500); await T.eval(() => window.__xhw.focusWriting()); s = await until(T, (x) => x.tools !== ""); check("换回内置：照旧", s.abc && s.tools !== "", J(s));
     // 按着键没抬就换面

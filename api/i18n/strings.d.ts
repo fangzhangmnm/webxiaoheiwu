@@ -1892,17 +1892,17 @@ export declare const S: {
         readonly zh: "内置键盘（本机）";
         readonly en: "Built-in keyboard (this device)";
     };
+    readonly "ui.ime.face.new": {
+        readonly zh: "新键盘（Markdown、公式）";
+        readonly en: "New (Markdown, formulas)";
+    };
     readonly "ui.ime.face.builtin": {
         readonly zh: "wxhw 原版";
         readonly en: "Original";
     };
-    readonly "ui.ime.face.formula": {
-        readonly zh: "原版＋公式";
-        readonly en: "Original + formulas";
-    };
     readonly "ui.ime.faceHint": {
-        readonly zh: "原版＋公式：打中文和原版一样。在 Markdown 页的所见即所得里，点公式就在排好的样子上改，下面换成公式键盘；软键盘的候选条空着时有「公式」「公式块」「退一级」「缩进」。实体键盘按 Alt+= 插公式，Alt+Shift+= 插公式块。换来换去不改稿子。";
-        readonly en: "Original + formulas: Chinese typing is unchanged. In WYSIWYG on Markdown pages, tap a formula to edit it as typeset, with a formula keyboard below; when the candidate strip is empty it offers Formula, Block, Outdent and Indent. On a hardware keyboard, Alt+= inserts a formula and Alt+Shift+= a formula block. Switching never changes your text.";
+        readonly zh: "新键盘：打中文和原版一样。在 Markdown 页里，软键盘的候选条空着时有半角的 - * > # `、「缩进」「退一级」「公式」「公式块」，记号点一下落一个字，中文状态不用切。所见即所得里，点公式就在排好的样子上改，下面换成公式键盘。纯文本页不多任何键。实体键盘按 Alt+= 插公式，Alt+Shift+= 插公式块。换来换去不改稿子。";
+        readonly en: "New keyboard: Chinese typing is the same as the original. On Markdown pages, while the candidate bar is empty, it offers half-width - * > # ` plus Indent, Outdent, Formula and Block; each mark types one character, no need to switch out of Chinese. In the live view, tapping a formula edits it in place and the formula keys take over below. Plain text pages get no extra keys. On a hardware keyboard, Alt+= inserts a formula and Alt+Shift+= a block. Switching never changes your text.";
     };
     readonly "ui.ime.softKeyboard": {
         readonly zh: "内置软键盘（本机）";
@@ -2047,6 +2047,26 @@ export declare const S: {
     readonly "fk.cantInsert": {
         readonly zh: "这个位置插不了公式";
         readonly en: "A formula cannot be inserted here";
+    };
+    readonly "kb.mark.dash": {
+        readonly zh: "减号";
+        readonly en: "Hyphen";
+    };
+    readonly "kb.mark.star": {
+        readonly zh: "星号";
+        readonly en: "Asterisk";
+    };
+    readonly "kb.mark.quote": {
+        readonly zh: "大于号";
+        readonly en: "Greater-than";
+    };
+    readonly "kb.mark.hash": {
+        readonly zh: "井号";
+        readonly en: "Hash";
+    };
+    readonly "kb.mark.tick": {
+        readonly zh: "反引号";
+        readonly en: "Backtick";
     };
     readonly "fk.tool.formula": {
         readonly zh: "公式";

@@ -40,6 +40,8 @@ export interface SoftKeyboard {
     reset(): void;
     /** 话筒键的样子：absent = 这台设备 / 这一页没有语音（空格吃掉那格）；其余照纸面话筒钮的 data-state。 */
     setMic(state: MicKeyState): void;
+    /** 还按着没抬的键现在就算数（旁边不归键盘管的键要落字之前叫）。 */
+    settle(): void;
     /** 正在组字（拼音 / 临时英文）：回车键帽写「确认」（照 iOS；回车 = 原样上屏，v2.3.33）。 */
     setComposing(on: boolean): void;
 }
