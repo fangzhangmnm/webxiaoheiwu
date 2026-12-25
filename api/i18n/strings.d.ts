@@ -3092,6 +3092,26 @@ export declare const S: {
         readonly zh: "当前封面";
         readonly en: "Current cover";
     };
+    readonly "edge.toMarkdown": {
+        readonly zh: "改成 Markdown 页";
+        readonly en: "Turn into a Markdown page";
+    };
+    readonly "edge.toPlain": {
+        readonly zh: "改回纯文本页";
+        readonly en: "Turn back into a plain text page";
+    };
+    readonly "edge.toMarkdownDone": {
+        readonly zh: "「{name}」改成 Markdown 页了（字没动）";
+        readonly en: "“{name}” is now a Markdown page (text unchanged)";
+    };
+    readonly "edge.toPlainDone": {
+        readonly zh: "「{name}」改回纯文本页了（字没动）";
+        readonly en: "“{name}” is a plain text page again (text unchanged)";
+    };
+    readonly "edge.newMarkdown": {
+        readonly zh: "Markdown 页";
+        readonly en: "Markdown page";
+    };
     readonly "edge.hide": {
         readonly zh: "隐藏（不出门）";
         readonly en: "Hide (keep out of exports)";

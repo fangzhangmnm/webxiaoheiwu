@@ -7,7 +7,7 @@
 // 零态度：无全图、无计数、无衰减。页改名不在这里（章节名框，mode.ts）。
 import type { ProjectMode } from "./mode.ts";
 import { nodeDisplayName } from "./naming.ts";
-import { nodeKind } from "./format.ts";
+import { nodeKind, isTextPage } from "./format.ts";
 import { pageDate, fmtPageDate, shortPageDate, dayOf } from "./page-date.ts";
 import { toggleDatePanel, closeDatePanel } from "../ui/date-panel.ts";
 import { t } from "../i18n/index.ts";
@@ -56,7 +56,7 @@ export interface EdgeSidebarDeps {
 }
 /** 列表里显示的页名：开着「收起页名开头的日期」且页名里有立项日期、去掉之后还有名字 → 只显示其余；否则原样。只管显示。 */
 export function listName(name: string, hide: boolean): string { return foldDatePrefix(nodeDisplayName(name), hide); }
-/** 同一条规则，吃的是已经去掉 .txt 的名字（章节名框用，v3.1.2）。 */
+/** 同一条规则，吃的是已经去掉扩展名的名字（章节名框用，v3.1.2）。 */
 export function foldDatePrefix(shown: string, hide: boolean): string {
   if (!hide) return shown;
   const pd = pageDate(shown);
@@ -120,7 +120,8 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
     const meta = d.mode.session()?.project.nodes.get(name);
     main.title = nodeDisplayName(name) + " · " + (meta ? t("edge.times", { created: fmtTime(meta.created), modified: fmtTime(meta.modified) }) : shown) + (hiddenSelf ? " · " + t("edge.hiddenTip") : hiddenUp ? " · " + t("edge.hiddenBy", { name: nodeDisplayName(d.mode.hiddenAncestor(name) ?? "") }) : "");
     const kindIcon = nodeKind(name) === "image" ? `<svg class="ico edge-kind" aria-hidden="true"><use href="#image"/></svg>` : "";   // 图片页行首图标（2.1）
-    main.innerHTML = kindIcon + `<span class="edge-name">${esc(shown)}</span>` + (block === "results" ? `<small class="edge-path">${esc(name)}</small>` : "");   // 检索结果：名字后面小字写路径（不重名的也写；user 12-01）
+    const extTag = nodeKind(name) === "md" ? `<small class="edge-ext">.md</small>` : "";   // Markdown 页（v4.0.1）：名字不带扩展名，这里淡淡写一个，和纯文本页分得开；检索结果行后面本来就写着整条路径
+    main.innerHTML = kindIcon + `<span class="edge-name">${esc(shown)}</span>` + (block === "results" ? "" : extTag) + (block === "results" ? `<small class="edge-path">${esc(name)}</small>` : "");   // 检索结果：名字后面小字写路径（不重名的也写；user 12-01）
     main.addEventListener("click", () => { d.mode.jump(name); clearQuery(); d.focusEditor(); });   // 不自动收（user 2026-09-10「进节点的时候也不要自动弹回」）
     li.appendChild(main);
     // 右边那格 = 立项日期（v3.1.1，user 2026-12-01「统一显示立项日期…修改日期别的地方显示或者不显示」）：页名开头有日期就显示它，没有 = 淡的「设日期」；点 = 面板。
@@ -149,6 +150,8 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
     const items = rawMenuItems(name, block, cur);
     // 隐藏 / 取消隐藏（2026-09-30）：兄弟 / 子节 / 链接行有；入边行 / `..` 行 / 检索结果行（按设计只有「发到参考窗」）/ 废弃页不给
     if (block !== "incoming" && block !== "parent" && block !== "results" && !m.isDiscarded(name)) items.push(m.isHidden(name) ? { id: "unhide", label: t("edge.unhide"), icon: "visibility-show", separatorBefore: items.length > 0 } : { id: "hide", label: t("edge.hide"), icon: "visibility-hide", separatorBefore: items.length > 0 });
+    // 换成另一种正文页（v4.0.1）：和隐藏露在同样的行上；图片页没有
+    if (block !== "incoming" && block !== "parent" && block !== "results" && !m.isDiscarded(name) && isTextPage(name)) items.push(nodeKind(name) === "md" ? { id: "toPlain", label: t("edge.toPlain") } : { id: "toMarkdown", label: t("edge.toMarkdown") });
     // 「发到参考窗」：每一条页行都有（链接卡进书 = 改书，锁着的书一样灰）；检索结果里只对活页给
     if (block !== "results" || !m.isDiscarded(name)) items.push({ id: "toRef", label: t("ref.sendToRef"), icon: "picture-in-picture", separatorBefore: items.length > 0 });
     return grey(items);
@@ -183,6 +186,7 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
     const m = d.mode;
     if (id === "cut") { if (m.cutIncoming(name)) d.setStatus(t("edge.cutDone", { name: nodeDisplayName(name) })); }
     else if (id === "hide" || id === "unhide") { if (m.setHidden(name, id === "hide")) d.setStatus(t(id === "hide" ? "edge.hiddenDone" : "edge.unhiddenDone", { name: nodeDisplayName(name) })); }
+    else if (id === "toMarkdown" || id === "toPlain") { if (m.convertTextPage(name, id === "toMarkdown" ? "md" : "txt")) d.setStatus(t(id === "toMarkdown" ? "edge.toMarkdownDone" : "edge.toPlainDone", { name: nodeDisplayName(name) })); }
     else if (id === "lup") m.moveLink(name, -1);
     else if (id === "ldown") m.moveLink(name, 1);
     else if (id === "up" || id === "down" || id === "outdent" || id === "indent") m.treeMove(name, id);

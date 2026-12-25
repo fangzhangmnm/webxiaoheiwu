@@ -28,4 +28,10 @@ describe("project/fixtures · 冻结样本（改 FORMAT 必须重跑 tools/freez
       eq(fmt(r2.project.readStamps.graph), fmt(FORMAT.graph)); eq(fmt(r2.project.readStamps.editorState), fmt(FORMAT.editorState)); eq(r2.project.newerThanApp.length, 0, "写回 = 本版拍");
     });
   }
+  it("老程序不丢 .md 页：v4.0.0（graph 3.0）改了别的页、存回去之后，.md 页的字节、位置、它的子页都和 3.1 那本一样", async () => {
+    const a = (await unpackProject(readFixture("graph-3.1.0+editor-1.2.0").blob)).project, b = (await unpackProject(readFixture("graph-3.0.0+editor-1.2.0-md-page").blob)).project;
+    eq(td.decode(b.contents.get("正文/第一话.txt")), "一（老程序改过）\n", "这本确实被老程序改过");
+    eq(td.decode(b.contents.get("设定/公式.md")), td.decode(a.contents.get("设定/公式.md"))); assert(td.decode(b.contents.get("设定/公式.md")).startsWith("# 公式"));
+    eq(JSON.stringify(b.tree), JSON.stringify(a.tree)); eq(JSON.stringify([...b.contents.keys()].sort()), JSON.stringify([...a.contents.keys()].sort()));
+  });
 });

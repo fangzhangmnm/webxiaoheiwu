@@ -820,6 +820,11 @@ export const S = {
   "export.failed":          { zh: "长图生成失败：{e}", en: "Long image failed: {e}" },
   "img.isCover":            { zh: "当前封面", en: "Current cover" },
   // ── v2.3.2 hidden（user 2026-09-30「和unity一样，parent hidden -> all child hidden」「不帮user发明语义…就用hidden」）：不出门（导出 / 长图 / 字数），连同子节 ──
+  "edge.toMarkdown":        { zh: "改成 Markdown 页", en: "Turn into a Markdown page" },
+  "edge.toPlain":           { zh: "改回纯文本页", en: "Turn back into a plain text page" },
+  "edge.toMarkdownDone":    { zh: "「{name}」改成 Markdown 页了（字没动）", en: "“{name}” is now a Markdown page (text unchanged)" },
+  "edge.toPlainDone":       { zh: "「{name}」改回纯文本页了（字没动）", en: "“{name}” is a plain text page again (text unchanged)" },
+  "edge.newMarkdown":       { zh: "Markdown 页", en: "Markdown page" },
   "edge.hide":              { zh: "隐藏（不出门）", en: "Hide (keep out of exports)" },
   "edge.unhide":            { zh: "取消隐藏", en: "Unhide" },
   "edge.hiddenTip":         { zh: "隐藏：这一页和它的子节不出门（导出 / 长图 / 字数）", en: "Hidden: this page and its children stay out of exports and word counts" },

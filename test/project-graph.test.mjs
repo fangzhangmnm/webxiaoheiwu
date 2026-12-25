@@ -182,3 +182,22 @@ describe("project/graph · 查询、顺序、hidden、links、字节页", () => 
     replaceNodeBytes(p, "图.png", new Uint8Array([9]), now); eq(p.contents.get("图.png")[0], 9); check(p);
   });
 });
+
+describe("project/graph · Markdown 页（.md，v4.0.1）：和 .txt 同是正文页，换扩展名 = 改名", () => {
+  it("search 搜得到 .md 的正文；exportSubtree 拼进去；重名照旧不带扩展名比", () => {
+    const p = book(); const now = tick();
+    insertChild(p, "正文/第一幕.txt", "笔记.md", now); setNodeText(p, "正文/第一幕/笔记.md", "# 夏音\n", now);
+    eq(search(p, "夏音").join(","), "正文/第一幕/笔记.md");
+    assert(exportSubtree(p, "正文/第一幕.txt").includes("# 夏音"));
+    const r = insertChild(p, "正文/第一幕.txt", "一话.md", now); eq(r.created, false); eq(r.name, "正文/第一幕/一话.txt", "已有一话.txt = 就是它"); check(p);
+  });
+  it("renameNode 只换扩展名：子页的路径不动、字节还是同一个对象、入链跟着、moved 记一条；换回来 = 原样", () => {
+    const p = book(); const now = tick(); link(p, "散.txt", "正文/第一幕.txt", { now }); p.moved.length = 0;
+    const bytes = p.contents.get("正文/第一幕.txt"), before = keys(p), tree = T(p);
+    renameNode(p, "正文/第一幕.txt", "第一幕.md", now);
+    assert(p.contents.get("正文/第一幕.md") === bytes, "字节对象没换（写回时原样塞回）"); eq(p.contents.has("正文/第一幕.txt"), false);
+    eq(treeChildren(p, "正文/第一幕.md").join(","), "正文/第一幕/一话.txt,正文/第一幕/二话.txt"); eq(links(p, "散.txt").join(","), "正文/第一幕.md");
+    eq(p.moved.filter((m) => m.from !== m.to).map((m) => `${m.from}→${m.to}`).join(), "正文/第一幕.txt→正文/第一幕.md", "路径变了的只有它自己"); check(p);
+    renameNode(p, "正文/第一幕.md", "第一幕.txt", now); eq(keys(p), before); eq(T(p), tree); assert(p.contents.get("正文/第一幕.txt") === bytes); check(p);
+  });
+});

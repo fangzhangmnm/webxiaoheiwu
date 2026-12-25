@@ -5,6 +5,7 @@
 //   ② graph-2.0.0+editor-unstamped       = v2.3.45 及以前的形状（graph 只有整数 version、editor-state 没有 version）——老书永远能开
 //   ③ graph-2.9.0+editor-1.3.0-future    = 2.x 时代冻的「更新版本写的」：未知键带回；graph 3.0 起它是旧的平铺书（newerThanApp 只剩 editorState）
 //   ④ graph-2.1.0+editor-1.2.0-same-stem = 旧的平铺书里同一层有不带扩展名同名的页（夏音.txt / 夏音.jpg）：读进来时后者改名，expect.json 的 renamedOnUpgrade 记着
+//   graph-3.0.0+editor-1.2.0-md-page = 带 .md 页的书（graph 3.1）被 v4.0.0（graph 3.0，还不认 .md）打开、改了别的一页又存回去的样子。zip 是用提交 7c543ef 的代码写的，本脚本不重造（2026-12-24）
 //   --reread：已有目录的 zip 不动，只重记 expect.json
 // 用法：node tools/freeze-format-sample.mjs
 import fs from "node:fs";
@@ -57,7 +58,7 @@ async function write(dir, blob) {
   console.log(`frozen: ${dir}`);
 }
 
-// ① 本版写出的样书（graph 3.0：pages/ 是文件夹树；不同父亲下同名；一棵不在主干上的树；一张散页）
+// ① 本版写出的样书（graph 3.0 起 pages/ 是文件夹树；不同父亲下同名；一棵不在主干上的树；一张散页；3.1 起正文页多一种 .md）
 {
   const p = emptyProject(); const now = (() => { let t = 1700000000000; return () => (t += 1000); })();
   seedBook(p, "正文.txt", "", now);
@@ -67,6 +68,7 @@ async function write(dir, blob) {
   insertSibling(p, "正文.txt", "设定.txt", now); setNodeText(p, "设定.txt", "设定\n", now);
   insertSibling(p, "设定.txt", "废稿.txt", now); insertChild(p, "废稿.txt", "旧开头.txt", now); detachSubtree(p, "废稿.txt");
   createNode(p, "随手记.txt", "记\n", now);
+  insertChild(p, "设定.txt", "公式.md", now); setNodeText(p, "设定/公式.md", "# 公式\n\n**粗** 和 $x^2$\n\n- 一\n- 二\n", now); insertChild(p, "设定/公式.md", "附.txt", now);
   link(p, "正文/第一话.txt", "设定.txt", { now });
   setHidden(p, "正文/第二话.txt", true);
   p.moved.length = 0;

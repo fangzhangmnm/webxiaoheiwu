@@ -5,7 +5,7 @@
 //   · 升级 = 按 tree 把子页的路径排到父页的文件夹下面。字和名字都不变，只有一种情况改名：同一层里不带扩展名同名（`夏音.txt` / `夏音.jpg`，
 //     3.0 不许）→ 正文页留原名，别的加四位后缀；改了谁列在 renamed 里，由宿主弹框问人（user 12-01「可以」：不点就只读打开）。
 //   · 纯函数、结果只由输入决定（后缀从旧名字算，不用随机数）。输入要先规范好：tree 里的名字、pages 的键、links / cover 的值都是同一套写法，且每个都有文件（format.ts 读旧书时先做）。
-import { pageStem, joinPath, siblingKey, nodeExt } from "../page-path.ts";
+import { pageStem, joinPath, siblingKey, nodeExt, isTextPage } from "../page-path.ts";
 
 type V2Node = string | { name: string; children?: V2Node[] };
 const nameOf = (n: V2Node): string => (typeof n === "string" ? n : n.name);
@@ -42,7 +42,7 @@ export function upgradeGraph2(json: Record<string, unknown>): Graph2Upgrade {
   const place = (names: string[], dir: string): Map<string, string> => {
     const taken = new Set<string>();
     const seg = new Map<string, string>();
-    const first = [...names].sort((a, b) => Number(nodeExt(a) !== "txt") - Number(nodeExt(b) !== "txt"));   // 稳定：正文页先占名字，同类之间照原来的先后
+    const first = [...names].sort((a, b) => Number(!isTextPage(a)) - Number(!isTextPage(b)));   // 稳定：正文页先占名字，同类之间照原来的先后
     for (const n of first) {
       let s = n;
       if (taken.has(siblingKey(s))) {

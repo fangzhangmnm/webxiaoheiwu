@@ -1,6 +1,7 @@
 import { type OpenResult, type ReferenceHooks, type EditorPrefsPatch } from "./session.ts";
 import { type LocalHome } from "./local-home.ts";
 import { type NodeKind } from "./format.ts";
+import { type TextExt } from "./page-path.ts";
 import type { SyncKind } from "../editor.ts";
 export type ProjectHome = {
     kind: "store";
@@ -249,8 +250,8 @@ export declare function createProjectMode(d: ProjectModeDeps): {
     } | null;
     spawnFromSelection: () => Promise<boolean>;
     newNode: (rawName: string, text?: string) => boolean;
-    newSibling: (rawName: string) => boolean;
-    newChild: (rawName: string) => boolean;
+    newSibling: (rawName: string, ext?: TextExt) => boolean;
+    newChild: (rawName: string, ext?: TextExt) => boolean;
     treeMove: (target: string, op: "up" | "down" | "outdent" | "indent") => boolean;
     reorderChildren: (parent: string | null, order: readonly string[]) => boolean;
     sortChildrenNatural: (parent: string | null) => boolean;
@@ -267,6 +268,8 @@ export declare function createProjectMode(d: ProjectModeDeps): {
     moveLink: (to: string, dir: 1 | -1) => boolean;
     lastDetached: () => number;
     setPageDate: (target: string, date: string | null) => boolean;
+    convertTextPage: (target: string, ext: TextExt) => boolean;
+    currentTextExt: () => TextExt;
     discardPage: (target: string) => boolean;
     lastDiscarded: () => {
         from: string;
@@ -315,5 +318,3 @@ export type MoveTo = {
 };
 /** spawn 默认名：选中文字首行前 12 个字（去路径字符）。空 → ""（调用方退到章节名）。 */
 export declare function defaultNodeName(sel: string): string;
-/** 用户输入 → 合法节点名（没扩展名补 .txt；非法 → null）。 */
-export declare function normalizeNodeName(raw: string): string | null;

@@ -25,7 +25,7 @@ import { createEdgeSidebar, fmtTime, listName, foldDatePrefix } from "./project/
 import { pageDate, fmtPageDate } from "./project/page-date.ts";
 import { pickLocalProject, triggerDownload, type LocalHome } from "./project/local-home.ts";
 import { nodeDisplayName } from "./project/naming.ts";
-import { packProject, emptyProject, nodeExt, nodeKind, readNodeText, IMAGE_MIME } from "./project/format.ts";
+import { packProject, emptyProject, nodeExt, nodeKind, isTextPage, readNodeText, IMAGE_MIME } from "./project/format.ts";
 import { decodeToRgba, encodePng, encodeJpeg, probeSize, createTextMeasurer, paintScene } from "./image/codec.ts";   // 导出图片页到剪贴板：非 PNG 经唯一 canvas 点转 PNG（剪贴板只认 PNG）；长图：量字宽 + 落像素
 import { parseTtf, NotTrueTypeError, type TtfFont } from "./export/ttf.ts";
 import { installSansFont, installFont, installFontsInto, loadFontBytes, FONT_FAMILY, FONT_IDS, PIXEL_TOFU_FAMILY, isPixelFont, type FontId } from "./fonts.ts";
@@ -37,7 +37,7 @@ import { planPdfBook, estimatePdfPages, type PdfSection, type CoverLook } from "
 import { markdownTree, type BodyHeadings, type MarkdownPage } from "./export/markdown-tree.ts";
 import { estimateLongImageHeight, planLongImage, SINGLE_IMAGE_MAX_HEIGHT, screenHeightFor, socialSliceHeightFor, CHARS_PRESETS, typesetFor, widthFor, type ExportTypeset, type LongImageSpec, type LongImageSection, type LongImageLook, type LongImagePlan, type ImageRef } from "./export/long-image.ts";
 import { seedBook, treeChildren, treePath } from "./project/graph.ts";
-import { normalizeNodeName } from "./project/mode.ts";
+import { normalizeNodeName } from "./project/name-input.ts";
 import { initGalleryHost } from "./gallery-host.ts";
 import { createDrawer } from "./drawer.ts";
 import { initIdleGate } from "./idle-gate.ts";
@@ -386,10 +386,13 @@ async function addPageFlow(where: "sibling" | "child"): Promise<boolean> {
   const inTree = project.isInTree(cur);
   if (where === "sibling" && !inTree) return false;
   const hint = where === "sibling" ? t("edge.addSiblingHint") : inTree ? t("edge.addChildHint") : t("edge.addLooseHint");   // 散页：一句不带解释（user 2026-09-10「这种说明也不要」）
-  const v = await openInputSheet(t(where === "sibling" ? "edge.addSiblingTitle" : "edge.addChildTitle"), { message: hint, placeholder: t("edge.namePh"), okLabel: t("common.ok"), secondary: { label: t("edge.fromImage") } });   // 「从图片…」= 同一个 sheet 的副按钮（user 2026-09-10 同意）
+  // 「Markdown 页」勾（v4.0.1）：不勾 = 纯文本页；缺省跟当前页同一种，没有设置项。打的名字自己带 .txt / .md 就照打的算，打已有页的名字 = 归档，都不看它
+  const r = await openInputSheetEx(t(where === "sibling" ? "edge.addSiblingTitle" : "edge.addChildTitle"), { message: hint, placeholder: t("edge.namePh"), okLabel: t("common.ok"), secondary: { label: t("edge.fromImage") }, checkbox: { label: t("edge.newMarkdown"), checked: project.currentTextExt() === "md" } });
+  const v = r?.value;   // 「从图片…」= 同一个 sheet 的副按钮（user 2026-09-10 同意）
   if (v === INPUT_SECONDARY) { void pickImagesFlow(false, where); return false; }   // 位置已选（兄弟 / 子节）→ 再选图片
   if (v == null || !v.trim()) return false;
-  const ok = where === "sibling" ? project.newSibling(v) : project.newChild(v);
+  const ext = r!.checked ? "md" : "txt";
+  const ok = where === "sibling" ? project.newSibling(v, ext) : project.newChild(v, ext);
   if (ok) { edgeSidebar.render(); focusWriting(); }
   return ok;
 }
@@ -990,7 +993,7 @@ function collectExport(scope: LongImageScope): ExportSource | null {
   const baseDepth = scope === "book" ? 1 : Math.max(1, treePath(s.project, cur).length);   // 层级从这次导出的起点算（整本 = 最外层的页是 0）
   for (const n of names) {
     const k = nodeKind(n);
-    if (k === "txt") { at.set(n, items.length); const lv = Math.max(0, treePath(s.project, n).length - baseDepth); items.push({ kind: "text", heading: nodeDisplayName(n), text: readNodeText(s.project, n) ?? "", ...(lv ? { level: lv } : {}) }); }
+    if (isTextPage(n)) { at.set(n, items.length); const lv = Math.max(0, treePath(s.project, n).length - baseDepth); items.push({ kind: "text", heading: nodeDisplayName(n), text: readNodeText(s.project, n) ?? "", ...(lv ? { level: lv } : {}) }); }
     else if (k === "image") { const b = s.bytesOf(n); if (b) { at.set(n, items.length); items.push({ kind: "image", bytes: b }); } }
   }
   if (!items.length) return null;
@@ -1337,13 +1340,13 @@ async function importDroppedFiles(all: File[]): Promise<void> {
   const files: File[] = [];
   for (const f of all) { if (await appEncryption.looksEncryptedContainer(f)) await importSealedFile(f, f.name); else files.push(f); }
   if (!files.length) return;
-  const isTxt = (f: File) => /\.txt$/i.test(f.name) || f.type === "text/plain";
+  const isTxt = (f: File) => /\.txt$/i.test(f.name) || f.type === "text/plain" || (project.active() && /\.md$/i.test(f.name));   // 书里也收 .md（v4.0.1，成为 Markdown 页）；单篇稿还不认 .md
   const txts = files.filter(isTxt), imgs = files.filter((f) => !isTxt(f));
   if (project.active()) {
     for (const f of txts) {
       const text = decodeTextBytes(new Uint8Array(await f.arrayBuffer())).text;
-      const name = normalizeNodeName(f.name.replace(/\.txt$/i, "")) ?? `${formatDate(Date.now())}-${hex4()}.txt`;
-      if (project.newNode(name, text)) setStatus(t("img.txtAdded", { name: parseDocName(name).stem }));
+      const name = normalizeNodeName(f.name) ?? `${formatDate(Date.now())}-${hex4()}.${/\.md$/i.test(f.name) ? "md" : "txt"}`;   // 自己的扩展名留着：.txt = 纯文本页，.md = Markdown 页
+      if (project.newNode(name, text)) setStatus(t("img.txtAdded", { name: nodeDisplayName(name) }));
     }
     if (imgs.length && await confirmAddImagePages(imgs)) await importImageFiles(imgs, { hd: false });
     return;
@@ -1397,8 +1400,14 @@ addPageButton.addEventListener("click", (e) => {
     { id: "move", label: t("edge.moveTo"), icon: "move-to-file", separatorBefore: true },   // 挪到…（pick sheet；书的末尾 = 空树唯一入口，v2.1.6 归入主干并入）
     { id: "toRef", label: t("ref.sendToRef"), icon: "picture-in-picture", separatorBefore: true, disabled: !project.canEdit() },   // 这一页 → 参考窗（链接卡；ADR-0016）
     { id: "hide", separatorBefore: true, label: t(cur && project.isHidden(cur) ? "edge.unhide" : "edge.hide"), icon: cur && project.isHidden(cur) ? "visibility-show" : "visibility-hide", disabled: !project.canEdit() },   // 隐藏 = 不出门（导出 / 长图 / 字数），连同子节（Unity 语义；user 2026-09-30）
-  ], onPick: (id) => { if (id === "move") { if (cur) void movePageFlow(cur); } else if (id === "toRef") { if (cur) refHost.sendPage(cur); } else if (id === "hide") { if (cur) toggleHiddenFlow(cur); } else void addPageFlow(id === "sibling" ? "sibling" : "child"); } });
+    { id: "convert", label: t(cur && nodeKind(cur) === "md" ? "edge.toPlain" : "edge.toMarkdown"), hidden: !cur || !isTextPage(cur), disabled: !project.canEdit() },   // 换成另一种正文页（v4.0.1）：只换扩展名，字不动
+  ], onPick: (id) => { if (id === "move") { if (cur) void movePageFlow(cur); } else if (id === "toRef") { if (cur) refHost.sendPage(cur); } else if (id === "hide") { if (cur) toggleHiddenFlow(cur); } else if (id === "convert") { if (cur) convertPageFlow(cur); } else void addPageFlow(id === "sibling" ? "sibling" : "child"); } });
 });
+/** 纯文本页 ↔ Markdown 页（v4.0.1）。 */
+function convertPageFlow(name: string): void {
+  const toMd = nodeKind(name) !== "md";
+  if (project.convertTextPage(name, toMd ? "md" : "txt")) { edgeSidebar.render(); setStatus(t(toMd ? "edge.toMarkdownDone" : "edge.toPlainDone", { name: nodeDisplayName(name) })); }
+}
 /** 隐藏 / 取消隐藏这一页（自己的旗子）；侧栏与纸上的眼睛跟着重画。 */
 function toggleHiddenFlow(name: string): void {
   const v = !project.isHidden(name);

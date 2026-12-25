@@ -16,7 +16,7 @@ import { encodeDeck, decodeDeck, mimeForName, DeckManifestTooNewError } from "@i
 import { togglePopupMenu } from "./ui/popup-menu.ts";
 import { t } from "./i18n/index.ts";
 import { reportError } from "./error-badge.ts";
-import { nodeKind, nodeExt } from "./project/format.ts";
+import { nodeKind, nodeExt, isTextPage } from "./project/format.ts";
 import { nodeDisplayName } from "./project/naming.ts";
 import type { ProjectMode, ReferenceModeHooks } from "./project/mode.ts";
 import type { RefPanelState } from "./project/format.ts";
@@ -146,7 +146,7 @@ export function createReferenceHost(d: ReferenceHostDeps) {
   // ── 对外：推（边栏「发到参考窗」）/ 开关 ──
   /** 把书里的一页发到参考窗：链接卡（不复制字节）。已有同一页的卡 → 翻过去。 */
   function sendPage(name: string): void {
-    const kind = nodeKind(name) === "image" ? "image" : nodeKind(name) === "txt" ? "text" : null;
+    const kind = nodeKind(name) === "image" ? "image" : isTextPage(name) ? "text" : null;
     if (!kind) { d.setStatus(t("ref.unsupported", { name }), { error: true }); return; }
     const had = cardsOfPage(name)[0];
     if (had) el.deck.select(el.deck.indexOf(had.id));

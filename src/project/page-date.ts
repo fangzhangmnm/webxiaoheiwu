@@ -6,15 +6,15 @@
 //   · 拆法和书库封面同一条（doc-model.splitDatedName：八位日期 + 分隔 + 其余），另外认「整个名字就是八位日期」。
 //   · 改立项日期 = 改页名的前缀（走书模式现有的改名）。
 import { splitDatedName } from "../doc-model.ts";
-import { nodeKind, nodeExt } from "./format.ts";
-import { pathName } from "./page-path.ts";
+import { nodeKind } from "./format.ts";
+import { pathName, pageStem } from "./page-path.ts";
 
-/** 完整页名拆成 stem + 扩展名（文字页 = .txt；图片页 = 它自己的扩展名）。 */
+/** 完整页名拆成 stem + 扩展名（正文页 .txt / .md、图片页 = 它自己的扩展名；认不出种类的 = 整个名字都是 stem）。 */
 function splitExt(path: string): { stem: string; ext: string } {
   const name = pathName(path);   // 传进来的可以是路径：日期只在最后一段（页名）里
-  const ext = nodeKind(name) === "image" ? nodeExt(name) : "txt";
-  const re = new RegExp(`\\.${ext}$`, "i");
-  return re.test(name) ? { stem: name.replace(re, ""), ext: name.slice(name.length - ext.length) } : { stem: name, ext: "" };
+  if (nodeKind(name) === "other") return { stem: name, ext: "" };
+  const stem = pageStem(name);
+  return { stem, ext: name.slice(stem.length + 1) };   // 扩展名照原来的大小写
 }
 const validYmd = (y: number, m: number, d: number): boolean => { if (m < 1 || m > 12 || d < 1 || d > 31) return false; const dt = new Date(y, m - 1, d); return dt.getMonth() === m - 1 && dt.getDate() === d; };
 

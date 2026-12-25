@@ -2,7 +2,7 @@
 import { describe, it, eq, assert } from "./runner.mjs";
 import { ensureZipLoaded } from "./zip-node.mjs";
 ensureZipLoaded();
-const { packProject, unpackProject, emptyProject, nameKey, isValidNodeName, nodeExt, nodeKind, PROJECT_FORMAT_VERSION, THUMBNAIL_ENTRY, REFERENCES_DIR } = await import("../src/project/format.ts");
+const { packProject, unpackProject, emptyProject, nameKey, isValidNodeName, nodeExt, nodeKind, isTextPage, PROJECT_FORMAT_VERSION, THUMBNAIL_ENTRY, REFERENCES_DIR } = await import("../src/project/format.ts");
 const { createNode, seedBook, link, insertChild, insertSibling, createBytesNode } = await import("../src/project/graph.ts");
 const { zipUnpack, zipPack, zipReadRaw } = await import("../src/zip.ts");
 const td = new TextDecoder();
@@ -238,8 +238,9 @@ describe("project/format · 2.1 增量：封面 entry / 图片页（ADR-0008/001
     eq("hidden" in g.pages["a.txt"], false); eq(g.pages["b.txt"].hidden, true);
     const r = await unpackProject(blob); eq(r.kind, "ok"); eq(r.project.nodes.get("b.txt").hidden, true); eq("hidden" in r.project.nodes.get("a.txt"), false);
   });
-  it("nodeKind：txt / image / other（只看路径最后一段）；图片页字节往返；图片页也能是孩子", async () => {
-    eq(nodeKind("a.txt"), "txt"); eq(nodeKind("夏音.JPG"), "image"); eq(nodeKind("x.webp"), "image"); eq(nodeKind("动.gif"), "image"); eq(nodeKind("a.md"), "other"); eq(nodeKind("noext"), "other"); eq(nodeKind("v1.2 笔记/noext"), "other"); eq(nodeKind("卷/图.png"), "image");
+  it("nodeKind：txt / md / image / other（只看路径最后一段）；isTextPage = 正文页；图片页字节往返；图片页也能是孩子", async () => {
+    eq(nodeKind("a.txt"), "txt"); eq(nodeKind("夏音.JPG"), "image"); eq(nodeKind("x.webp"), "image"); eq(nodeKind("动.gif"), "image"); eq(nodeKind("a.md"), "md"); eq(nodeKind("卷/A.MD"), "md"); eq(nodeKind("a.markdown"), "other"); eq(nodeKind("noext"), "other"); eq(nodeKind("v1.2 笔记/noext"), "other"); eq(nodeKind("卷/图.png"), "image");
+    eq(["a.txt", "a.md", "卷/B.Md", "图.png", "noext", "a.markdown"].map(isTextPage).join(), "true,true,true,false,false,false");
     const p = emptyProject(); seedBook(p, "作品.txt", "", () => 1); createBytesNode(p, "夏音.jpg", new Uint8Array([255, 216, 255, 1, 2, 3]), () => 1, { under: "作品.txt" }); insertSibling(p, "作品.txt", "设定.txt", () => 2);
     const r = await unpackProject(await packProject(p)); eq(Array.from(r.project.contents.get("作品/夏音.jpg")).join(), "255,216,255,1,2,3");
     eq(JSON.stringify(r.project.tree), JSON.stringify([{ name: "作品.txt", children: ["作品/夏音.jpg"] }, "设定.txt"]));
@@ -354,7 +355,7 @@ describe("project/format · 格式版本纪律：未知字段直通 + 已知键�
     const g = JSON.parse(td.decode(out["graph.json"]));
     eq(JSON.stringify(g.futureTop), JSON.stringify({ x: 1 }), "graph 顶层未知键带回");
     eq(g.pages["a.txt"].futurePage, "yes", "页级未知键带回");
-    eq(g.version, 3); eq(g.minor, 0); assert(g.wroteWith !== "v9.9.9-future", "wroteWith 由本版写，不直通");
+    eq(g.version, 3); eq(g.minor, 1); assert(g.wroteWith !== "v9.9.9-future", "wroteWith 由本版写，不直通");
     const e2 = JSON.parse(td.decode(out[".webxiaoheiwu/editor-state.json"]));
     eq(JSON.stringify(e2.futureEs), JSON.stringify([1, 2, 3]), "editor-state 顶层未知键带回");
     eq(e2.lineWidth.charsPerLine, 20);

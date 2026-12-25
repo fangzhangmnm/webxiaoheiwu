@@ -1,5 +1,5 @@
 import { type RawEntry } from "../zip.ts";
-import { nameKey, isValidNodeName, nodeExt } from "./page-path.ts";
+import { nameKey, isValidNodeName, nodeExt, isTextPage } from "./page-path.ts";
 import { type BookComponent, type Component, type Stamp } from "./migrate/index.ts";
 export declare const PROJECT_FORMAT = "webxiaoheiwu";
 export declare const PROJECT_FORMAT_VERSION: number;
@@ -12,7 +12,7 @@ export declare const REFERENCES_DIR = ".webxiaoheiwu/references/";
 export declare const THUMBNAIL_ENTRY = "Thumbnails/thumbnail.png";
 /** 图片页扩展名（2.1）：认这些就当图片页打开；GIF 动图原字节直通。 */
 export declare const IMAGE_EXTS: readonly string[];
-export type NodeKind = "txt" | "image" | "other";
+export type NodeKind = "txt" | "md" | "image" | "other";
 /** entry 时间戳钉死 → 同内容同字节（ADR-0008 §4/§6）。 */
 export declare const PINNED_MTIME: Date;
 /** 三张 JSON 的已知键（格式版本纪律，见上）：不在表里的键 = 未知，原样直通。改表前读上面那段。 */
@@ -131,10 +131,10 @@ export type UnpackResult = {
     kind: "corrupt";
     reason: string;
 };
-export { nameKey, isValidNodeName, nodeExt };
+export { nameKey, isValidNodeName, nodeExt, isTextPage };
 /** 图片页扩展名 → MIME（页上显示 / 对话框背景做 blob URL 用）。 */
 export declare const IMAGE_MIME: Readonly<Record<string, string>>;
-/** 页的种类（只看扩展名）：txt 正文 / image 图片页 / other（合法但不打开）。 */
+/** 页的种类（只看扩展名）：txt 纯文本页 / md Markdown 页（两种都是正文页，见 page-path.ts isTextPage）/ image 图片页 / other（字节原样带着）。 */
 export declare const nodeKind: (name: string) => NodeKind;
 export declare function emptyProject(): Project;
 export declare const treeNodeName: (n: TreeNode) => string;

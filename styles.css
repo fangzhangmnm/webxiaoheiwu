@@ -1794,6 +1794,7 @@ body[data-edges="1"] .edge-sidebar { display: flex; }
 .edge-main:hover, .edge-main:focus-visible { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .edge-row.current .edge-main { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .edge-name { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.edge-ext { flex: none; color: var(--ink-muted); font-size: 11px; }   /* Markdown 页行里淡淡的 .md（v4.0.1） */
 .edge-date { flex: none; background: transparent; border: none; border-radius: 4px; padding: 4px 2px; color: var(--ink-soft); font: inherit; font-size: 11px; font-variant-numeric: tabular-nums; cursor: pointer; }   /* 右边那格 = 立项日期（v3.1.1）；点 = 面板 */
 .edge-date:hover, .edge-date:focus-visible { color: var(--accent-strong); background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .edge-date.unset { opacity: 0.45; }
@@ -1816,7 +1817,7 @@ body[data-edges="1"] .edge-sidebar { display: flex; }
 /* v2 邻域（ADR-0014 §7）：`..` 行 = 父页（顶层 = 书，不可点）；块头 = 兄弟 / 子节 / 链接 / 谁指向这里；没有第三层。 */
 .edge-row.parent .edge-main { font-weight: 600; }
 /* hidden（2026-09-30，Unity Hierarchy 同款）：藏着的行只变灰、不画图标（user「都改颜色了那么眼睛图标就不要了吧」） */
-.edge-row.hidden-self .edge-name, .edge-row.hidden-inherited .edge-name { opacity: 0.5; }
+.edge-row.hidden-self :is(.edge-name, .edge-ext), .edge-row.hidden-inherited :is(.edge-name, .edge-ext) { opacity: 0.5; }
 .page-hidden-badge { color: var(--ink-muted); opacity: 0.8; }
 .edge-row.parent .edge-dots { flex: none; color: var(--ink-soft); font-family: var(--font-ui); letter-spacing: 1px; }
 .edge-row.parent.root .edge-main { color: var(--ink-soft); font-weight: 500; cursor: default; }

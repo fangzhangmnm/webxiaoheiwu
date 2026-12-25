@@ -19,8 +19,9 @@ import { replaceRange } from "../text-edit.ts";
 import { reportError } from "../error-badge.ts";
 import { parseDocName } from "../doc-model.ts";
 import { isValidNodeName, nodeKind, nodeExt, IMAGE_MIME, type NodeKind } from "./format.ts";
+import { normalizeNodeName, renamedNodeName } from "./name-input.ts";
 import { nodeDisplayName, naturalCompare } from "./naming.ts";
-import { pathName } from "./page-path.ts";
+import { pathName, pageStem, isTextPage, type TextExt } from "./page-path.ts";
 import { NameTakenError } from "./graph.ts";
 import { withPageDate, dateSortKey } from "./page-date.ts";
 import type { SyncKind } from "../editor.ts";
@@ -124,6 +125,8 @@ export function createProjectMode(d: ProjectModeDeps) {
 
   // ── 章节名框 = 当前节点名（改了就是改名；撞名响亮、不吞）──
   const currentKind = (): NodeKind | null => { const c = session?.current(); return c ? nodeKind(c) : null; };
+  /** 新页缺省是哪一种正文页 = 跟当前页一样（v4.0.1；没有设置项）。图片页 / 没有当前页 = 纯文本。 */
+  const currentTextExt = (): TextExt => (currentKind() === "md" ? "md" : "txt");
   const stemOf = (n: string): string => { const i = n.lastIndexOf("."); return i > 0 ? n.slice(0, i) : n; };
   /** 章节名框 = 窄接口（v2.1.13）：合成态里 Enter/Esc 不是命令；回写只在值真变时写、光标放回原处。 */
   const titleField = bindTextField(d.titleEl, {
@@ -166,9 +169,8 @@ export function createProjectMode(d: ProjectModeDeps) {
     if (!canEdit()) return true;
     const cur = session!.current(); if (!cur) return true;
     const raw = d.titleEl.value.replace(/[\r\n]+/g, " ");
-    if (!raw.trim()) { syncTitle(); return true; }   // 空 = 不改名（有名保名）
-    // 图片页：扩展名锁死（框里只显示 stem；打了 .jpg 也剥掉再补真实扩展名）——改名不能把一张图改成 .txt
-    const nn = nodeKind(cur) === "image" ? (() => { const ext = nodeExt(cur); const stem = raw.trim().replace(/\s+/g, " ").replace(new RegExp(`\\.${ext}$`, "i"), ""); const n = `${stem}.${ext}`.normalize("NFC"); return stem && isValidNodeName(n) ? n : null; })() : normalizeNodeName(raw);
+    if (!raw.trim() || raw === fullTitle(cur)) { syncTitle(); return true; }   // 空 = 不改名（有名保名）；框里就是现在的名字 = 没改过（v4.0.1：别拿显示名重新推一遍扩展名）
+    const nn = renamedNodeName(cur, raw);   // 改名不换页的种类（v4.0.1）
     if (!nn) { d.setStatus(t("edge.badName"), { error: true }); return false; }
     if (nn === pathName(cur)) { syncTitle(); return true; }
     if (session!.siblingTaken(cur, nn)) { d.setStatus(t("edge.nameTaken"), { error: true }); return false; }   // 只和同一层的兄弟比（不带扩展名）
@@ -569,7 +571,7 @@ export function createProjectMode(d: ProjectModeDeps) {
     if (!sel.trim()) { d.setStatus(t("edge.spawnNoSelection")); return false; }
     const raw = await d.askName(t("edge.spawnTitle"), defaultNodeName(sel), t("edge.spawnHint"));
     if (raw == null || !raw.trim() || !canEdit()) return false;
-    const nn = normalizeNodeName(raw);
+    const nn = normalizeNodeName(raw, currentTextExt());   // 分裂出去的字和原来那页是同一种写法
     if (!nn) { d.setStatus(t("edge.badName"), { error: true }); return false; }
     if (session!.childTaken(session!.current()!, nn)) { d.setStatus(t("edge.nameTaken"), { error: true }); return false; }
     replaceRange(el, start, end, "");   // 源稿分裂：这段字移走（input 事件 → 本地节律）
@@ -582,11 +584,11 @@ export function createProjectMode(d: ProjectModeDeps) {
     return true;
   }
   /** 「+ 兄弟」/「+ 子节」（当前页在树里）：新名当场建空文件并入树；已有散页 = 归档到这里；已在树里 = 位置不动、只跳过去（toast 说一声）。散页上的「+ 子节」退到 newNode（链出去）。 */
-  function newTreePage(rawName: string, where: "sibling" | "child"): boolean {
+  function newTreePage(rawName: string, where: "sibling" | "child", ext: TextExt = currentTextExt()): boolean {
     if (!canEdit()) return false;
     const cur = session!.current(); if (!cur) return false;
     if (where === "sibling" && !session!.isInTree(cur)) return false;   // 不在主干上的页没有「+ 兄弟」；「+ 子节」哪一页都行
-    const nn = normalizeNodeName(rawName);
+    const nn = normalizeNodeName(rawName, ext);
     if (!nn) { d.setStatus(t("edge.badName"), { error: true }); return false; }
     commitEditor();
     let r: { name: string; created: boolean; placed: boolean };
@@ -599,8 +601,8 @@ export function createProjectMode(d: ProjectModeDeps) {
     loadCurrentIntoEditor(); d.onChanged();
     return true;
   }
-  const newSibling = (rawName: string) => newTreePage(rawName, "sibling");
-  const newChild = (rawName: string) => newTreePage(rawName, "child");
+  const newSibling = (rawName: string, ext?: TextExt) => newTreePage(rawName, "sibling", ext);
+  const newChild = (rawName: string, ext?: TextExt) => newTreePage(rawName, "child", ext);
   /** 改动动词的公共门：锁着 → toast 说原因；抛了 → toast；成了 → 落盘 + 重画。 */
   const guardEdit = <A extends unknown[]>(fn: (...a: A) => void) => (...a: A) => { if (!canEdit()) { if (active() && !locked && userReadOnly()) d.setStatus(t("edge.lockedHint"), { error: true }); return false; } try { fn(...a); } catch (e) { applyMoved(); d.setStatus(sayErr(e), { error: true }); return false; } applyMoved(); scheduleLocalSave(); d.onChanged(); return true; };
   // ── 主干树的移动（ADR-0014 §8：菜单先行，拖拽等手感再议）──
@@ -648,6 +650,14 @@ export function createProjectMode(d: ProjectModeDeps) {
     syncTitle(); scheduleLocalSave(); d.onChanged();
     return true;
   }
+  /** 「改成 Markdown 页」/「改回纯文本页」（v4.0.1）：只换扩展名，正文一个字节不动，走改名那一条路（回退栈 / 参考窗的链接卡跟着；子页住的文件夹名不带扩展名，不动）。
+   *  重名按不带扩展名比，所以换扩展名撞不上别人。已经是这一种 = 什么都不做。 */
+  const convertTextPage = guardEdit((target: string, ext: TextExt) => {
+    commitEditor();
+    const s = session!; if (!s.exists(target)) throw new Error(t("edge.noSuchPage"));
+    if (!isTextPage(target)) throw new Error(`not a text page: ${target}`);
+    if (nodeExt(target) !== ext) s.rename(target, `${pageStem(pathName(target))}.${ext}`);
+  });
   /** 一键按日期排：有立项日期的按它，没有的按修改时间那天；同一天保持原先后（稳定）。 */
   /** 一键自然排序：parent 这一层按显示名（路径最后一段）排（数字 / 中文数字按大小，naming.naturalCompare；键相同保持原先后）。v3.1.3 撤、v3.1.5 加回。 */
   function sortChildrenNatural(parent: string | null): boolean {
@@ -759,7 +769,7 @@ export function createProjectMode(d: ProjectModeDeps) {
     encrypted: () => encrypted, locked: () => locked, unlock, toggleEncryption, readOnly: () => userReadOnly(), toggleReadOnly,
     openStore, openLocal, createInStore, abandonOpen, adoptName, close, flushLocal, pushNow, refreshIfClean, noteExternalEdit, pendingLocalSave: () => !!localTimer, lastPersistMs: () => lastPersistMs, forceWouldWrite,
     jump, goBack, goForward, canGoBack: () => back.length > 0, canGoForward: () => forward.length > 0, prevPage, nextPage, neighborhood, spawnFromSelection, newNode, newSibling, newChild, treeMove, reorderChildren, sortChildrenNatural, sortChildrenByDate, detachFromTree, archiveAfterCurrent, archiveUnderCurrent, movePage, moveTargets, exportBranchText, commitEditor,
-    addLink, removeLink, moveLink, lastDetached: () => lastDetached, setPageDate, discardPage, lastDiscarded: () => lastDiscarded, subtreeCount, isDiscarded, purgePage, isInTree: (n: string) => session?.isInTree(n) ?? false, commitTitle, focusTitle, syncTitle, nodeNames: () => [...(session?.project.contents.keys() ?? [])],
+    addLink, removeLink, moveLink, lastDetached: () => lastDetached, setPageDate, convertTextPage, currentTextExt, discardPage, lastDiscarded: () => lastDiscarded, subtreeCount, isDiscarded, purgePage, isInTree: (n: string) => session?.isInTree(n) ?? false, commitTitle, focusTitle, syncTitle, nodeNames: () => [...(session?.project.contents.keys() ?? [])],
     current: () => session?.current() ?? null, currentKind,
     cutIncoming, backlinksOfCurrent, backlinksOfPage, addImagePages, lastAdded: () => lastAdded, lastPlaced: () => lastPlaced, pageBytes, replaceImage, setThumbnail, thumbnail, coverPage, setHidden, isHidden, isHiddenInTree, hiddenAncestor,
     noteReferencesChanged, setBookPrefs,
@@ -772,11 +782,4 @@ export type MoveTo = { kind: "under" | "after"; anchor: string } | { kind: "end"
 /** spawn 默认名：选中文字首行前 12 个字（去路径字符）。空 → ""（调用方退到章节名）。 */
 export function defaultNodeName(sel: string): string {
   return sel.trim().split(/\r?\n/)[0]!.replace(/[\\/:*?"<>|.]/g, " ").replace(/\s+/g, " ").trim().slice(0, 12);
-}
-/** 用户输入 → 合法节点名（没扩展名补 .txt；非法 → null）。 */
-export function normalizeNodeName(raw: string): string | null {
-  let n = raw.normalize("NFC").trim().replace(/\s+/g, " ");
-  if (!n) return null;
-  if (!/\.[A-Za-z0-9]{1,8}$/.test(n)) n += ".txt";
-  return isValidNodeName(n) ? n : null;
 }

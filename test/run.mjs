@@ -31,6 +31,7 @@ import "./project-session.test.mjs";
 import "./project-naming.test.mjs";
 import "./page-path.test.mjs";   // 2026-12-01 页的身份 = 路径（契约 ai-docs/20261201-path-identity-contract.md）：路径的纯函数
 import "./page-date.test.mjs";
+import "./name-input.test.mjs";   // 2026-12-24 人打的名字 → 页的文件名（.txt / .md）
 import "./project-cadence.test.mjs";   // 2026-09-10 ADR-0015 书的落盘节律
 import "./z-index.test.mjs";
 import "./image.test.mjs";

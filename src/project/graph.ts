@@ -8,8 +8,8 @@
 //   · 废弃 = 只给最上面那一页（文件 + 同名文件夹）加前缀、连子树移出主干；里面的页名字不动。一页算不算废弃 = 路径里任一段带前缀（和 hidden 同一种算法；user 12-01「一个祖先废弃就全家完蛋」）。
 //     彻底删除 = 只对废弃的页，连它文件夹里的一起删。
 //   · links（指向）这一版界面下线（契约 §1 第 8 条）；数据和这里的函数留着，路径变了跟着改。
-import { type Project, type NodeMeta, type TreeNode, writeNodeText, readNodeText, nodeKind, treeNodeName, treeNodeChildren } from "./format.ts";
-import { isValidPagePath, pathKey, pathName, pathDir, joinPath, childDir, dirKey, splitPath, isInsideSubtree, rebasePath } from "./page-path.ts";
+import { type Project, type NodeMeta, type TreeNode, writeNodeText, readNodeText, treeNodeName, treeNodeChildren } from "./format.ts";
+import { isValidPagePath, pathKey, pathName, pathDir, joinPath, childDir, dirKey, splitPath, isInsideSubtree, rebasePath, isTextPage } from "./page-path.ts";
 import { hex4 } from "../doc-model.ts";
 
 export type NowFn = () => number;
@@ -256,7 +256,7 @@ export function search(p: Project, q: string, opts: { minChars?: number; limit?:
   const hits: { name: string; modified: number }[] = [];
   for (const n of p.contents.keys()) {
     const inName = pathName(n).toLowerCase().includes(needle);
-    const inText = !inName && nodeKind(n) === "txt" && (readNodeText(p, n) ?? "").toLowerCase().includes(needle);   // 图片页只搜名字（字节不是文字）
+    const inText = !inName && isTextPage(n) && (readNodeText(p, n) ?? "").toLowerCase().includes(needle);   // 图片页只搜名字（字节不是文字）
     if (inName || inText) hits.push({ name: n, modified: p.nodes.get(n)?.modified ?? 0 });
   }
   hits.sort((a, b) => b.modified - a.modified || a.name.localeCompare(b.name));
@@ -406,5 +406,5 @@ export function subtreeOrder(p: Project, name: string): string[] {
 }
 export function exportSubtree(p: Project, name: string): string {
   const order = visibleSubtreeOrder(p, name);   // 这一页一定在；它下面 hidden 的支不出门
-  return order.filter((x) => nodeKind(x) === "txt").map((x) => (readNodeText(p, x) ?? "").replace(/\s+$/, "")).join("\n\n") + "\n";
+  return order.filter(isTextPage).map((x) => (readNodeText(p, x) ?? "").replace(/\s+$/, "")).join("\n\n") + "\n";
 }

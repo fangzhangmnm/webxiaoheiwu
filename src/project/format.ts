@@ -10,7 +10,7 @@
 //   │                             · cover = 「设为封面」时的来源图片页（Thumbnails/thumbnail.png 仍是快照本体；这个字段只记出处，给导出取高清图）。
 //   │                             · version > 3 = too-new（整本只读不覆盖）；version 2 = 旧的平铺书，读进来按它的 tree 排进文件夹（migrate/graph-2-to-3.ts）；< 2 = not-project。
 //   ├─ pages/                     abandonware 时唯一的东西。文件夹树：页的身份 = 从这里起的路径；文件夹结构 = 树结构
-//   │   ├─ 第三章.txt              一页（*.txt 正文页；*.jpg|png|webp|gif 图片页，STORE；别的扩展名合法但不打开）
+//   │   ├─ 第三章.txt              一页（*.txt 纯文本页、*.md Markdown 页 = 两种正文页；*.jpg|png|webp|gif 图片页，STORE；别的扩展名合法，字节原样带着）
 //   │   ├─ 第三章/                 它的孩子住的文件夹（名字 = 不带扩展名的页名）；同一个文件夹下不带扩展名不许同名
 //   │   │   ├─ 1.jpg
 //   │   │   └─ 插图.jpg
@@ -24,7 +24,7 @@
 import { zipPack, zipUnpackRaw, zipReadRaw, levelForPath, type RawEntry, type ZipEntryIn } from "../zip.ts";
 import { encodeText, decodeTextBytes } from "../doc-model.ts";
 import { APP_VERSION } from "../version.ts";
-import { nameKey, isValidNodeName, nodeExt, pathName, pathDir, joinPath, childDir, pageStem, siblingKey, dirKey, pathKey, isValidPagePath } from "./page-path.ts";
+import { nameKey, isValidNodeName, nodeExt, isTextPage, pathName, pathDir, joinPath, childDir, pageStem, siblingKey, dirKey, pathKey, isValidPagePath } from "./page-path.ts";
 import { naturalCompare } from "./naming.ts";
 import { upgradeGraph2 } from "./migrate/graph-2-to-3.ts";
 import { FORMAT, migrate, readStamp, stampFields, FormatTooNewError, FormatTooOldError, MIN_MAJOR, type BookComponent, type Component, type Stamp } from "./migrate/index.ts";
@@ -49,7 +49,7 @@ export const REFERENCES_DIR = ".webxiaoheiwu/references/";
 export const THUMBNAIL_ENTRY = "Thumbnails/thumbnail.png";
 /** 图片页扩展名（2.1）：认这些就当图片页打开；GIF 动图原字节直通。 */
 export const IMAGE_EXTS: readonly string[] = ["jpg", "jpeg", "png", "webp", "gif"];
-export type NodeKind = "txt" | "image" | "other";
+export type NodeKind = "txt" | "md" | "image" | "other";
 /** entry 时间戳钉死 → 同内容同字节（ADR-0008 §4/§6）。 */
 export const PINNED_MTIME = new Date(Date.UTC(1980, 0, 1));
 /** 三张 JSON 的已知键（格式版本纪律，见上）：不在表里的键 = 未知，原样直通。改表前读上面那段。 */
@@ -112,11 +112,11 @@ export type UnpackResult =
   | { kind: "too-new"; version: number; component: Component; stamp: Stamp }   // 某子结构 major > 本版 → 整本只读、禁覆盖（version = 那个 major，老字段名保留）
   | { kind: "corrupt"; reason: string };
 
-export { nameKey, isValidNodeName, nodeExt };   // 定义住 page-path.ts（叶子模块）；这里转出口，老 import 不动
+export { nameKey, isValidNodeName, nodeExt, isTextPage };   // 定义住 page-path.ts（叶子模块）；这里转出口，老 import 不动
 /** 图片页扩展名 → MIME（页上显示 / 对话框背景做 blob URL 用）。 */
 export const IMAGE_MIME: Readonly<Record<string, string>> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif" };
-/** 页的种类（只看扩展名）：txt 正文 / image 图片页 / other（合法但不打开）。 */
-export const nodeKind = (name: string): NodeKind => { const e = nodeExt(name); return e === "txt" ? "txt" : IMAGE_EXTS.includes(e) ? "image" : "other"; };
+/** 页的种类（只看扩展名）：txt 纯文本页 / md Markdown 页（两种都是正文页，见 page-path.ts isTextPage）/ image 图片页 / other（字节原样带着）。 */
+export const nodeKind = (name: string): NodeKind => { const e = nodeExt(name); return e === "txt" || e === "md" ? e : IMAGE_EXTS.includes(e) ? "image" : "other"; };
 
 export function emptyProject(): Project { return { nodes: new Map(), contents: new Map(), tree: [], loose: [], upgrade: null, moved: [], editorState: { last: null, back: [] }, graphExtra: {}, editorStateExtra: {}, readStamps: { graph: { ...FORMAT.graph }, editorState: { ...FORMAT.editorState } }, newerThanApp: [], readOnly: false, thumbnail: null, cover: null, references: new Map(), rawCache: new WeakMap() }; }
 

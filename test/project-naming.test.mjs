@@ -1,8 +1,8 @@
 // 页名显示（src/project/naming.ts）。created 2026-09-10 by Claude Fable 5.1
 import { describe, it, eq } from "./runner.mjs";
 const { nodeDisplayName, naturalCompare, cnNumber } = await import("../src/project/naming.ts");
-describe("project/naming · 显示名去 .txt（无任何自动起名，2026-09-10 user 拍板）", () => {
-  it("nodeDisplayName 只剥 .txt", () => { eq(nodeDisplayName("作品.txt"), "作品"); eq(nodeDisplayName("图.jpg"), "图.jpg"); eq(nodeDisplayName("a.TXT"), "a"); });
+describe("project/naming · 显示名去 .txt / .md（无任何自动起名，2026-09-10 user 拍板）", () => {
+  it("nodeDisplayName 只剥正文页的扩展名", () => { eq(nodeDisplayName("作品.txt"), "作品"); eq(nodeDisplayName("图.jpg"), "图.jpg"); eq(nodeDisplayName("a.TXT"), "a"); eq(nodeDisplayName("卷/笔记.md"), "笔记"); eq(nodeDisplayName("v4.0"), "v4.0"); });
 });
 describe("project/naming · 自然排序（v3.1.0，user 2026-12-01「一键自然排序」）", () => {
   it("cnNumber：单位读法 / 逐位读法 / 读不通 = null", () => {

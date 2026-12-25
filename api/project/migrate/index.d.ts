@@ -9,6 +9,7 @@ export interface Stamp {
 /** 本版写出的拍子（SSoT）。
  *  graph 2.0 = 2026-09-10 v2（主干树 + links，ADR-0014）；2.1 = 09-30～10-01 加的可选键 hidden / cover（2026-10-21 追认为 minor 1）。
  *    3.0 = 2026-12-01 页的身份改成路径（pages/ 是文件夹树；tree → trunk + order；pages 表的键 = 路径；user 12-01「大版本是为了拒开对吧。那么可能确实应该升」）。升级 = ./graph-2-to-3.ts。
+ *    3.1 = 2026-12-24 正文页多一种 `.md`（Markdown 页）。JSON 的键一个没变；老读者（3.0）把它当认不出种类的页：能开、能存、字节原样写回，只是检索正文和导出不算它 → 提示一次就够，不升 major。
  *  editorState 1.0 = 2026-10-21 的形状（last / back / refPanel / lineWidth / exportLineWidth / exportFont / font / exportCovers / exportEmbedText）；
  *    以前从没写过 version，缺 = 1.0.0。1.1 = 2026-10-23 加可选键 exportBodyHeadings（TXT 正文标题：转义 / 原样；缺 = 加级）——老读者原样带回、提示一次。
  *    1.2 = 2026-10-25 加可选键 advLines（对话框几行高）/ advBackdrop（对话框模式的背景图片页）——同上。 */

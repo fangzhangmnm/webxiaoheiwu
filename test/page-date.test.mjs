@@ -8,6 +8,8 @@ describe("project/page-date · 立项日期只从页名开头读（user 2026-12-
     eq(JSON.stringify(pageDate("20260102-夏祭.txt")), JSON.stringify({ date: "20260102", rest: "夏祭" }));
     eq(JSON.stringify(pageDate("20260102.txt")), JSON.stringify({ date: "20260102", rest: "" }));
     eq(JSON.stringify(pageDate("20260102 立绘.png")), JSON.stringify({ date: "20260102", rest: "立绘" }));
+    eq(JSON.stringify(pageDate("20260102 夏祭.md")), JSON.stringify({ date: "20260102", rest: "夏祭" }));
+    eq(JSON.stringify(pageDate("20260102.md")), JSON.stringify({ date: "20260102", rest: "" }));
     eq(pageDate("夏祭.txt"), null);
     eq(pageDate("20261302 夏祭.txt"), null, "13 月不是日期");
     eq(pageDate("202601021 夏祭.txt"), null, "九位数字不是日期");
@@ -17,6 +19,7 @@ describe("project/page-date · 立项日期只从页名开头读（user 2026-12-
     eq(withPageDate("20260102-夏祭.txt", "20251231"), "20251231-夏祭.txt");
     eq(withPageDate("夏祭.txt", "20260102"), "20260102 夏祭.txt");
     eq(withPageDate("立绘.png", "20260102"), "20260102 立绘.png");
+    eq(withPageDate("夏祭.md", "20260102"), "20260102 夏祭.md"); eq(withPageDate("20260102-夏祭.md", "20251231"), "20251231-夏祭.md"); eq(withPageDate("20260102 夏祭.md", null), "夏祭.md");
     eq(withPageDate("20260102 夏祭.txt", null), "夏祭.txt");
     eq(withPageDate("夏祭.txt", null), "夏祭.txt");
     eq(withPageDate("20260102.txt", null), null);

@@ -13,7 +13,7 @@ const bookOf = (graphExtra, es) => zipPack([{ path: "graph.json", data: graphOf(
 
 describe("project/migrate · 拍子表钉死 + 读拍 + 判决（三级语义）", () => {
   it("FORMAT / MISSING_MAJOR / MIN_MAJOR 钉死：改格式 = 改表 + STEPS + 冻结样本 + CLAUDE.md（不改这里 = 红）", () => {
-    eq(fmt(FORMAT.graph), "3.0.0"); eq(fmt(FORMAT.editorState), "1.2.0");
+    eq(fmt(FORMAT.graph), "3.1.0", "3.1 = 正文页多一种 .md，2026-12-24"); eq(fmt(FORMAT.editorState), "1.2.0");
     eq(MISSING_MAJOR.graph, null); eq(MISSING_MAJOR.editorState, 1);
     eq(MIN_MAJOR.graph, 2); eq(MIN_MAJOR.editorState, 1);
     eq(Object.keys(STEPS).join("|"), "graph"); eq(Object.keys(STEPS.graph).join("|"), "2", "只有一步：graph 2 → 3（平铺的书排进文件夹，2026-12-01）；graph v1 不迁");
@@ -32,11 +32,11 @@ describe("project/migrate · 拍子表钉死 + 读拍 + 判决（三级语义）
     eq(compareStamp({ major: 2, minor: 1, patch: 0 }, mine), "same");
   });
   it("migrate：major 大 → FormatTooNewError；比 MIN_MAJOR 小 → FormatTooOldError；缺 version → Error；同 major 不动 json", () => {
-    let e = null; try { migrate("graph", { version: 4 }); } catch (x) { e = x; } assert(e instanceof FormatTooNewError); eq(e.component, "graph"); eq(fmt(e.fileStamp), "4.0.0"); eq(fmt(e.appStamp), "3.0.0");
+    let e = null; try { migrate("graph", { version: 4 }); } catch (x) { e = x; } assert(e instanceof FormatTooNewError); eq(e.component, "graph"); eq(fmt(e.fileStamp), "4.0.0"); eq(fmt(e.appStamp), "3.1.0");
     e = null; try { migrate("graph", { version: 1 }); } catch (x) { e = x; } assert(e instanceof FormatTooOldError);
     e = null; try { migrate("graph", {}); } catch (x) { e = x; } assert(e && !(e instanceof FormatTooNewError) && /version missing/.test(e.message));
-    const j = { version: 3, minor: 0, patch: 0, trunk: [] }; const m = migrate("graph", j); assert(m.json === j, "同 major 原对象原样"); eq(m.verdict, "same");
-    eq(migrate("graph", { version: 3, minor: 7 }).verdict, "newer-minor"); eq(migrate("graph", { version: 3, minor: 0, patch: 3 }).verdict, "newer-patch");
+    const j = { version: 3, minor: 1, patch: 0, trunk: [] }; const m = migrate("graph", j); assert(m.json === j, "同 major 原对象原样"); eq(m.verdict, "same");
+    eq(migrate("graph", { version: 3, minor: 7 }).verdict, "newer-minor"); eq(migrate("graph", { version: 3, minor: 1, patch: 3 }).verdict, "newer-patch"); eq(migrate("graph", { version: 3, minor: 0 }).verdict, "older", "3.0 的书 = 老文件，不用转换");
     const up = migrate("graph", { version: 2, minor: 1, tree: [{ name: "a.txt", children: ["b.txt"] }], pages: { "a.txt": {}, "b.txt": {}, "c.txt": {} } });
     eq(up.verdict, "older"); eq(fmt(up.stamp), "2.1.0", "stamp = 文件里读到的"); eq(up.json.version, 3); eq(up.json.tree, undefined);
     eq(JSON.stringify(up.json.trunk), '["a.txt"]'); eq(JSON.stringify(up.json.order), '{"a":["b.txt"]}'); eq(Object.keys(up.json.pages).sort().join("|"), "a.txt|a/b.txt|c.txt");
@@ -55,7 +55,7 @@ describe("project/migrate · 拍子表钉死 + 读拍 + 判决（三级语义）
     const out = await zipUnpack(await packProject(p));
     const g = JSON.parse(td.decode(out["graph.json"])); eq(`${g.version}.${g.minor}.${g.patch}`, fmt(FORMAT.graph));
     const e = JSON.parse(td.decode(out[".webxiaoheiwu/editor-state.json"])); eq(`${e.version}.${e.minor}.${e.patch}`, fmt(FORMAT.editorState));
-    eq(JSON.stringify(stampFields("graph")), JSON.stringify({ version: 3, minor: 0, patch: 0 }));
+    eq(JSON.stringify(stampFields("graph")), JSON.stringify({ version: 3, minor: 1, patch: 0 }));
   });
 });
 
@@ -69,11 +69,11 @@ describe("project/migrate · 三级语义走完整解包（老读者碰新文件
     eq(r.kind, "ok"); eq(r.project.newerThanApp.join("|"), "graph|editorState");
     eq(fmt(r.project.readStamps.graph), "3.9.0"); eq(fmt(r.project.readStamps.editorState), "1.4.0");
     const out = await zipUnpack(await packProject(r.project));
-    const g = JSON.parse(td.decode(out["graph.json"])); eq(`${g.version}.${g.minor}.${g.patch}`, "3.0.0", "写回 = 本版拍"); eq(g.futureTop, 1, "未知键带回");
+    const g = JSON.parse(td.decode(out["graph.json"])); eq(`${g.version}.${g.minor}.${g.patch}`, "3.1.0", "写回 = 本版拍"); eq(g.futureTop, 1, "未知键带回");
     const e = JSON.parse(td.decode(out[".webxiaoheiwu/editor-state.json"])); eq(`${e.version}.${e.minor}.${e.patch}`, "1.2.0"); eq(e.futureEs, 2);
   });
   it("patch 大：静默（newerThanApp 空）；minor 小 / 没拍子：当老文件开，newerThanApp 空，拍子记成读到的", async () => {
-    let r = await unpackProject(await bookOf({ minor: 0, patch: 7 }, { version: 1, patch: 3, last: "a.txt", back: [] })); eq(r.kind, "ok"); eq(r.project.newerThanApp.length, 0); eq(fmt(r.project.readStamps.graph), "3.0.7");
+    let r = await unpackProject(await bookOf({ minor: 1, patch: 7 }, { version: 1, patch: 3, last: "a.txt", back: [] })); eq(r.kind, "ok"); eq(r.project.newerThanApp.length, 0); eq(fmt(r.project.readStamps.graph), "3.1.7");
     r = await unpackProject(await bookOf({}, { last: "a.txt", back: [] })); eq(r.kind, "ok"); eq(r.project.newerThanApp.length, 0); eq(fmt(r.project.readStamps.graph), "3.0.0"); eq(fmt(r.project.readStamps.editorState), "1.0.0");
     // 旧的平铺书（graph 2.x，不管它的 minor 多大）：当旧书读、升级，newerThanApp 不列 graph
     r = await unpackProject(await zipPack([{ path: "graph.json", data: JSON.stringify({ format: "webxiaoheiwu", version: 2, minor: 9, wroteWith: "t", tree: ["a.txt"], pages: { "a.txt": { links: [], created: 1, modified: 2 } } }) }, { path: "pages/a.txt", data: "A" }]));

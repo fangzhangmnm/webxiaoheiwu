@@ -4,6 +4,11 @@ export declare const nameKey: (name: string) => string;
 export declare function isValidNodeName(name: string): boolean;
 /** 渲染用扩展名（只看最后一段；最后一个点之后；没有 → ""）。 */
 export declare const nodeExt: (path: string) => string;
+/** 正文页的扩展名（v4.0.1）：txt = 纯文本，md = Markdown。两种都是人写的字：检索、拼正文、导出、参考窗一视同仁，区别只在以后怎么画。 */
+export type TextExt = "txt" | "md";
+export declare const TEXT_EXTS: readonly TextExt[];
+/** 是不是正文页（.txt 或 .md，只看最后一段）。问「有没有字」一律问它，别再写 `=== "txt"`。 */
+export declare const isTextPage: (path: string) => boolean;
 /** 不带扩展名的页名（= 它的孩子住的文件夹名）。没有扩展名 → 原样。 */
 export declare function pageStem(name: string): string;
 /** 路径拆成段。 */
