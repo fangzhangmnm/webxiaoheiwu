@@ -36,6 +36,8 @@ export interface Paper {
   contentHeight(): number;
   /** 光标（selectionEnd）所在那一行的底边，相对正文框上沿（px）。光标在末尾时 = contentHeight，不用再量一次。 */
   caretBottom(): number;
+  /** 第 offset 个字所在那一行的上沿，相对正文框上沿（px）。锁上 / 解锁换显示方式时对位置用（src/markdown/view-host.ts）。 */
+  rowTop(offset: number): number;
   /** 把一个件的上沿补到整像素（用 margin-top 补零点几像素）。纸面上方的章节名行高度带小数（字号 × 1.25 × 1.4），正文容器的上沿就落在零点几像素上；
    *  浏览器画字时各自取整，正文框和目录行会差出 1 像素（2026-09-29 量到：同一套线，目录的字比正文的字低 1–2 个像素）。上沿是整数就没有这回事。 */
   alignTop(el: HTMLElement): void;
@@ -107,11 +109,15 @@ export function createPaper(d: PaperDeps): Paper {
     const v = d.editor.value, end = d.editor.selectionEnd ?? v.length;
     return measure(end >= v.length ? v : v.slice(0, end));   // 到光标为止的文本有几行，光标就在第几行（textarea 末尾的换行也算一行，和真框一致）
   }
+  function rowTop(offset: number): number {
+    const v = d.editor.value, own = offset < v.length && v[offset] !== "\n" ? 1 : 0;   // 连这个字一起量：它正好是折下来的头一个字时，不带上它就量成上一行了
+    return Math.max(0, measure(v.slice(0, offset + own)) - (lh || 24));
+  }
   function alignTop(el: HTMLElement): void {
     el.style.marginTop = "0px";
     const top = el.getBoundingClientRect().top;
     const pad = Math.ceil(top - 0.01) - top;
     el.style.marginTop = pad > 0.01 ? `${pad.toFixed(3)}px` : "0px";
   }
-  return { refresh, lineHeight: () => lh || 24, contentHeight, caretBottom, alignTop };
+  return { refresh, lineHeight: () => lh || 24, contentHeight, caretBottom, rowTop, alignTop };
 }

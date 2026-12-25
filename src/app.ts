@@ -73,6 +73,8 @@ import { createPixelGlyphs, type PixelGlyphs } from "./ui/pixel-glyphs.ts";
 import { createLcd } from "./ui/lcd.ts";
 import { enableDragReorder } from "./ui/drag-reorder.ts";
 import { createAdvBox, type AdvBox } from "./adv/box.ts";
+import { createLockedMarkdown, type LockedMarkdown } from "./markdown/view-host.ts";
+import { resolvePageTarget } from "./markdown/page-target.ts";
 import type { Split } from "./adv/paragraphs.ts";
 import { detectSpeaker, speakerTag, isActionLine, SPEAKER_RULES, ACTION_RULES, type SpeakerRule, type ActionRule } from "./adv/speaker.ts";
 // 全 app 关掉浏览器 / 插件拿走正文的辅助（AI 改写、云端拼写、翻译、写作插件、表单记忆）：模块一执行就挂上，之后新加的输入框自动补（v3.1.10，user 2026-12-07「wxhw 全app关」）
@@ -189,9 +191,10 @@ for (const id of VERSION_TAGS) $(id).textContent = APP_VERSION;
 
 const editorEl = $<HTMLTextAreaElement>("editor");
 const advInput = $<HTMLTextAreaElement>("advInput");   // 对话框模式的框（v3.0.0，src/adv/box.ts）：正文里当前这一段的一扇窗
+let lockedMd: LockedMarkdown | null = null;   // 锁着的 Markdown 页的成品（v4.0.4）：建在稿纸几何之后；显示它的时候正文框看不见，焦点给它（键盘滚得动）
 let adv: AdvBox | null = null;   // 建在顶栏那一节（project / editor 都就位之后）；在那之前一律当没开
 /** 把焦点还给「正在写的那个框」：对话框开着 = 对话框（正文框这时藏着，拿不到焦点），否则正文。所有「回到正文」的地方都走这里。 */
-function focusWriting(opts?: FocusOptions): void { if (adv?.active) { adv.sync(); advInput.focus(opts); } else editorEl.focus(opts); }   // 对话框：先跟上正文的光标（检索跳转 / 点子节挪过它）
+function focusWriting(opts?: FocusOptions): void { if (adv?.active) { adv.sync(); advInput.focus(opts); } else if (lockedMd?.shown()) lockedMd.focus({ preventScroll: true }); else editorEl.focus(opts); }   // 对话框：先跟上正文的光标（检索跳转 / 点子节挪过它）
 /** 焦点在正在写的那个框上（纸在小窗里时看小窗的 document）。 */
 function writingFocused(): boolean { const a = editorEl.ownerDocument.activeElement; return a === editorEl || (!!adv?.active && a === advInput); }
 const sheet = document.querySelector<HTMLElement>("main.surface")!;   // 一张纸模型（v2.1.26）：唯一的滚动容器；正文框自己不滚
@@ -328,7 +331,7 @@ const ensureFileUnlocked = (name: string) => cryptoEnsureFileUnlocked(name,
 const editor = createEditor({
   editor: editorEl, sheet: paperScroll, setStatus, setState,
   isSignedIn: () => auth.isSignedIn(),
-  onDocChanged: () => { renderTopbar(); renderLockCard(); renderSaveButton(); renderWordCount(); renderCoverButton(); renderHiddenBadge(); syncEditorChars(); syncEditorFont(); renderAdvLines(); renderAdvStage(); renderPageKin(); drawer.refresh(); rememberLastActive(); },   // renderPageKin：离开书回 txt 稿时收掉「..」与子节目录
+  onDocChanged: () => { renderTopbar(); renderLockCard(); renderSaveButton(); renderWordCount(); renderCoverButton(); renderHiddenBadge(); syncEditorChars(); syncEditorFont(); renderAdvLines(); renderAdvStage(); renderPageKin(); lockedMd?.sync(); drawer.refresh(); rememberLastActive(); },   // renderPageKin：离开书回 txt 稿时收掉「..」与子节目录
   ensureUnlocked, ensureFileUnlocked,
   onBeforeLoad: () => { voiceAbortHook?.(); if (ime.isComposing()) { ime.resetComposition(); renderImeState(); } },   // 没提交的拼音别漏进下一篇（2026-09-04 复现：上一篇残留「def」进了新稿）
   onReplacing: (on) => setReplacing(on),
@@ -351,7 +354,7 @@ const project = createProjectMode({
   imageBox: $("pageImage"), imageEl: $<HTMLImageElement>("pageImageImg"), imageMeta: $("pageImageMeta"),
   imageMetaText: (o) => t("img.meta", { name: o.name, w: o.w, h: o.h, size: humanSize(o.bytes) }),
   isSignedIn: () => auth.isSignedIn(),
-  onChanged: () => { renderTopbar(); renderLockCard(); renderSaveButton(); renderWordCount(); renderCoverButton(); renderHiddenBadge(); syncEditorChars(); syncEditorFont(); renderAdvLines(); renderAdvStage(); renderMicVisibility(); renderPageNav(); renderPageKin(); edgeSidebar.render(); drawer.refresh(); rememberLastActive(); },   // renderLockCard：书开/新建时重画锁卡，否则上一篇锁定加密稿留下的「xxx 是加密稿」卡一直盖着（user 2026-09-10）
+  onChanged: () => { renderTopbar(); renderLockCard(); renderSaveButton(); renderWordCount(); renderCoverButton(); renderHiddenBadge(); syncEditorChars(); syncEditorFont(); renderAdvLines(); renderAdvStage(); renderMicVisibility(); renderPageNav(); renderPageKin(); lockedMd?.sync(); edgeSidebar.render(); drawer.refresh(); rememberLastActive(); },   // renderLockCard：书开/新建时重画锁卡，否则上一篇锁定加密稿留下的「xxx 是加密稿」卡一直盖着（user 2026-09-10）
   onBeforeLoad: () => { voiceAbortHook?.(); if (ime.isComposing()) { ime.resetComposition(); renderImeState(); } },
   onReplacing: (on) => setReplacing(on),
   askName: (title, def, hint) => openInputSheet(title, { message: hint, defaultValue: def, placeholder: t("edge.namePh"), okLabel: t("common.ok") }),
@@ -613,6 +616,29 @@ function fitTitle(): void {
   syncBodyHeight();
 }
 window.addEventListener("resize", () => { titleFitKey = ""; fitTitle(); });
+// ── 锁着的 Markdown 页显示成品（v4.0.4，工单 markdown-epoch 第 5 刀）：修改锁锁着 ∧ .md ∧ 不是像素屏 ∧ 不在逐段 / 小窗里。解锁 = 回到正文框里的原文。──
+lockedMd = createLockedMarkdown({
+  host: $("markdownPage"), editor: editorEl,
+  page: () => {
+    if (!project.active() || project.locked() || !project.readOnly() || project.currentKind() !== "md") return null;
+    if (document.body.dataset.font === "pixel" || document.body.classList.contains("adv")) return null;
+    return { id: `${project.displayName() ?? ""}\u0000${project.current() ?? ""}`, version: project.session() };
+  },
+  image: (src, own) => {
+    const from = project.current(), s = project.session();
+    if (!from || !s) return { kind: "note", text: t("md.imageMissing", { src }) };
+    const to = resolvePageTarget(src, from, project.nodeNames());
+    if (to.kind === "url") return /^data:image\//i.test(to.url) ? { kind: "image", url: to.url } : { kind: "note", text: t("md.imageExternal"), external: to.url };   // 外站的图不取：黄线区没开过（CSP 也挡着）
+    if (to.kind === "missing") return { kind: "note", text: to.suggest ? t("md.imageSuggest", { src, right: to.suggest }) : t("md.imageMissing", { src }) };
+    const bytes = nodeKind(to.path) === "image" ? s.bytesOf(to.path) : null;
+    if (!bytes) return { kind: "note", text: t("md.imageNotPicture", { src }) };
+    return { kind: "image", url: own(URL.createObjectURL(new Blob([bytes as unknown as BlobPart], { type: IMAGE_MIME[nodeExt(to.path)] ?? "application/octet-stream" }))) };
+  },
+  brokenImage: (src) => t("md.imageBroken", { src }), mathError: (e) => t("md.mathError", { e }),
+  scroller: () => scroller(), lineHeight: () => paper.lineHeight(), rowTop: (offset) => paper.rowTop(offset),
+  onSwitched: () => syncBodyHeight(),
+  onFailed: (what, e) => { reportError(e, "log"); setStatus(t(what === "view" ? "md.viewFailed" : "md.mathFailed"), { error: true }); },
+});
 function syncBodyHeight(): void {
   paper.alignTop(pageBody);
   const lh = paper.lineHeight();
@@ -1653,6 +1679,7 @@ function applyAdv(): void {
   const entry = document.getElementById("edgeAdv");   // 侧栏建好之前 boot 早期也可能被调
   if (entry) { entry.hidden = !pageWritable; entry.setAttribute("aria-pressed", advOn ? "true" : "false"); }
   adv!.setActive(on);
+  lockedMd?.sync();   // 逐段 / 小窗里照原文，出来再换回成品
 }
 function setAdv(on: boolean): void {
   if (on && !pageWritable) return;
@@ -2252,6 +2279,7 @@ function applyEditorFont(id: FontId): void {
     const input = opt.querySelector("input"); if (input) input.checked = sel;
   }
   applyLcdScreen();
+  lockedMd?.sync();   // 像素屏照原文
   const relayout = (): void => { titleFitKey = ""; fitTitle(); paper.refresh(); syncBodyHeight(); };
   relayout();
   if (id !== "sans") void installFont(id).then(async (ok) => {

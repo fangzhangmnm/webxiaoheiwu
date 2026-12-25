@@ -7,6 +7,7 @@
          connect-src 放 https: 是因为模型镜像地址人能改、OneDrive 的下载 / 上传主机不固定。改这条 = 跑 test/csp-guard + boot smoke（拦截即红）。 -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' https: blob: data:; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-src 'self' https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'" />
     <meta name="asr-worker" content="./dist/asr-worker-98732f760441.js" />
+    <meta name="markdown-view" content="./dist/markdown-view-cc06232a564e.mjs" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#d8c8a8" />
     <meta name="color-scheme" content="light" />
@@ -224,6 +225,8 @@
              目录紧跟正文最后一行（user 2026-09-26「取决于父节点输入了多少行…相当于嵌入了」）；写字线画在本容器上（字和线同一层，滚动时不再相对抖）；点正文下方空白照样能写 -->
         <div class="page-body" id="pageBody">
           <textarea id="editor" writingsuggestions="false" class="body" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off"></textarea>
+          <!-- 锁着的 Markdown 页的成品（v4.0.4，src/markdown/view-host.ts）：显示它的时候正文框看不见、不占高度，里面的字还是真相 -->
+          <div id="markdownPage" class="md-page" hidden></div>
           <!-- 子节目录（v2.1.9，user 2026-09-26「父亲页面拉到最下面可以显示孩子页面的目录列表」）：正文之下、跟着纸滚；行 = 子节名 + 立项日期（v3.1.1；页名开头的日期，没有 = 不显示），点 = 跳 -->
           <nav id="childToc" class="child-toc" hidden aria-label="子节" data-i18n-aria="edge.children">
             <div class="child-toc-head" data-i18n="edge.children">子节</div>
@@ -719,6 +722,6 @@
     <wp-reference-window id="referenceWindow" no-cloud></wp-reference-window>
     <input type="file" id="referenceFileInput" accept="image/*,text/plain,.txt,.md" multiple hidden />
 
-    <script type="module" src="./dist/xiaoheiwu-2a1adb96e566.mjs"></script>
+    <script type="module" src="./dist/xiaoheiwu-08a9ccb10548.mjs"></script>
   </body>
 </html>

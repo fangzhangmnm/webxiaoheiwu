@@ -49,5 +49,8 @@ describe("assets", () => {
     const w = html.match(/<meta name="asr-worker" content="\.\/dist\/(asr-worker-[a-z0-9-]+\.js)"/);
     assert(w, "index.html has no asr-worker meta");
     if (w[1] !== "asr-worker-boot.js") assert(existsSync(join("dist", w[1])), `asr worker bundle missing: dist/${w[1]} (run scripts/build.sh)`);
+    const v = html.match(/<meta name="markdown-view" content="\.\/dist\/(markdown-view-[a-z0-9-]+\.mjs)"/);
+    assert(v, "index.html has no markdown-view meta");
+    if (v[1] !== "markdown-view-boot.mjs") assert(existsSync(join("dist", v[1])), `markdown view bundle missing: dist/${v[1]} (run scripts/build.sh)`);
   });
 });

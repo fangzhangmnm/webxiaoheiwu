@@ -15,6 +15,30 @@ const STATIC_PRECACHE = [
   "./icon-512.png",
   "./styles.css",
   "./vendor/internal-css/gallery.css",
+  // 公式（锁着的 Markdown 页，v4.0.4）：0.6 MB，断网也要看得见。排版那个包（CodeMirror）带内容 hash，在下面跟主包一起抠
+  "./vendor/katex/katex.min.js",
+  "./vendor/katex/katex.min.css",
+  "./vendor/katex/fonts/KaTeX_AMS-Regular.woff2",
+  "./vendor/katex/fonts/KaTeX_Caligraphic-Bold.woff2",
+  "./vendor/katex/fonts/KaTeX_Caligraphic-Regular.woff2",
+  "./vendor/katex/fonts/KaTeX_Fraktur-Bold.woff2",
+  "./vendor/katex/fonts/KaTeX_Fraktur-Regular.woff2",
+  "./vendor/katex/fonts/KaTeX_Main-Bold.woff2",
+  "./vendor/katex/fonts/KaTeX_Main-BoldItalic.woff2",
+  "./vendor/katex/fonts/KaTeX_Main-Italic.woff2",
+  "./vendor/katex/fonts/KaTeX_Main-Regular.woff2",
+  "./vendor/katex/fonts/KaTeX_Math-BoldItalic.woff2",
+  "./vendor/katex/fonts/KaTeX_Math-Italic.woff2",
+  "./vendor/katex/fonts/KaTeX_SansSerif-Bold.woff2",
+  "./vendor/katex/fonts/KaTeX_SansSerif-Italic.woff2",
+  "./vendor/katex/fonts/KaTeX_SansSerif-Regular.woff2",
+  "./vendor/katex/fonts/KaTeX_Script-Regular.woff2",
+  "./vendor/katex/fonts/KaTeX_Size1-Regular.woff2",
+  "./vendor/katex/fonts/KaTeX_Size2-Regular.woff2",
+  "./vendor/katex/fonts/KaTeX_Size3-Regular.woff2",
+  "./vendor/katex/fonts/KaTeX_Size4-Regular.woff2",
+  "./vendor/katex/fonts/KaTeX_Typewriter-Regular.woff2",
+  "./vendor/zip-js/zip-full.min.js",   // 开书、存书都要它（v4.0.4 补）：以前靠联网开过一次书才进缓存，刚更新完就断网时一本书都打不开
   "./vendor/msal/msal-browser.min.js",
   "./vendor/my-rime/worker-guard.js",
   "./vendor/my-rime/worker.js",
@@ -63,16 +87,18 @@ async function getCurrentBundleUrl() {
   if (!m) throw new Error("install: entry ./dist/xiaoheiwu-*.mjs not found in index.html");
   // ASR worker（<meta name="asr-worker">，同为 content-hash）：随壳预缓存，模型包另住 Cache "pwa-models"（本 SW 不碰）
   const w = html.match(/<meta name="asr-worker" content="(\.\/dist\/asr-worker-[a-z0-9-]+\.js)"/i);
-  return { html, bundleUrl: m[1], workerUrl: w ? w[1] : null };
+  // Markdown 的成品（<meta name="markdown-view">，同为 content-hash）：用到才取，但随壳预缓存，断网打开锁着的 Markdown 页也有
+  const v = html.match(/<meta name="markdown-view" content="(\.\/dist\/markdown-view-[a-z0-9-]+\.mjs)"/i);
+  return { html, bundleUrl: m[1], workerUrl: w ? w[1] : null, viewUrl: v ? v[1] : null };
 }
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
-    const { bundleUrl, workerUrl } = await getCurrentBundleUrl();
+    const { bundleUrl, workerUrl, viewUrl } = await getCurrentBundleUrl();
     const bundleHash = bundleUrl.match(/xiaoheiwu-([a-z0-9-]+)\.mjs/i)?.[1] || "boot";
     CACHE_NAME = `${OWN_PREFIX}${bundleHash}`;
     const cache = await caches.open(CACHE_NAME);
-    const urls = [...STATIC_PRECACHE, bundleUrl, ...(workerUrl ? [workerUrl] : [])];   // .map 不预缓存（审计 L27）
+    const urls = [...STATIC_PRECACHE, bundleUrl, ...(workerUrl ? [workerUrl] : []), ...(viewUrl ? [viewUrl] : [])];   // .map 不预缓存（审计 L27）
     await Promise.all(urls.map((u) =>
       fetch(u, { cache: "no-store" })
         .then((r) => (r.ok ? cache.put(u, r) : null))

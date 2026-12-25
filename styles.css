@@ -2283,3 +2283,75 @@ body.adv .adv-corner:not(:has(> .menu-button:not([hidden]))) { display: none; } 
 /* 设置里小节内再折一层（v3.0.5：逐段 → 说话人识别 → 识别规则） */
 .settings-subdetails { margin: 4px 0 8px 26px; }
 .settings-subdetails > summary { cursor: pointer; font-size: 13px; color: var(--ink-soft); padding: 4px 0; }
+
+/* ═══ 锁着的 Markdown 页的成品（v4.0.4，src/markdown/view.ts；工单 markdown-epoch 第 5 刀）═══
+   正文框和成品是同一页的两种显示：body.md-finished = 显示成品，正文框不占高度、看不见（宽度留着，稿纸的几何量它）；body.md-pending = 成品还在来的路上，
+   原文先不露（多半不到 0.1 秒，免得闪一下），0.4 秒还没到就露出来。
+   行高、字号、字体都用正文的，解锁前后每一行尽量在原处；只有标题、代码块的头尾、盒子（公式块、表格、图）有自己的高度。
+   竖向的间隔一律用 padding 不用 margin：CodeMirror 按盒子量高度，margin 量不到。写字线这一刀不画（线按整行平铺，对不上变了高度的行；第 13 刀定）。 */
+body.md-finished #editor { height: 0 !important; min-height: 0; visibility: hidden; pointer-events: none; }
+body.md-pending #editor { animation: md-pending 0.4s step-end; }
+@keyframes md-pending { from, 99% { visibility: hidden; } to { visibility: visible; } }
+body.md-finished .page-body { background-image: none; }
+.md-page { flex: none; min-width: 0; font-family: var(--font-editor); font-size: var(--editor-font); line-height: var(--editor-lh); color: var(--ink-soft); }
+.md-page[hidden] { display: none; }
+#markdownPage .cm-editor { outline: none; }
+#markdownPage .cm-scroller { overflow: visible; font-family: inherit; line-height: inherit; }   /* 滚的是整张纸（.surface） */
+#markdownPage .cm-content { padding: 0; outline: none; cursor: auto; width: 100%; min-width: 0; }   /* 不许被长公式、宽表格撑宽：它们在自己的框里横着滚 */
+#markdownPage .cm-line { position: relative; padding: 0; min-height: var(--editor-lh); }
+#markdownPage .md-gap { min-height: calc(var(--editor-lh) / 2); line-height: calc(var(--editor-lh) / 2); }   /* 挨着标题、公式块、表格、代码块、分隔线的空行：半行。普通段落之间的空行还是整行 */
+#markdownPage ::selection { background: rgba(160, 88, 38, 0.22); }
+.md-page .md-strong { font-weight: 700; color: var(--ink); }
+.md-page .md-em { font-style: italic; }
+.md-page .md-strike { text-decoration: line-through; }
+.md-page .md-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace, var(--font-editor); font-size: 0.88em; padding: 0.1em 0.3em; border-radius: 4px; background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.md-page .md-link { color: var(--accent-strong); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+.md-page .md-link.is-inert { text-decoration-style: dotted; }   /* 指到书里别的页、本机文件的：样子是链接，点不动 */
+:root[data-theme="night"] .md-page .md-link { color: var(--accent); }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] .md-page .md-link { color: var(--accent); } }
+#markdownPage .md-heading { color: var(--ink); font-weight: 700; line-height: 1.45; padding: 0.35em 0 0.15em; }
+.md-page .md-h1 { font-size: 1.5em; }
+.md-page .md-h2 { font-size: 1.3em; }
+.md-page .md-h3 { font-size: 1.14em; }
+.md-page .md-h5, .md-page .md-h6 { font-size: 0.94em; }
+.md-page .md-aside, .md-page .md-raw { color: var(--ink-muted); }   /* HTML、注释、链接定义、写错的公式：照原文 */
+/* 引用的竖线、列表的记号：画在行的左边让出来的空里 */
+.md-prefix { position: absolute; top: 0; bottom: 0; pointer-events: none; user-select: none; -webkit-user-select: none; font-size: var(--editor-font); font-weight: 400; }
+.md-bar { position: absolute; top: 0; bottom: 0; width: 3px; background: var(--line-strong); }
+.md-marker { position: absolute; top: 0; padding-right: 0.4em; text-align: right; white-space: nowrap; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+#markdownPage .md-heading .md-marker { padding-top: 0.35em; }
+.md-check { display: inline-block; position: relative; width: 0.9em; height: 0.9em; vertical-align: -0.1em; border: 1.5px solid var(--ink-muted); border-radius: 3px; }
+.md-check.is-done { background: var(--accent); border-color: var(--accent); }
+.md-check.is-done::after { content: ""; position: absolute; left: 50%; top: 44%; width: 28%; height: 58%; border: solid var(--bg-1); border-width: 0 2px 2px 0; transform: translate(-50%, -50%) rotate(45deg); }
+/* 代码块：围栏那两行只剩一条窄边，头上写语言 */
+#markdownPage .md-codeblock { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace, var(--font-editor); font-size: calc(var(--editor-font) * 0.82); line-height: 1.6; min-height: 1.6em; padding: 0 0.8em; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+#markdownPage .md-codeblock.is-open, #markdownPage .md-codeblock.is-close { font-size: 11px; line-height: 14px; min-height: 14px; }
+#markdownPage .md-codeblock.is-first { border-radius: 8px 8px 0 0; }
+#markdownPage .md-codeblock.is-last { border-radius: 0 0 8px 8px; }
+#markdownPage .md-codeblock.is-first.is-last { border-radius: 8px; }
+.md-lang { font-family: var(--font-ui); color: var(--ink-muted); }
+#markdownPage .md-codeblock.is-open:has(.md-lang) { line-height: 22px; text-align: right; }
+#markdownPage .md-rule { line-height: 0; min-height: 0; }
+.md-rule-line { display: inline-block; width: 100%; height: calc(var(--editor-lh) * 0.6); vertical-align: top; background: linear-gradient(var(--line-strong), var(--line-strong)) center / 100% 1px no-repeat; }
+/* 公式：KaTeX 自己的字；太长的公式块横着滚 */
+.md-page .katex { font-size: 1.12em; color: var(--ink); }
+.md-page .katex-display { margin: 0; }
+.md-block { position: relative; }
+.md-math-block { padding: 0.45em 2px; overflow-x: auto; overflow-y: hidden; text-align: center; }
+.md-math-block.is-wrong { text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
+.md-math.is-wrong .md-raw, .md-math-block.is-wrong .md-raw { text-decoration: underline wavy var(--danger) 1px; text-underline-offset: 0.2em; }
+.md-why { font-family: var(--font-ui); font-size: 12px; line-height: 1.5; color: var(--danger); }
+span.md-why { margin-left: 0.5em; }
+.md-keep, .md-nowrap { white-space: nowrap; }   /* 公式和紧挨着的标点不拆开；公式自己里面照样能折 */
+.md-keep .md-math { white-space: normal; }
+/* 图：宽不过纸；画不出来的写明为什么 */
+.md-image img { display: inline-block; max-width: 100%; max-height: 80vh; height: auto; vertical-align: bottom; border-radius: 4px; }
+#markdownPage .md-picture { line-height: 0; padding: 0.4em 0; text-align: center; }
+.md-image.is-block { display: inline-block; max-width: 100%; vertical-align: top; }
+.md-image-note { display: inline-flex; flex-direction: column; max-width: 100%; box-sizing: border-box; padding: 6px 10px; border: 1px dashed var(--line-strong); border-radius: 8px; font-family: var(--font-ui); font-size: 13px; line-height: 1.5; text-align: left; color: var(--ink-muted); overflow-wrap: anywhere; vertical-align: middle; }
+.md-image-alt { color: var(--ink-soft); }
+/* 表格：宽了横着滚 */
+.md-table { padding: 0.4em 0; overflow-x: auto; }
+.md-table table { border-collapse: collapse; font-size: 0.9em; line-height: 1.5; }
+.md-table th, .md-table td { padding: 0.25em 0.7em; border: 1px solid var(--line); text-align: left; vertical-align: top; min-width: 3em; }
+.md-table th { font-weight: 700; color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }

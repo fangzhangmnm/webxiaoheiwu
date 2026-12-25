@@ -70,6 +70,19 @@ sed -i -E "s|<meta name=\"asr-worker\" content=\"\./dist/asr-worker-[a-z0-9-]+\.
 grep -q "asr-worker-$WHASH.js" index.html || { echo "[build] ✗ index.html asr-worker meta not updated" >&2; exit 1; }
 echo "[build] $WOUT ($(stat -c%s "$WOUT") bytes)"
 
+# 0.95 Markdown 的成品（第三入口：src/markdown/view.ts + CodeMirror 6；锁着的 Markdown 页才取，URL 经 index.html <meta name="markdown-view"> 交给主 bundle）
+VIEW_TMP="$OUT_DIR/markdown-view-tmp.mjs"
+"$ESBUILD" ./src/markdown/view.ts --bundle --format=esm --target=es2020 --minify --sourcemap=linked --tree-shaking=true --outfile="$VIEW_TMP"
+VHASH=$(sha256sum "$VIEW_TMP" | awk '{print substr($1, 1, 12)}')
+VOUT="$OUT_DIR/markdown-view-$VHASH.mjs"
+mv "$VIEW_TMP" "$VOUT"; mv "$VIEW_TMP.map" "$VOUT.map"
+sed -i "s|sourceMappingURL=$(basename "$VIEW_TMP").map|sourceMappingURL=markdown-view-$VHASH.mjs.map|" "$VOUT"
+find "$OUT_DIR" -maxdepth 1 -name 'markdown-view-*.mjs' -not -name "markdown-view-$VHASH.mjs" -delete
+find "$OUT_DIR" -maxdepth 1 -name 'markdown-view-*.mjs.map' -not -name "markdown-view-$VHASH.mjs.map" -delete
+sed -i -E "s|<meta name=\"markdown-view\" content=\"\./dist/markdown-view-[a-z0-9-]+\.mjs\" />|<meta name=\"markdown-view\" content=\"./dist/markdown-view-$VHASH.mjs\" />|" index.html
+grep -q "markdown-view-$VHASH.mjs" index.html || { echo "[build] ✗ index.html markdown-view meta not updated" >&2; exit 1; }
+echo "[build] $VOUT ($(stat -c%s "$VOUT") bytes)"
+
 TMP_OUT="$OUT_DIR/xiaoheiwu-tmp.mjs"
 
 # 1. esbuild bundle

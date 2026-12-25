@@ -612,6 +612,38 @@ export declare const S: {
         readonly zh: "已断开「{name}」指向这页的边";
         readonly en: "Unlinked “{name}” from this page";
     };
+    readonly "md.mathError": {
+        readonly zh: "公式有错：{e}";
+        readonly en: "Formula error: {e}";
+    };
+    readonly "md.imageMissing": {
+        readonly zh: "书里没有这张图：{src}";
+        readonly en: "Not in this book: {src}";
+    };
+    readonly "md.imageSuggest": {
+        readonly zh: "书里没有这张图：{src}。有一张同名的，在这一页里要写成 {right}";
+        readonly en: "Not in this book: {src}. There is one with the same name; from this page write {right}";
+    };
+    readonly "md.imageNotPicture": {
+        readonly zh: "这一页不是图片：{src}";
+        readonly en: "This page is not an image: {src}";
+    };
+    readonly "md.imageExternal": {
+        readonly zh: "外站的图，不自动取";
+        readonly en: "Image on another site, not fetched";
+    };
+    readonly "md.imageBroken": {
+        readonly zh: "这张图打不开：{src}";
+        readonly en: "Cannot open this image: {src}";
+    };
+    readonly "md.viewFailed": {
+        readonly zh: "Markdown 的排版没取到，先照原文显示";
+        readonly en: "Could not load the Markdown view; showing the source";
+    };
+    readonly "md.mathFailed": {
+        readonly zh: "公式的排版没取到，公式先照原文显示";
+        readonly en: "Could not load the formula renderer; showing formulas as source";
+    };
     readonly "img.pickTitle": {
         readonly zh: "加图片页";
         readonly en: "Add image pages";
