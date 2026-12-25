@@ -3,6 +3,8 @@
 > GPT-6（小版本、变体未知）· Codex · 2026-12-24 美东。依据仓主当天的 wxhw 键盘讨论，核对 wxhw main 135223b、MoonSinger main fcb5f197。
 >
 > 给 Claude 的设计稿。仓主另行派工。先做公式，中文选字一起设计、留待后做。下文标「试案」的细节由 GPT-6 提出，可在真机上推翻。
+>
+> 当日续，施工请看[内置键盘工单](workorders/keyboard.md)，含与 Markdown 纪元并行的边界和接入条件。
 
 ## 已经定到哪
 
