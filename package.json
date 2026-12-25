@@ -2,7 +2,7 @@
   "name": "webxiaoheiwu",
   "private": true,
   "type": "module",
-  "comment": "依赖全 vendor：@internal/store + @internal/encryption 走 file:vendor-pkgs/*.tgz（tgz 物理在仓，断网可装；升级=库仓 scripts/pull-package.sh）。esbuild 把它们打进 dist bundle，部署零 node_modules。devDependencies 只供开发期（tsc --noEmit 类型门 + 借 WeebPaint 的 playwright 跑 boot smoke）。",
+  "comment": "依赖全 vendor：@internal/store + @internal/encryption 走 file:vendor-pkgs/*.tgz（tgz 物理在仓，断网可装；升级=库仓 scripts/pull-package.sh）。@lezer/*（MIT，Markdown 解析）同一条路：npm pack 出来的原包，一个字节没改，升级=npm pack 新版换掉 tgz、改这里、重装。esbuild 把它们打进 dist bundle，部署零 node_modules。devDependencies 只供开发期（tsc --noEmit 类型门 + 借 WeebPaint 的 playwright 跑 boot smoke）。",
   "scripts": {
     "test": "node test/run.mjs",
     "build": "bash scripts/build.sh",
@@ -25,6 +25,9 @@
     "@internal/encryption": "file:./vendor-pkgs/internal-encryption-0.2.2.tgz",
     "@internal/gallery": "file:./vendor-pkgs/internal-gallery-0.8.10.tgz",
     "@internal/workbench-elements": "file:./vendor-pkgs/internal-workbench-elements-0.1.3.tgz",
-    "@internal/reference-window": "file:./vendor-pkgs/internal-reference-window-0.5.0.tgz"
+    "@internal/reference-window": "file:./vendor-pkgs/internal-reference-window-0.5.0.tgz",
+    "@lezer/common": "file:./vendor-pkgs/lezer-common-1.5.7.tgz",
+    "@lezer/highlight": "file:./vendor-pkgs/lezer-highlight-1.2.5.tgz",
+    "@lezer/markdown": "file:./vendor-pkgs/lezer-markdown-1.8.3.tgz"
   }
 }
