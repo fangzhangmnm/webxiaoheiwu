@@ -12,12 +12,14 @@ export interface Cell extends Range {
     spans: Span[];
 }
 export type Box = 
-/** 公式。tex = 去掉定界符和行首前缀的 LaTeX；display = 用独立公式的大样式；block = 独占整行（可以跨几行）。 */
+/** 公式。tex = 去掉定界符和行首前缀的 LaTeX；display = 用独立公式的大样式；block = 独占整行（可以跨几行）。
+ *  body = 定界符里面的字在原文里是哪几段，一行一段。tex 是拿来画的：去了两头的空白，格子里的 \| 已经变成 |。写回去走 math-source.ts。 */
 {
     type: "math";
     tex: string;
     display: boolean;
     block: boolean;
+    body: Range[];
 }
 /** 图。src 照原文（去掉了尖括号和转义），指向书里的图片页还是网址由后端认；block = 这一行只有这张图。 */
  | {

@@ -1,4 +1,4 @@
-import { type Range } from "./parse.ts";
+import { type Item, type Range } from "./parse.ts";
 /** 光标。row = 在哪一层（那一层内容的起点）；at = 插在原文第几个字前面。
  *  两个都要：x^2 的末尾，在上标里和在外面是同一个 at。 */
 export interface Caret {
@@ -85,6 +85,10 @@ export interface Step {
 }
 /** 左右键依次停的每一处。先下标后上标，和原文写的先后无关。 */
 export declare function stops(tex: string): Caret[];
+/** 挂在左边那个字上的标。 */
+export declare const attached: (item: Item | undefined) => item is Item;
+/** {}_c 的 {} 是删掉底字留下的空位。 */
+export declare const lostBase: (d: Draft, item: Item | undefined) => boolean;
 /** 该写进稿子的那一份：没填的空位都不算。 */
 export declare const texOf: (state: Draft) => string;
 /** 打开一条公式（不带定界符的 LaTeX）。读不准 = null：用原文改。 */

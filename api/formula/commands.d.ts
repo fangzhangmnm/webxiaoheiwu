@@ -11,6 +11,8 @@ export declare const LENGTHS: ReadonlySet<string>;
 /** 会改变后面怎么读的（定义新命令、改括号、按字符读），看不准就不接手，整条公式退回原文编辑。 */
 export declare const UNSUPPORTED: ReadonlySet<string>;
 export declare function canCarryScripts(text: string): boolean;
+/** 管着后面所有字的，或者把一层劈开的：不能单独包进一层里。 */
+export declare function startsMode(text: string): boolean;
 /** 不要参数的：\alpha、\sum、\to、\quad。\log{n} 的 {n} 不归它。 */
 export declare const SYMBOLS: ReadonlySet<string>;
 export declare const known: (name: string) => boolean;
