@@ -7,6 +7,10 @@
 //     · 公式块和表格把自己占的几行整个换成一块；别的盒子都在行内。
 //     · 引用的竖线、圆点、编号画在每一行左边让出来的空里（.md-prefix），不占字的位置。
 //     · 画不了的照原文露出来：写错的公式、找不到的图、HTML、链接定义。
+//   上下对行（v4.0.5，第 13 刀）：只有一条规则——每一块里面照自己的高度排，外框补到整数行，于是字的基线始终在稿纸的格子上。纸上画没画线，这里不知道也不问。
+//     · 正文、标题、代码、行内的公式：样式管（styles.css「上下对行」一节，.md-rows）。DOM 两种排法都一样，只差这个 class。
+//     · 公式块、表格、图：高度要画出来才知道，由下面的 Rows 量了再补；开着 ResizeObserver，图到了、横滚动条出来了、纸变窄了都重新补，而且赶在上屏之前。
+//     · 关着 = 各按自己的高度排，Rows 不建。
 //   滚动不归它：滚的是外面那张纸，CodeMirror 自己认得出外面的滚动容器，只画看得见的那一截。
 import { EditorState, type Range as Placed } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, keymap } from "@codemirror/view";
@@ -26,6 +30,8 @@ export interface ViewDeps {
   /** 公式写错了：KaTeX 的说明 → 给人看的一句。 */
   mathError(why: string): string;
 }
+/** 排版照着的尺寸（CSS px）。rows = 上下对行开着：字的基线和写字线在一行里的位置；null = 各块按自己的高度排。 */
+export interface Layout { lineHeight: number; font: number; rows: { base: number; rule: number } | null }
 export interface FinishedPage {
   /** 视口里这条水平线上是原文的第几个字。 */
   offsetAt(clientY: number): number;
@@ -100,13 +106,113 @@ function prefix(line: Line, check: boolean | null): HTMLElement {
   return root;
 }
 
+// ── 上下对行 ──
+
+/** 公式里每一块（KaTeX 的 .base）自己报的高和深，单位 = 公式的一个字。 */
+const strutsOf = (root: Element): { above: number; below: number; node: HTMLElement }[] => [...root.querySelectorAll<HTMLElement>(".katex-html .strut")].map((node) => {
+  const height = parseFloat(node.style.height) || 0, below = -(parseFloat(node.style.verticalAlign) || 0);
+  return { above: height - below, below, node };
+});
+/** 公式的字比正文大一点（styles.css .md-page .katex）。 */
+const MATH_SCALE = 1.12;
+/** 离写字线多近算贴在一起（px）。 */
+const TOUCHING = 5;
+
+interface Held { frame: HTMLElement; place(inner: HTMLElement): Fitted; now?: Fitted }
+interface Fitted { rows: number; top: number }
+/** 把一块装进整数行高的外框里。量和写都排进 CodeMirror 自己的量尺周期（同一帧、上屏之前，先全量完再写）；ResizeObserver 只报信（图到了、字体到了、纸宽变了），不在通知里改版面。 */
+class Rows {
+  readonly line: number;
+  private readonly base: number;
+  private readonly rule: number;
+  private readonly font: number;
+  private readonly places = new Map<Element, Held>();
+  private readonly due = new Set<Element>();
+  private readonly watch: ResizeObserver;
+  private view: EditorView | null = null;
+  constructor({ lineHeight, font }: Layout, { base, rule }: NonNullable<Layout["rows"]>) {
+    this.line = lineHeight; this.base = base; this.rule = rule; this.font = font;
+    this.watch = new ResizeObserver((entries) => { for (const { target } of entries) this.due.add(target); this.ask(); });
+  }
+  /** 成品建好了（在这之前画出来的几块先记着）。 */
+  attach(view: EditorView): void { this.view = view; this.ask(); }
+  private ask(): void { if (this.due.size) this.view?.requestMeasure(this.request); }
+  private readonly request = {
+    key: this,
+    read: (view: EditorView): (() => void)[] => {
+      const writes: (() => void)[] = [];
+      if (!view.dom.isConnected) return writes;
+      for (const inner of this.due) {
+        const it = this.places.get(inner);
+        if (!it) continue;
+        if (!inner.isConnected) { this.watch.unobserve(inner); this.places.delete(inner); continue; }   // 滚出去、被 CodeMirror 收掉了
+        const next = it.place(inner as HTMLElement), { now } = it;
+        if (now && now.rows === next.rows && now.top === next.top) continue;
+        writes.push(() => { it.now = next; it.frame.style.height = `${next.rows * this.line}px`; (inner as HTMLElement).style.top = `${next.top}px`; });
+      }
+      this.due.clear();
+      return writes;
+    },
+    write: (writes: (() => void)[], view: EditorView): void => {
+      if (!writes.length) return;
+      for (const write of writes) write();
+      view.requestMeasure({ read: () => undefined });   // 高度变了：让它这一帧里再量一遍
+    },
+  };
+  private hold(frame: HTMLElement, inner: HTMLElement, rows: number, place: Held["place"]): void {
+    frame.style.height = `${rows * this.line}px`;   // 先给一个估的，量到了再改
+    this.places.set(inner, { frame, place }); this.due.add(inner); this.watch.observe(inner); this.ask();
+  }
+  private fit(height: number): number { return Math.max(1, Math.ceil((height - 0.5) / this.line)); }
+  /** 图：放在正中间。 */
+  picture(frame: HTMLElement, inner: HTMLElement): void {
+    this.hold(frame, inner, 1, () => { const h = inner.offsetHeight, rows = this.fit(h); return { rows, top: (rows * this.line - h) / 2 }; });
+  }
+  /** 表格：横的框线正好落在写字线的位置上，所以整张从上一行的写字线开始；里面的行高、字往下让的那一截由样式管。 */
+  table(frame: HTMLElement, inner: HTMLElement, lines: number): void {
+    const top = this.rule - this.line;
+    this.hold(frame, inner, lines, () => ({ rows: this.fit(top + inner.offsetHeight), top }));
+  }
+  /** 公式块：高出一行的，在补出来的余量里上下挪，让分数线、等号离写字线远一点；一行放得下的，基线和正文的字对齐。 */
+  math(frame: HTMLElement, inner: HTMLElement): void {
+    const struts = strutsOf(inner), em = this.font * MATH_SCALE;
+    if (!struts.length) { this.hold(frame, inner, 1, () => ({ rows: this.fit(inner.offsetHeight), top: 0 })); return; }   // 露着原文的（写错了、KaTeX 没取到）：本来就是整行的字
+    const above = Math.max(...struts.map((s) => s.above)) * em, below = Math.max(...struts.map((s) => s.below)) * em, ink = above + below;
+    const rowsFor = (bar: number): number => Math.max(1, Math.ceil((ink + bar - 1) / this.line));
+    this.hold(frame, inner, rowsFor(0), () => {
+      const bar = inner.offsetHeight - inner.clientHeight, rows = rowsFor(bar), free = rows * this.line - ink - bar;   // bar = 公式太长时底下那条横滚动条
+      const box = inner.getBoundingClientRect().top, first = struts[0]!, baseline = first.node.getBoundingClientRect().bottom - first.below * em - box;
+      if (rows === 1) return { rows, top: this.base - baseline };
+      const marks = [...inner.querySelectorAll(".frac-line")].map((n) => n.getBoundingClientRect().bottom - box);
+      marks.push(baseline - 0.28 * em);   // 等号、减号的高度
+      let best = Infinity, shift = 0;
+      for (let s = 0; s <= Math.max(0, free); s += 0.5) {   // s = 公式上沿离外框上沿
+        const top = s - (baseline - above);
+        let cost = Math.abs(s - free / 2) * 0.12;
+        for (const y of marks) for (let r = 0; r < rows; r++) cost += Math.max(0, TOUCHING - Math.abs(top + y - (r * this.line + this.rule)));
+        if (cost < best) { best = cost; shift = top; }
+      }
+      return { rows, top: shift };
+    });
+  }
+  destroy(): void { this.watch.disconnect(); this.places.clear(); this.due.clear(); }
+}
+
 // ── 盒子 ──
 
-interface Ink { source: string; math: MathEngine | null; deps: ViewDeps; settled(): void }
+interface Ink { source: string; math: MathEngine | null; deps: ViewDeps; rows: Rows | null; settled(): void }
 
+/** 上下对行时每一块（KaTeX 的 .base）旁边垫一个零宽的占位，由它撑行（整像素，样式按 --above / --below 算占几行），公式自己不撑：em 折成像素有零头，几块一叠行就对不上格子了。 */
+function giveRoom(node: HTMLElement): void {
+  for (const { above, below, node: strut } of strutsOf(node)) {
+    const piece = strut.parentElement!, box = el("span", "md-nowrap md-piece");
+    box.style.setProperty("--above", `${above}em`); box.style.setProperty("--below", `${below}em`);
+    piece.replaceWith(box); box.append(el("span", "md-room"), piece);
+  }
+}
 /** 行内公式的头尾两块各垫一个零宽的词连接符，和那一块包成不可折的一段：外面紧挨着的标点才拆不开（见 keepTogether）；公式中间照样能折。 */
 function sealEnds(node: HTMLElement): void {
-  const pieces = [...node.querySelectorAll<HTMLElement>(".katex-html > .base")], joiner = "\u2060";
+  const pieces = [...node.querySelectorAll<HTMLElement>(".katex-html > .md-piece, .katex-html > .base")], joiner = "\u2060";
   const seal = (piece: HTMLElement | undefined, side: "before" | "after"): void => {
     if (!piece) return;
     const box = el("span", "md-nowrap");
@@ -121,7 +227,10 @@ function mathNode(ink: Ink, span: Span, box: Extract<Box, { type: "math" }>): HT
   try {
     // strict 关掉 = 公式里写中文不算错；trust 关掉 = \href、\includegraphics 这类不生效
     ink.math.render(box.tex, node, { displayMode: box.display, throwOnError: true, strict: false, trust: false, maxSize: 40, maxExpand: 1000 });
-    if (!box.block) sealEnds(node);
+    if (!box.block) {
+      if (ink.rows) giveRoom(node);
+      sealEnds(node);
+    }
   } catch (e) {
     node.classList.add("is-wrong");
     node.replaceChildren(raw(), el(box.block ? "div" : "span", "md-why", ink.deps.mathError((e instanceof Error ? e.message : String(e)).replace(/^KaTeX parse error:\s*/, ""))));
@@ -129,13 +238,14 @@ function mathNode(ink: Ink, span: Span, box: Extract<Box, { type: "math" }>): HT
   return node;
 }
 function imageNode(ink: Ink, box: Extract<Box, { type: "image" }>): HTMLElement {
-  const found = ink.deps.image(box.src), root = el("span", box.block ? "md-image is-block" : "md-image");
+  const found = ink.deps.image(box.src), root = el("span", box.block ? "md-image is-block" : "md-image"), inner = ink.rows ? el("span", "md-image-inner") : root;
+  if (ink.rows) { root.append(inner); ink.rows.picture(root, inner); }
   const note = (text: string, external?: string): void => {
     const card = el("span", "md-image-note");
     if (box.alt) card.append(el("span", "md-image-alt", box.alt));
     card.append(el("span", "md-image-why", text));
     if (external) card.append(link(external, external));
-    root.replaceChildren(card);
+    inner.replaceChildren(card);
   };
   if (found.kind === "note") { note(found.text, found.external); return root; }
   const img = el("img");
@@ -143,7 +253,7 @@ function imageNode(ink: Ink, box: Extract<Box, { type: "image" }>): HTMLElement 
   img.onload = () => ink.settled();
   img.onerror = () => { note(ink.deps.brokenImage(box.src)); ink.settled(); };
   img.src = found.url;
-  root.append(img);
+  inner.append(img);
   return root;
 }
 function link(href: string, text = ""): HTMLElement {
@@ -188,8 +298,9 @@ function tableNode(ink: Ink, box: Extract<Box, { type: "table" }>): HTMLElement 
     for (let i = 0; i < columns; i++) {
       const node = el(tag), align = box.align[i], cell = cells[i];
       if (align) node.style.textAlign = align;
-      if (cell) node.append(inline(ink, cell));
-      tr.append(node);
+      const row = el("div", "md-cell"), text = el("span", "md-cell-text");
+      if (cell) text.append(inline(ink, cell));
+      row.append(text); node.append(row); tr.append(node);
     }
     return tr;
   };
@@ -214,7 +325,7 @@ function keepTogether(source: string, s: Span): Placed<Decoration>[] {
   return from < s.from || to > s.to ? [Decoration.mark({ class: "md-keep", inclusive: true }).range(from, to)] : [];
 }
 
-function decorate(ink: Ink, { lines, spans }: Compiled, lineHeight: number): Placed<Decoration>[] {
+function decorate(ink: Ink, { lines, spans }: Compiled, { lineHeight }: Layout): Placed<Decoration>[] {
   const { source } = ink;
   const out: Placed<Decoration>[] = [];
   let next = 0;   // 下一个还没画的 span
@@ -229,12 +340,14 @@ function decorate(ink: Ink, { lines, spans }: Compiled, lineHeight: number): Pla
     if (block) {
       const { box } = block;
       while (l + 1 < lines.length && lines[l + 1]!.from <= block.to) l++;
-      const end = lines[l]!.to, guess = box.type === "table" ? (box.rows.length + 1) * lineHeight * 1.1 : lineHeight * 2.4;
+      const end = lines[l]!.to, guess = box.type === "table" ? (box.rows.length + 1) * lineHeight * (ink.rows ? 1 : 1.1) : lineHeight * (ink.rows ? 2 : 2.4);
       while (next < spans.length && spans[next]!.from <= end) next++;
       out.push(Decoration.replace({ block: true, widget: new Drawn(() => {
         const root = el("div", "md-block"), indent = indentOf(line);
         if (indent) { root.style.marginLeft = ems(indent); root.append(prefix(line, null)); }
-        root.append(box.type === "table" ? tableNode(ink, box) : mathNode(ink, block, box as Extract<Box, { type: "math" }>));
+        const inner = box.type === "table" ? tableNode(ink, box) : mathNode(ink, block, box as Extract<Box, { type: "math" }>);
+        root.append(inner);
+        if (box.type === "table") ink.rows?.table(root, inner, box.rows.length + 1); else ink.rows?.math(root, inner);
         return root;
       }, guess) }).range(line.from, end));
       continue;
@@ -261,6 +374,7 @@ function decorate(ink: Ink, { lines, spans }: Compiled, lineHeight: number): Pla
     if (classes.length || indent) out.push(Decoration.line({ ...(classes.length ? { class: classes.join(" ") } : {}), attributes }).range(line.from));
     if (indent) out.push(Decoration.widget({ side: -1, widget: new Drawn(() => prefix(line, check?.kind === "box" && check.box.type === "check" ? check.box.done : null)) }).range(line.from));
 
+    if ((role.type === "heading" || (role.type === "code" && role.part === "body")) && line.to > line.from) out.push(Decoration.mark({ class: "md-text" }).range(line.from, line.to));   // 字号、字体和正文不一样的行：字单独包一层，上下对行时行还是正文的行
     for (const s of mine) {
       if (s === check) { out.push(GONE.range(s.from, source[s.to] === " " ? s.to + 1 : s.to)); continue; }
       if (s.kind === "hide") {
@@ -280,10 +394,12 @@ function decorate(ink: Ink, { lines, spans }: Compiled, lineHeight: number): Pla
 const hasMath = (spans: readonly Span[]): boolean => spans.some((s) => s.kind === "box" && (s.box.type === "math" || (s.box.type === "table" && [s.box.head, ...s.box.rows].some((r) => r.some((c) => hasMath(c.spans))))));
 
 /** 把一页画进 host。等公式引擎的这一下里要是用不着了（stale），什么都不画，返回 null。 */
-export async function renderFinished(host: HTMLElement, source: string, deps: ViewDeps, lineHeight: number, stale: () => boolean): Promise<FinishedPage | null> {
+export async function renderFinished(host: HTMLElement, source: string, deps: ViewDeps, layout: Layout, stale: () => boolean): Promise<FinishedPage | null> {
   const compiled = compile(source), math = hasMath(compiled.spans) ? await deps.loadMath() : null;
   if (stale()) return null;
-  const ink: Ink = { source, math, deps, settled: () => view.requestMeasure() };
+  const { lineHeight } = layout, settled = (): void => view.requestMeasure();
+  const rows = layout.rows ? new Rows(layout, layout.rows) : null, ink: Ink = { source, math, deps, rows, settled };
+  host.classList.toggle("md-rows", !!rows);
   const view: EditorView = new EditorView({
     parent: host,
     state: EditorState.create({
@@ -294,16 +410,18 @@ export async function renderFinished(host: HTMLElement, source: string, deps: Vi
         EditorView.contentAttributes.of({ tabindex: "0", "aria-readonly": "true" }),   // 能聚焦：键盘才滚得动、全选才认得是选这一页
         EditorView.lineWrapping,
         keymap.of([{ key: "Mod-a", run: selectAll }]),
-        EditorView.decorations.of(Decoration.set(decorate(ink, compiled, lineHeight), true)),
+        EditorView.decorations.of(Decoration.set(decorate(ink, compiled, layout), true)),
       ],
     }),
   });
+  rows?.attach(view);
   void document.fonts?.ready.then(() => { if (view.dom.isConnected) view.requestMeasure(); });   // 公式的字体晚到一步，高度会变
 
   const measured = (): Promise<void> => new Promise((done) => view.requestMeasure({ read: () => undefined, write: () => done() }));
-  /** 第 offset 个字那一行的上沿。coordsAtPos 给的是字的上沿，行比字高，差的那一半补回来。 */
+  /** 第 offset 个字那一行的上沿。coordsAtPos 给的是字的上沿，行比字高，差的那一半补回来；对着行的时候，落在第几行就是第几行。 */
   const lineTop = (offset: number): number => {
     const block = view.lineBlockAt(offset), glyph = offset > block.from ? view.coordsAtPos(offset, 1) : null;
+    if (glyph && rows) return view.documentTop + Math.floor(((glyph.top + glyph.bottom) / 2 - view.documentTop) / lineHeight) * lineHeight;
     return glyph ? glyph.top - Math.max(0, lineHeight - (glyph.bottom - glyph.top)) / 2 : view.documentTop + block.top;
   };
   return {
@@ -323,6 +441,6 @@ export async function renderFinished(host: HTMLElement, source: string, deps: Vi
       }
     },
     focus: (options) => view.contentDOM.focus(options),
-    destroy: () => view.destroy(),
+    destroy: () => { rows?.destroy(); view.destroy(); },
   };
 }

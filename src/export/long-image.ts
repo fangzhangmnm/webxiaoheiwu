@@ -6,7 +6,7 @@
 //       不是用户选项（user「导出只有行宽一个选项」「清晰度不用用户knob。knob不要太多」「能不能更抠，或者对小行宽更抠」）：定死 PX_PER_CHAR = 30 → 14 字 504 宽、20 字 684、28 字 924——
 //       小行宽自动更抠（字在屏上大，糊一点也清楚；28 字每个字在屏上小，反而要更多像素才不糊）；
 //     · 行距跟档走（user 2026-09-30「行间距可以和三档一起变」）：14 → 1.9、20 → 1.75、28 → 1.6；编辑器的短行 / 标准不进图。
-//   编辑器只贡献「样子」：字体 / 纸色墨色 / 写字线；不再抄它的字号档和框宽（那是每台设备的无障碍设置，抄进图 = 从 iPad 和 Win Mini 导出来的图不一样）。
+//   编辑器只贡献「样子」：字体 / 纸色墨色 / 稿纸的样子；不再抄它的字号档和框宽（那是每台设备的无障碍设置，抄进图 = 从 iPad 和 Win Mini 导出来的图不一样）。
 //   一张图 = 封面（graph.json cover 有来源页就铺高清图，没有就只印书名 + 日期）+ 各页（章节名 + 正文 + 插图页原位）；
 //   尽量一张（user 2026-09-30「长图能尽量不切图吗，三屏太难受了」）：只有超过单张上限（SINGLE_IMAGE_MAX_HEIGHT）才切，切法由调用方问过 user 再定；切只在行与行之间、章节名不落单、一张图片不拆。
 //   边距 / 页脚 / 标题字号全按「字」为单位（1.4 字边距……），随像素/字等比。
@@ -14,13 +14,14 @@
 import type { SceneOp, TextMeasurer, TextStyle } from "../image/codec.ts";
 import { statsForText } from "../doc-model.ts";
 import { layoutCoverTitle } from "./cover-title.ts";
+import { rowMarks, type PaperMarks } from "./paper-marks.ts";
 
 export interface ImageRef { blob: Blob; w: number; h: number }
 export type LongImageSection =
   | { kind: "text"; heading: string | null; text: string; /** 子节目录：正文后面空一行列出来（和编辑器里一样；图片里点不了，只是文字）。 */ toc?: { label: string }[] }
   | { kind: "image"; heading: string | null; image: ImageRef };
-/** 编辑器贡献的「样子」（app 层从 computed style 量来）：字体栈、纸色 / 墨色、写字线颜色（null = 没开）。 */
-export interface LongImageLook { family: string; paper: string; ink: string; inkSoft: string; muted: string; rule: string | null; /** 子节目录那种链接色；不给 = 墨色 */ link?: string }
+/** 编辑器贡献的「样子」（app 层从 computed style 量来）：字体栈、纸色 / 墨色、稿纸的样子。 */
+export interface LongImageLook { family: string; paper: string; ink: string; inkSoft: string; muted: string; marks: PaperMarks; /** 子节目录那种链接色；不给 = 墨色 */ link?: string }
 /** 排版引擎的输入：每行几个字 + 像素/字 + 行距倍数。charsPerLine = 设置 → 行宽（user「导出跟编辑器的行宽走啊」），其余由档推出。 */
 export interface ExportTypeset { charsPerLine: number; pxPerChar: number; lineHeightRatio: number; /** 注音带（em）：加在行距上面的那一截——汉字照旧坐在线上、离行底不变，拼音往上长（2026-09-30 萌神对齐）。缺省 0。 */ rubyBand?: number; /** 一个字占几个字号宽。不给 = 1（汉字一格 = 一个字号）；像素字体（6×8 的格子，字号 = 8）= 0.75，而且每个字都一样宽。行宽 = 每行字数 × 字号 × 这个数。 */ charEm?: number; /** 估算行数时一个西文字符算几格（汉字 = 1）。不给：charEm 给了 = 1（每个字都一样宽），没给 = 0.5。3 宽像素字体 = 4/6。 */ narrowCell?: number; /** 字号只能是这个数的整数倍（长图用；像素字体 = 8：一个字像素要落在整数个图像素上，标题、页脚的小字也一样）。不给 = 不限。 */ pxStep?: number }
 /** 像素/字定死（不是用户选项）：30 → 20 字/行 684 宽。 */
@@ -180,7 +181,7 @@ export function planLongImage(spec: LongImageSpec, m: TextMeasurer, opts: { maxS
   const textRow = (line: string, style: TextStyle, met: { asc: number; desc: number }, lh: number, align: "left" | "center", ruled: boolean, kind: RowKind = "text", baseOff?: number) =>
     rows.push({ kind, h: lh, ops: (y) => {
       const ops: SceneOp[] = [];
-      if (ruled && look.rule) ops.push({ op: "line", x1: SIDE, y1: y + ruleY + 0.5, x2: W - SIDE, y2: y + ruleY + 0.5, color: look.rule, width: ruleW });
+      if (ruled) for (const { ink, ...s } of rowMarks(look.marks.style, { x0: SIDE, x1: W - SIDE, y, height: lh, ruleY, width: ruleW, dot: Math.max(2, Math.round(F / 10)), crisp: 0.5 })) ops.push({ op: "line", ...s, color: look.marks[ink] });
       if (line !== "") ops.push({ op: "text", x: align === "center" ? Math.round(W / 2) : SIDE, y: baseOff != null ? y + baseOff : Math.round(baseline(y, lh, met)), text: line, style, align });   // 基线落整像素：像素字不糊，普通字也更实
       return ops;
     } });

@@ -1,3 +1,7 @@
+/** 稿纸的样子：无 / 横线 / 点阵 / 方格（和 ScratchPad 同四种）。方格和点阵的格子 = 一行高见方。 */
+export declare const PAPER_STYLES: readonly ["none", "lines", "dots", "squares"];
+export type PaperStyle = (typeof PAPER_STYLES)[number];
+export declare const asPaperStyle: (v: unknown) => PaperStyle;
 export interface PaperDeps {
     page: HTMLElement;
     editor: HTMLTextAreaElement;
@@ -15,6 +19,9 @@ export interface Paper {
     refresh(): void;
     /** 一行的高度（CSS px，已对齐设备像素）。 */
     lineHeight(): number;
+    /** 字的基线、写字线在一行里的位置（从这一行的上沿往下，CSS px）。 */
+    baseline(): number;
+    ruleTop(): number;
     /** 正文内容的高度（不碰正文框本身：量一个看不见的孪生框）。 */
     contentHeight(): number;
     /** 光标（selectionEnd）所在那一行的底边，相对正文框上沿（px）。光标在末尾时 = contentHeight，不用再量一次。 */

@@ -584,9 +584,33 @@ export declare const S: {
         readonly zh: "超大";
         readonly en: "Huge";
     };
-    readonly "ui.reading.ruled": {
-        readonly zh: "写字线";
-        readonly en: "Ruled lines";
+    readonly "ui.reading.paper": {
+        readonly zh: "稿纸";
+        readonly en: "Paper";
+    };
+    readonly "ui.reading.paperNone": {
+        readonly zh: "无";
+        readonly en: "Blank";
+    };
+    readonly "ui.reading.paperLines": {
+        readonly zh: "横线";
+        readonly en: "Lines";
+    };
+    readonly "ui.reading.paperDots": {
+        readonly zh: "点阵";
+        readonly en: "Dots";
+    };
+    readonly "ui.reading.paperSquares": {
+        readonly zh: "方格";
+        readonly en: "Grid";
+    };
+    readonly "ui.reading.rowAlign": {
+        readonly zh: "Markdown 成品上下对行";
+        readonly en: "Keep formatted Markdown on the lines";
+    };
+    readonly "ui.reading.rowAlignHint": {
+        readonly zh: "锁着的 Markdown 页里，标题、公式、表格、图都占整数行，字始终落在稿纸的线上。关掉 = 各按自己的高度排，更紧一点，画着线时线会从字中间过去。跟账号走。";
+        readonly en: "On a locked Markdown page, headings, formulas, tables and pictures take whole rows, so the text always sits on the paper’s lines. Off: everything keeps its own height and the page is a little tighter; if the paper has lines, they will cut through the text. Follows your account.";
     };
     readonly "ui.reading.wordCount": {
         readonly zh: "字数统计";

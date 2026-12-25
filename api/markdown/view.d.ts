@@ -20,6 +20,15 @@ export interface ViewDeps {
     /** 公式写错了：KaTeX 的说明 → 给人看的一句。 */
     mathError(why: string): string;
 }
+/** 排版照着的尺寸（CSS px）。rows = 上下对行开着：字的基线和写字线在一行里的位置；null = 各块按自己的高度排。 */
+export interface Layout {
+    lineHeight: number;
+    font: number;
+    rows: {
+        base: number;
+        rule: number;
+    } | null;
+}
 export interface FinishedPage {
     /** 视口里这条水平线上是原文的第几个字。 */
     offsetAt(clientY: number): number;
@@ -34,4 +43,4 @@ export interface FinishedPage {
     destroy(): void;
 }
 /** 把一页画进 host。等公式引擎的这一下里要是用不着了（stale），什么都不画，返回 null。 */
-export declare function renderFinished(host: HTMLElement, source: string, deps: ViewDeps, lineHeight: number, stale: () => boolean): Promise<FinishedPage | null>;
+export declare function renderFinished(host: HTMLElement, source: string, deps: ViewDeps, layout: Layout, stale: () => boolean): Promise<FinishedPage | null>;

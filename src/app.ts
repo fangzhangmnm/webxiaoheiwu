@@ -67,7 +67,7 @@ import { createInputPipeline } from "./input/pipeline.ts";
 import { createImeDock } from "./input/dock.ts";
 import type { MicKeyState } from "./input/soft-keyboard.ts";
 import { asTextField, type TextField } from "./input/field.ts";
-import { createPaper } from "./ui/paper.ts";
+import { asPaperStyle, createPaper, type PaperStyle } from "./ui/paper.ts";
 import { pixelGrid, lineWidthFor, PIXEL_LINE_DOTS, CELL_DOTS, type PixelGrid, type PixelScreen } from "./ui/pixel-layout.ts";
 import { createPixelGlyphs, type PixelGlyphs } from "./ui/pixel-glyphs.ts";
 import { createLcd } from "./ui/lcd.ts";
@@ -585,7 +585,7 @@ if (typeof ResizeObserver === "function") {
     });
   }).observe(editorEl);
 }
-const paper = createPaper({ page: pageEl, editor: editorEl, dockHeight: dockHeightNow, onChanged: () => syncBodyHeight(), beforeMeasure: layoutPixelGrid, lineHeightOverride: () => pixelNow?.lineCss ?? null });
+const paper = createPaper({ page: pageEl, editor: editorEl, dockHeight: dockHeightNow, onChanged: () => { syncBodyHeight(); lockedMd?.sync(); }, beforeMeasure: layoutPixelGrid, lineHeightOverride: () => pixelNow?.lineCss ?? null });
 // 内置字体（兜底，src/fonts.ts）：不挡启动——没到之前 CSS 落到系统字体，到了浏览器自己重排，这里把稿纸几何重量一遍。探针等它用 __xhw.fontReady。
 const fontReady: Promise<boolean> = installSansFont().then((ok) => { if (ok) { try { titleFitKey = ""; fitTitle(); paper.refresh(); syncBodyHeight(); } catch (e) { reportError(e, "log"); } } return ok; });
 /** 正文框高度 = 内容行数 × 行高（量的是看不见的孪生框，paper.contentHeight），子节目录 = (1 + 子节数) × 行高紧跟其后——一切都是整行，
@@ -635,7 +635,8 @@ lockedMd = createLockedMarkdown({
     return { kind: "image", url: own(URL.createObjectURL(new Blob([bytes as unknown as BlobPart], { type: IMAGE_MIME[nodeExt(to.path)] ?? "application/octet-stream" }))) };
   },
   brokenImage: (src) => t("md.imageBroken", { src }), mathError: (e) => t("md.mathError", { e }),
-  scroller: () => scroller(), lineHeight: () => paper.lineHeight(), rowTop: (offset) => paper.rowTop(offset),
+  layout: () => ({ lineHeight: paper.lineHeight(), font: parseFloat(getComputedStyle(editorEl).fontSize) || 16, rows: rowAlignPref() ? { base: paper.baseline(), rule: paper.ruleTop() } : null }),
+  scroller: () => scroller(), rowTop: (offset) => paper.rowTop(offset),
   onSwitched: () => syncBodyHeight(),
   onFailed: (what, e) => { reportError(e, "log"); setStatus(t(what === "view" ? "md.viewFailed" : "md.mathFailed"), { error: true }); },
 });
@@ -980,14 +981,14 @@ async function exportTxtFlow(scope: LongImageScope): Promise<void> {
   if (!r) { setStatus(t("export.empty")); return; }
   await offerFiles([r.file], t("txt.readyTitle", { pages: r.pages }), t("txt.readyMsg", { cjk: r.cjk, en: r.en, size: humanSize(r.file.size) }) + (r.tree ? t("txt.readyTree") : ""));
 }
-/** 编辑器贡献的「样子」（字体栈、纸色墨色、写字线）；字号档 / 框宽 / 行距不抄（字号档是每台设备的无障碍设置，抄进图 = 从 iPad 和 Win Mini 导出来的图不一样；行距跟导出档走）。 */
+/** 编辑器贡献的「样子」（字体栈、纸色墨色、稿纸的样子）；字号档 / 框宽 / 行距不抄（字号档是每台设备的无障碍设置，抄进图 = 从 iPad 和 Win Mini 导出来的图不一样；行距跟导出档走）。 */
 function editorLook(): LongImageLook {
   const cs = getComputedStyle(editorEl), root = getComputedStyle(document.documentElement), pg = getComputedStyle(pageEl);
   const v = (name: string, fallback: string): string => root.getPropertyValue(name).trim() || pg.getPropertyValue(name).trim() || fallback;
   return {
     family: cs.fontFamily,
     paper: pg.backgroundColor || "#fff", ink: v("--ink", "#1b1b1b"), inkSoft: cs.color || "#222222", muted: v("--ink-muted", "#888888"),
-    rule: document.body.classList.contains("ruled-lines") && !document.body.classList.contains("lcd-screen") ? v("--line", "#d8d2c4") : null,   // 液晶屏开着时编辑器里不画写字线，导出也不画
+    marks: { style: document.body.classList.contains("lcd-screen") ? "none" : paperStylePref(), line: v("--line", "#d8d2c4"), dot: v("--line-strong", "#b8af9c") },   // 液晶屏开着时编辑器里纸上什么都不画，导出也不画
     link: resolveCssColor(v("--accent-strong", "#7a3d14"), "#7a3d14"),   // 子节目录的链接色（styles.css .child-toc-row）；变量里是 color-mix()，先让浏览器算成具体的颜色（PDF 那边只认具体的）
   };
 }
@@ -1229,7 +1230,7 @@ async function renderPdfFile(scope: LongImageScope, opts: { font?: Uint8Array } 
   const sections: PdfSection[] = [];
   for (const it of src.items) sections.push(it.kind === "text" ? it : { kind: "image", heading: null, image: await pdfImage(it.bytes) });
   const lk = editorLook();
-  const plan = planPdfBook({ title: src.title, date: src.date, cover: src.cover ? await pdfImage(src.cover) : null, front: src.front, ...(src.coverTitle ? { coverTitle: src.coverTitle } : {}), stamp: exportStamp(), coverLook: coverLook(src.kind), coverKind: src.kind, titleSoft: src.soft, sections, look: { paper: lk.paper, ink: lk.ink, inkSoft: lk.inkSoft, muted: lk.muted, rule: lk.rule, ...(lk.link ? { link: lk.link } : {}) }, typeset: currentTypeset(), font: f.font });
+  const plan = planPdfBook({ title: src.title, date: src.date, cover: src.cover ? await pdfImage(src.cover) : null, front: src.front, ...(src.coverTitle ? { coverTitle: src.coverTitle } : {}), stamp: exportStamp(), coverLook: coverLook(src.kind), coverKind: src.kind, titleSoft: src.soft, sections, look: { paper: lk.paper, ink: lk.ink, inkSoft: lk.inkSoft, muted: lk.muted, marks: lk.marks, ...(lk.link ? { link: lk.link } : {}) }, typeset: currentTypeset(), font: f.font });
   plan.doc.producer = `WebXiaoHeiWu ${APP_VERSION}`; plan.doc.created = new Date();
   const stats: PdfStats = { glyphs: 0, missing: [], fontBytes: 0 };
   const bytes = writePdf(plan.doc, f.font, { stats });
@@ -2298,8 +2299,8 @@ function applyLcdScreen(): void {
   const pixel = document.body.dataset.font === "pixel", onNow = lcdScreenPref();
   document.body.classList.toggle("lcd-screen", pixel && onNow);
   lcdScreenToggle.checked = onNow; lcdScreenRow.hidden = !pixel;
-  // 和当前模式无关的选项藏起来（user 2026-12-07「不relevant的选项在不同模式里面可以隐藏」）：液晶屏开着时不画写字线
-  const ruledRow = document.getElementById("ruledLinesToggle")?.closest("label"); if (ruledRow) ruledRow.hidden = pixel && onNow;
+  // 和当前模式无关的选项藏起来（user 2026-12-07「不relevant的选项在不同模式里面可以隐藏」）：液晶屏开着时纸上什么都不画
+  $("paperGroup").hidden = pixel && onNow; $("rowAlignRow").hidden = pixel;   // 像素字体照原文显示，没有成品可对
 }
 const lcdScreenToggle = $<HTMLInputElement>("lcdScreenToggle"), lcdScreenRow = $("lcdScreenRow");
 // ── 配色：白天 / 夜间 / 跟系统（v3.1.7，user 2026-12-07「昼夜在哪里」）。夜间配色 v0.2.1 就在 styles.css 里预留了（:root[data-theme="night"] / "auto"），一直没有入口。
@@ -2411,12 +2412,24 @@ const fontScaleSelect = $<HTMLSelectElement>("fontScaleSelect");
 const fontScalePref = (): string => { const v = deviceKvGet("fontScale"); return v && FONT_SCALES.includes(v) ? v : "1"; };
 function applyFontScale(v: string): void { document.documentElement.style.setProperty("--font-scale", v); fontScaleSelect.value = v; fitTitle(); paper.refresh(); syncBodyHeight(); }   // 嵌入态的正文高度随字号变
 fontScaleSelect.addEventListener("change", () => { const v = FONT_SCALES.includes(fontScaleSelect.value) ? fontScaleSelect.value : "1"; deviceKvSet("fontScale", v === "1" ? null : v); applyFontScale(v); });
-// 写字线（synced prefs，与阅读节奏同席：视觉偏好跟人走；缺省开）
-const ruledLinesToggle = $<HTMLInputElement>("ruledLinesToggle");
-const ruledLinesPref = (): boolean => prefs.getItem<boolean>("ruledLines") !== false;
-function applyRuledLines(on: boolean): void { document.body.classList.toggle("ruled-lines", on); ruledLinesToggle.checked = on; }
-ruledLinesToggle.addEventListener("change", () => { prefs.setItem("ruledLines", ruledLinesToggle.checked); applyRuledLines(ruledLinesToggle.checked); });
-prefs.onChange("ruledLines", () => applyRuledLines(ruledLinesPref()));
+// 稿纸的样子（synced prefs，与行宽同席：视觉偏好跟人走）
+//   v4.0.5 起四种样子（paperStyle，缺 = 横线）；以前那个开关的键 ruledLines 不读不删。纸只管画，和下面的上下对行互不牵连。
+const paperStylePref = (): PaperStyle => asPaperStyle(prefs.getItem<string>("paperStyle"));
+function applyPaperStyle(v: PaperStyle): void {
+  document.body.dataset.paper = v;
+  for (const opt of document.querySelectorAll<HTMLElement>("#paperPicker .reading-mode-option")) {
+    const on = opt.dataset.paper === v; opt.classList.toggle("is-selected", on);
+    const input = opt.querySelector("input"); if (input) input.checked = on;
+  }
+}
+$("paperPicker").addEventListener("change", (event) => { const v = asPaperStyle((event.target as HTMLInputElement | null)?.value); prefs.setItem("paperStyle", v); applyPaperStyle(v); });
+prefs.onChange("paperStyle", () => applyPaperStyle(paperStylePref()));
+// 上下对行（synced prefs rowAlign，缺 = 开）：锁着的 Markdown 页的成品，每一块占整数行（src/markdown/view.ts）。正文框天生每行一样高，不归它管。
+const rowAlignToggle = $<HTMLInputElement>("rowAlignToggle");
+const rowAlignPref = (): boolean => prefs.getItem<boolean>("rowAlign") !== false;
+function applyRowAlign(): void { rowAlignToggle.checked = rowAlignPref(); lockedMd?.sync(); }
+rowAlignToggle.addEventListener("change", () => { prefs.setItem("rowAlign", rowAlignToggle.checked); applyRowAlign(); });
+prefs.onChange("rowAlign", () => applyRowAlign());
 // 页脚字数统计（user 2026-09-10「页脚可以开一个字数统计，xx 字 xx 词，可设置里面 toggle 关」）：CJK 按字、拉丁按词（doc-model.statsForText）；偏好跟云（prefs），默认开。
 const wordCountToggle = $<HTMLInputElement>("wordCountToggle"), wordCountEl = $("wordCount");
 const wordCountPref = (): boolean => prefs.getItem<boolean>("wordCount") !== false;
@@ -2940,7 +2953,7 @@ async function boot(): Promise<void> {
   if (restored === "stale") setStatus(t("pw.rememberedStale"));
   applyEditorChars(editorCharsPref());
   applyEditorFont(editorFontPref());
-  applyRuledLines(ruledLinesPref());
+  applyPaperStyle(paperStylePref()); applyRowAlign();
   applyWordCount(wordCountPref());
   applyFontScale(fontScalePref());
   applyQuoteStyle(quoteStylePref()); input.autoTidy = autoTidyPref();

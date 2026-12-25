@@ -13,7 +13,14 @@
 //     （「宽稿纸」档 body.paper-wide 2026-09-30 撤了：user「win mini 现在的情况不需要加宽，加宽可以撤了」——一张纸模型 + 候选条瘦身之后纵向不再稀缺。）
 //   · 一张纸模型（v2.1.26，2026-09-30 user「对的，整张纸滚」）：正文框高度 = 内容高度（contentHeight 量孪生框），自己不滚，滚的是整张纸；
 //     光标跟随的兜底用同一个孪生框量光标那一行的底边（caretBottom）。
+//   · 纸和排版是两层，互不相看（v4.0.5，user 2026-12-24「xy都有可选的量化规则，稿纸风格独立画不理内容」）：这里只给一套格子尺寸——行高 --editor-lh、字的基线 --base-y、
+//     线 --rule-y / --rule-w。纸照它画（样子 = PaperStyle，styles.css「稿纸几何」一节），字照它落（正文框天生每行一样高；Markdown 的成品看 src/markdown/view.ts 的上下对行）。
 // 不管的事：纸面上各件怎么摆（app.ts syncBodyHeight）、正文内容、滚动本身。
+
+/** 稿纸的样子：无 / 横线 / 点阵 / 方格（和 ScratchPad 同四种）。方格和点阵的格子 = 一行高见方。 */
+export const PAPER_STYLES = ["none", "lines", "dots", "squares"] as const;
+export type PaperStyle = (typeof PAPER_STYLES)[number];
+export const asPaperStyle = (v: unknown): PaperStyle => (PAPER_STYLES as readonly unknown[]).includes(v) ? v as PaperStyle : "lines";
 
 export interface PaperDeps {
   page: HTMLElement;
@@ -32,6 +39,9 @@ export interface Paper {
   refresh(): void;
   /** 一行的高度（CSS px，已对齐设备像素）。 */
   lineHeight(): number;
+  /** 字的基线、写字线在一行里的位置（从这一行的上沿往下，CSS px）。 */
+  baseline(): number;
+  ruleTop(): number;
   /** 正文内容的高度（不碰正文框本身：量一个看不见的孪生框）。 */
   contentHeight(): number;
   /** 光标（selectionEnd）所在那一行的底边，相对正文框上沿（px）。光标在末尾时 = contentHeight，不用再量一次。 */
@@ -47,7 +57,7 @@ const SHORT_MAX_HEIGHT = 300;
 const RULE_BELOW_BASELINE_EM = 0.18;
 
 export function createPaper(d: PaperDeps): Paper {
-  let lh = 0, ruleY = -1, ruleW = 0, short: boolean | null = null;
+  let lh = 0, baseY = 0, ruleY = -1, ruleW = 0, short: boolean | null = null;
   const probe = document.createElement("div");
   probe.setAttribute("aria-hidden", "true");
   probe.style.cssText = "position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;white-space:nowrap;margin:0;padding:0;border:0";
@@ -85,9 +95,10 @@ export function createPaper(d: PaperDeps): Paper {
     const baseline = mark.getBoundingClientRect().top - probe.getBoundingClientRect().top;
     const nextW = Math.max(1, Math.round(dpr)) / dpr;
     const nextY = Math.min(snap(baseline + RULE_BELOW_BASELINE_EM * font), nextLh - nextW);
-    if (nextLh !== lh || nextY !== ruleY || nextW !== ruleW) {
-      lh = nextLh; ruleY = nextY; ruleW = nextW;
+    if (nextLh !== lh || baseline !== baseY || nextY !== ruleY || nextW !== ruleW) {
+      lh = nextLh; baseY = baseline; ruleY = nextY; ruleW = nextW;
       d.page.style.setProperty("--editor-lh", `${lh}px`);
+      d.page.style.setProperty("--base-y", `${baseY}px`);
       d.page.style.setProperty("--rule-y", `${ruleY}px`);
       d.page.style.setProperty("--rule-w", `${ruleW}px`);
       changed = true;
@@ -119,5 +130,5 @@ export function createPaper(d: PaperDeps): Paper {
     const pad = Math.ceil(top - 0.01) - top;
     el.style.marginTop = pad > 0.01 ? `${pad.toFixed(3)}px` : "0px";
   }
-  return { refresh, lineHeight: () => lh || 24, contentHeight, caretBottom, rowTop, alignTop };
+  return { refresh, lineHeight: () => lh || 24, baseline: () => baseY, ruleTop: () => ruleY, contentHeight, caretBottom, rowTop, alignTop };
 }

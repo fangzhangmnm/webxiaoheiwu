@@ -65,13 +65,13 @@ for (const dpr of (process.env.DPRS ?? "2,1.75").split(",").map(Number)) {
   const selShot = await page.evaluate(() => ({ caretHidden: document.querySelector("#editor").parentElement.querySelector(".lcd-caret")?.hidden ?? [...document.querySelectorAll(".lcd-caret")].every((c) => c.hidden) }));
   check(`${tag}：有选区时不画光标`, selShot.caretHidden !== false);
   await page.screenshot({ path: join(SHOTS, `book-selection-dpr${dpr}.png`) });
-  // 设置：液晶屏开着时「写字线」藏着；关掉就露
+  // 设置：液晶屏开着时「稿纸」藏着；关掉就露
   const rows = await page.evaluate(async () => {
-    const r = () => ({ ruled: document.querySelector("#ruledLinesToggle").closest("label").hidden, lcd: document.querySelector("#lcdScreenRow").hidden, sec: document.querySelector("#readingModeSection summary").textContent });
+    const r = () => ({ ruled: document.querySelector("#paperGroup").hidden, lcd: document.querySelector("#lcdScreenRow").hidden, sec: document.querySelector("#readingModeSection summary").textContent });
     const a = r(); const t = document.querySelector("#lcdScreenToggle"); t.checked = false; t.dispatchEvent(new Event("change", { bubbles: true })); await new Promise((x) => setTimeout(x, 100));
     const b = r(); t.checked = true; t.dispatchEvent(new Event("change", { bubbles: true })); return { a, b };
   });
-  check(`${tag}：液晶屏开着时「写字线」藏着、关了露出来；节名「显示」`, rows.a.ruled && !rows.a.lcd && !rows.b.ruled && rows.a.sec === "显示", JSON.stringify(rows));
+  check(`${tag}：液晶屏开着时「稿纸」藏着、关了露出来；节名「显示」`, rows.a.ruled && !rows.a.lcd && !rows.b.ruled && rows.a.sec === "显示", JSON.stringify(rows));
   // 夜间 + 液晶屏关
   await page.evaluate(async () => {
     const pick = (v) => { const r = document.querySelector(`#themePicker input[value="${v}"]`); r.checked = true; r.dispatchEvent(new Event("change", { bubbles: true })); };

@@ -128,14 +128,13 @@ body[data-font="pixel"] .child-toc, body[data-font="pixel"] .adv-input, body[dat
 textarea.lcd-ink { position: relative; z-index: 1; -webkit-text-fill-color: transparent; caret-color: transparent; }
 textarea.lcd-ink::selection { background: transparent; -webkit-text-fill-color: transparent; }
 textarea.lcd-ink::placeholder { -webkit-text-fill-color: var(--ink-muted); }
-/* 液晶屏（body.lcd-screen = 像素字体 + 设置里开着）：纸变成屏——字模台主液晶屏的黄绿底、墨绿字，四周往里压暗；写字线不画（点阵自己就是格子）。
+/* 液晶屏（body.lcd-screen = 像素字体 + 设置里开着）：纸变成屏——字模台主液晶屏的黄绿底、墨绿字，四周往里压暗；稿纸的横线、点阵、方格都不画（液晶的点自己就是格子）。
    没亮的点和点之间的缝由 lcd.ts 画，颜色在那边（LCD_COLORS）。 */
 body.lcd-screen .page {
   --bg: #B9C98A; --bg-1: #B9C98A; --ink: #1D2A12; --ink-soft: #1D2A12; --ink-muted: #5F6E3A; --quiet: #5F6E3A;
   --accent: #1D2A12; --accent-strong: #1D2A12; --line: #A3B474; --line-strong: #8C9D60;
   box-shadow: 0 16px 40px rgba(58, 40, 24, 0.12), inset 0 0 36px rgba(29, 42, 18, 0.30), inset 0 2px 8px rgba(29, 42, 18, 0.30);
 }
-body.lcd-screen.ruled-lines .page-body { background-image: none; }
 /* 塑料壳（v3.1.15，user 12-10「液晶模式的主题参考jrb做一下简单塑料壳的效果」；颜色和做法照读书 0.2.43 的外框，user 在那边说的是「浅色塑料掌机…只是色彩和质感（比如立体之类的），不抢注意力」「按键和计算器上面的字的样子」）：
    纸外面（body、顶栏）换成塑料；纸 = 屏，外面一道深色下陷框（左上暗、右下亮）；顶栏的钮做成凸起的键，按下去往下沉。屏本身不跟配色。
    白天 = 浅色塑料；夜间（设置里选了夜间，或跟系统且系统是暗的）= 深色塑料（user 12-10「然后应该是跟着昼夜分两种」）。颜色挂在 html 上，html 的底色也用它。 */
@@ -850,6 +849,8 @@ html:has(> body.pip-body) { overflow: hidden; height: 100%; }   /* 挡住 body �
 .voice-config-toggle[hidden] { display: none; }
 .settings-sublabel { display: block; margin: 12px 0 6px; font-size: 12px; color: var(--ink-muted); }   /* 「显示」一节里每组按钮上面的小标题（v3.1.7） */
 .settings-sublabel:first-of-type { margin-top: 4px; }
+.settings-group > .settings-sublabel { margin-top: 12px; }   /* 整组一起藏的（稿纸）：小标题不是这一节的第一个，间距照旧 */
+#rowAlignRow { margin-top: 10px; }
 .voice-config-toggle {
   display: inline-flex;
   align-items: center;
@@ -2014,20 +2015,20 @@ body.ime-docked .gallery-full { bottom: var(--dock-h, 0px); }
 
 /* ═══ 稿纸几何（v2.1.17，2026-09-29；src/ui/paper.ts）═══
    user 2026-09-29「现在稿纸的线其实还是和文字没对齐的」「章后面的超链接我也想做成就像文字一样就在线上的」「小横屏适配（看一下 gpd win mini…）」。
-   --editor-lh = 一行的高度（对齐设备像素）；--rule-y / --rule-w = 线在一行里的位置与粗细（实测基线之下，对齐设备像素）。三个数都由 paper.ts 写在 .page 上。
+   --editor-lh = 一行的高度（对齐设备像素）；--base-y = 字的基线在一行里的位置（量出来的）；--rule-y / --rule-w = 线在一行里的位置与粗细（基线之下，对齐设备像素）。都由 paper.ts 写在 .page 上。
    正文、子节目录、纸面空白处用同一块平铺 → 线从头到尾是一套格子，字坐在线上。 */
-.page { --editor-lh: calc(var(--editor-font) * var(--editor-line-height)); --rule-y: calc(var(--editor-lh) - 0.4em); --rule-w: 1px; }   /* paper.ts 还没量之前的近似值 */
+.page { --editor-lh: calc(var(--editor-font) * var(--editor-line-height)); --base-y: calc(var(--editor-lh) - 0.6em); --rule-y: calc(var(--editor-lh) - 0.4em); --rule-w: 1px; }   /* paper.ts 还没量之前的近似值 */
 .body { line-height: var(--editor-lh); }
 .body-mirror { position: absolute; left: 0; top: 0; height: 0; min-height: 0; flex: none; visibility: hidden; pointer-events: none; overflow: hidden; }
-body.ruled-lines .page-body {   /* 线只画在这一层（正文框 / 目录都透明）：字和线同层，整张纸一起滚，不会相对抖（v2.1.26） */
-  /* 一张「会重复的渐变」铺满整个内容区，不是一块一块平铺：第 k 条线的位置 = k × 行高 + 线位，是算出来的，不会逐块取整累积漂移 */
-  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent var(--rule-y), var(--line) var(--rule-y), var(--line) calc(var(--rule-y) + var(--rule-w)), transparent calc(var(--rule-y) + var(--rule-w)), transparent var(--editor-lh));
-  background-repeat: no-repeat;
-  background-position: 0 0;
+/* 稿纸的样子（v4.0.5，user 2026-12-24「稿纸风格独立画不理内容」「和scratchpad一样」）：无 / 横线 / 点阵 / 方格，body[data-paper]。纸只管画，不看上面写了什么；字怎么落在格子上归排版。
+   两边只共用 --editor-lh / --base-y / --rule-y / --rule-w。格子 = 一行高见方，从正文左边第一个字起。
+   横线、方格 = 会重复的渐变，铺满整个内容区：第 k 条线的位置 = k × 行高 + 线位，是算出来的，不会逐块取整累积漂移。点阵 = 一块一块平铺，行高是整数设备像素，也不漂。 */
+body[data-paper="lines"]:not(.lcd-screen) .page, body[data-paper="squares"]:not(.lcd-screen) .page { --paper-rows: repeating-linear-gradient(to bottom, transparent 0, transparent var(--rule-y), var(--line) var(--rule-y), var(--line) calc(var(--rule-y) + var(--rule-w)), transparent calc(var(--rule-y) + var(--rule-w)), transparent var(--editor-lh)); --paper-marks: var(--paper-rows); }
+body[data-paper="squares"]:not(.lcd-screen) .page { --paper-marks: var(--paper-rows), repeating-linear-gradient(to right, var(--line) 0, var(--line) var(--rule-w), transparent var(--rule-w), transparent var(--editor-lh)); }
+body[data-paper="dots"]:not(.lcd-screen) .page { --paper-marks: radial-gradient(circle, var(--line-strong) 1px, transparent 1.6px); --paper-tile: var(--editor-lh) var(--editor-lh); --paper-at: calc(1.5px - var(--editor-lh) / 2) calc(var(--rule-y) + (var(--rule-w) - var(--editor-lh)) / 2); }
+.page-body {   /* 只画在这一层（正文框 / 目录都透明）：字和线同层，整张纸一起滚，不会相对抖（v2.1.26） */
+  background-image: var(--paper-marks, none); background-size: var(--paper-tile, auto); background-position: var(--paper-at, 0 0);
 }
-
-body.ruled-lines .body-mirror { background-image: none; }
-
 /* 有子节的页：正文框高度 = 内容行数 × 行高，子节目录紧跟其后；都是整行，所以和容器的格子对得上（目录透明，坐在容器的线上）。 */
 .child-toc {
   flex: none; margin: 0; padding: var(--editor-lh) 0 0; border: 0; box-sizing: border-box;   /* 顶上空一行 = 正文与目录之间的那一行空白 */
@@ -2230,9 +2231,8 @@ body.adv .adv-box {
 }
 .adv-input::selection { background: rgba(160, 88, 38, 0.22); }
 .adv-input.is-action { color: var(--ink-muted); }   /* 动作（整行括号 / 星号 / 方括号）：字变灰，不写「动作」字样（v3.0.9，user「b，但不要动作标」） */
-body.ruled-lines .adv-input {   /* 写字线同纸（一张会重复的渐变）；local = 跟着框里的字一起滚 */
-  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent var(--rule-y), var(--line) var(--rule-y), var(--line) calc(var(--rule-y) + var(--rule-w)), transparent calc(var(--rule-y) + var(--rule-w)), transparent var(--editor-lh));
-  background-attachment: local; background-position: 0 0;
+.adv-input {   /* 和纸同一种稿纸；local = 跟着框里的字一起滚 */
+  background-image: var(--paper-marks, none); background-size: var(--paper-tile, auto); background-position: var(--paper-at, 0 0); background-attachment: local;
 }
 /* ‹ ›（v3.0.7，user「我希望是左右键放在galgame放左右键的地方，应该就是右下角？」）：骑在框的下边线右侧（名字牌在左上） */
 body.adv .adv-nav { display: flex; gap: 2px; position: absolute; right: 14px; bottom: -15px; }
@@ -2287,12 +2287,11 @@ body.adv .adv-corner:not(:has(> .menu-button:not([hidden]))) { display: none; } 
 /* ═══ 锁着的 Markdown 页的成品（v4.0.4，src/markdown/view.ts；工单 markdown-epoch 第 5 刀）═══
    正文框和成品是同一页的两种显示：body.md-finished = 显示成品，正文框不占高度、看不见（宽度留着，稿纸的几何量它）；body.md-pending = 成品还在来的路上，
    原文先不露（多半不到 0.1 秒，免得闪一下），0.4 秒还没到就露出来。
-   行高、字号、字体都用正文的，解锁前后每一行尽量在原处；只有标题、代码块的头尾、盒子（公式块、表格、图）有自己的高度。
-   竖向的间隔一律用 padding 不用 margin：CodeMirror 按盒子量高度，margin 量不到。写字线这一刀不画（线按整行平铺，对不上变了高度的行；第 13 刀定）。 */
+   行高、字号、字体都用正文的，解锁前后每一行尽量在原处。竖向的间隔一律用 padding 不用 margin：CodeMirror 按盒子量高度，margin 量不到。
+   排法两种，差别只在画的那一层有没有 .md-rows：没有 = 各按自己的高度排（下面这些）；有 = 上下对行，每一块占整数行（这一节最后面）。稿纸画没画线两边都不问。 */
 body.md-finished #editor { height: 0 !important; min-height: 0; visibility: hidden; pointer-events: none; }
 body.md-pending #editor { animation: md-pending 0.4s step-end; }
 @keyframes md-pending { from, 99% { visibility: hidden; } to { visibility: visible; } }
-body.md-finished .page-body { background-image: none; }
 .md-page { flex: none; min-width: 0; font-family: var(--font-editor); font-size: var(--editor-font); line-height: var(--editor-lh); color: var(--ink-soft); }
 .md-page[hidden] { display: none; }
 #markdownPage .cm-editor { outline: none; }
@@ -2355,3 +2354,54 @@ span.md-why { margin-left: 0.5em; }
 .md-table table { border-collapse: collapse; font-size: 0.9em; line-height: 1.5; }
 .md-table th, .md-table td { padding: 0.25em 0.7em; border: 1px solid var(--line); text-align: left; vertical-align: top; min-width: 3em; }
 .md-table th { font-weight: 700; color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }
+/* ── 上下对行（v4.0.5，工单 markdown-epoch 第 13 刀；user 2026-12-24「截图嗯不能说好看但是不碍眼」「盖线不喜欢，嗯我们应该定了」）──
+   只有一条规则：里面随便排，外框补到整数行，字的基线始终落在稿纸的格子上（--editor-lh / --base-y / --rule-y，paper.ts 量的）。
+   行高只由行自己给（正文的字号、一行高）；行里的东西行高都是 0，字大字小、换字体都不把行撑高，折行的标题也是一行占一行。公式块、表格、图的外框高度由 view.ts 的 Rows 量了写上。 */
+#markdownPage .md-rows .cm-line { min-height: var(--editor-lh); line-height: var(--editor-lh); }
+#markdownPage .md-rows .cm-line > * { line-height: 0; }
+#markdownPage .md-rows .cm-widgetBuffer { height: 0; vertical-align: baseline; }
+#markdownPage .md-rows .md-prefix { line-height: var(--editor-lh); }
+#markdownPage .md-rows .md-heading { font-size: var(--editor-font); padding: 0; }
+#markdownPage .md-rows .md-heading .md-marker { padding-top: 0; }
+#markdownPage .md-rows .md-h1 > .md-text { font-size: 1.5em; }
+#markdownPage .md-rows .md-h2 > .md-text { font-size: 1.3em; }
+#markdownPage .md-rows .md-h3 > .md-text { font-size: 1.14em; }
+#markdownPage .md-rows .md-h5 > .md-text, #markdownPage .md-rows .md-h6 > .md-text { font-size: 0.94em; }
+/* 代码块：一行代码一行；围栏那两行不占地方，写了语言的头一行占一行（空的代码块也留一行，看得见它在） */
+#markdownPage .md-rows .md-codeblock { font-family: inherit; font-size: inherit; border-radius: 0; }
+#markdownPage .md-rows .md-codeblock > .md-text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace, var(--font-editor); font-size: 0.82em; }
+#markdownPage .md-rows .md-codeblock.is-open:not(:has(.md-lang)), #markdownPage .md-rows .md-codeblock.is-close { min-height: 0; line-height: 0; font-size: 0; }
+#markdownPage .md-rows .md-codeblock.is-open.is-last, #markdownPage .md-rows .md-codeblock.is-open:not(:has(.md-lang)):has(+ .is-close) { min-height: var(--editor-lh); }
+#markdownPage .md-rows .md-codeblock .md-lang { font-size: 11px; }
+#markdownPage .md-rows .md-codeblock.is-first, #markdownPage .md-rows .md-codeblock.is-open:not(:has(.md-lang)) + .md-codeblock { border-top-left-radius: 8px; border-top-right-radius: 8px; }
+#markdownPage .md-rows .md-codeblock.is-last, #markdownPage .md-rows .md-codeblock:has(+ .is-close) { border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }
+#markdownPage .md-rows .md-rule { min-height: var(--editor-lh); line-height: 0; }
+.md-rows .md-rule-line { height: var(--editor-lh); }
+/* 行内的公式：一块一块地算（KaTeX 的 .base，view.ts giveRoom 给每块包一层、垫一个占位）。--above / --below = 它在基线上下各多高（公式自己的 em）。
+   没比这一行高出多少 = 就占一行，多出来的伸进行距里；高出去了就往上、往下整行整行地添（矩阵 = 两行，字在上面那一行）。添了行的稍微往下让，别贴着上一行的字。
+   撑行的是占位（全是整像素），公式自己的上下外边距收成负的，不撑行。 */
+.md-rows .md-math .katex, .md-rows .md-math .md-piece, .md-rows .md-math .base { line-height: 0; }
+.md-rows .md-piece {
+  --over: calc(var(--above) - var(--base-y)); --under: calc(var(--below) - (var(--editor-lh) - var(--base-y)));
+  --add-over: round(up, max(0px, var(--over) - 0.6 * var(--editor-font)), var(--editor-lh)); --add-under: round(up, max(0px, var(--under) - 0.3 * var(--editor-font)), var(--editor-lh));
+}
+.md-rows .md-room { display: inline-block; width: 0; height: calc(var(--editor-lh) + var(--add-over) + var(--add-under)); vertical-align: calc(var(--base-y) - var(--editor-lh) - var(--add-under)); }
+.md-rows .md-piece > .base { margin-top: calc(-1 * var(--above)); margin-bottom: calc(-1 * var(--below)); top: min(var(--add-over) + var(--add-under), 0.3 * var(--editor-font), max(0px, var(--over) - var(--add-over))); }
+.md-rows .md-math .katex-display { position: relative; line-height: var(--editor-lh); }   /* 写在一行字中间的 $$…$$：自己一行，居中 */
+.md-rows .md-math .katex-display > .katex, .md-rows .md-math .katex-display > .katex > .katex-html { display: inline; position: static; }
+.md-rows span.md-why { line-height: 0; }
+.md-rows .md-math-block { position: relative; }   /* 上下挪多少由 Rows 写 top */
+.md-rows .md-math-block.is-wrong { padding: 0 2px; }
+.md-rows .md-math-block .md-why { line-height: var(--editor-lh); }
+/* 图：放进整数行高的框里，上下居中 */
+#markdownPage .md-rows .md-picture { padding: 0; }
+.md-rows .md-image { display: inline-block; max-width: 100%; vertical-align: bottom; }
+.md-rows .md-image.is-block { vertical-align: top; }
+.md-image-inner { display: block; position: relative; width: fit-content; max-width: 100%; line-height: 0; }
+/* 表格：横的框线正好在写字线的位置上，字照常落在线上。框线用背景和阴影画，不占高度；字往下让的那一截 = 框线到下一行上沿 */
+.md-rows .md-table { --drop: calc(var(--editor-lh) - var(--rule-y) - var(--rule-w)); position: relative; padding: var(--rule-w) 0 var(--drop); }
+.md-rows .md-table table { border-collapse: separate; border-spacing: 0; font-size: inherit; line-height: var(--editor-lh); box-shadow: 0 calc(-1 * var(--rule-w)) 0 var(--line-strong); }
+.md-rows .md-table th, .md-rows .md-table td { padding: 0 0.7em; border: 0; box-shadow: inset calc(-1 * var(--rule-w)) calc(-1 * var(--rule-w)) 0 var(--line-strong); }
+.md-rows .md-table :is(th, td):first-child { box-shadow: inset var(--rule-w) 0 0 var(--line-strong), inset calc(-1 * var(--rule-w)) calc(-1 * var(--rule-w)) 0 var(--line-strong); }
+.md-rows .md-cell { position: relative; top: var(--drop); min-height: var(--editor-lh); }
+.md-rows .md-cell-text { font-size: 0.9em; line-height: 0; }

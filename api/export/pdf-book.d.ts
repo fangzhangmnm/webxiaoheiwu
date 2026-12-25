@@ -2,6 +2,7 @@ import type { PdfDoc, PdfImage, Rgb } from "./pdf.ts";
 import type { TtfFont } from "./ttf.ts";
 import { type ExportTypeset } from "./long-image.ts";
 import type { TextMeasurer } from "../image/codec.ts";
+import { type PaperMarks } from "./paper-marks.ts";
 export type PdfSection = {
     kind: "text";
     heading: string | null;
@@ -22,7 +23,7 @@ export interface PdfBookLook {
     ink: string;
     inkSoft: string;
     muted: string;
-    rule: string | null; /** 目录链接的颜色（编辑器里子节目录那种）；不给 = 墨色 */
+    marks: PaperMarks; /** 目录链接的颜色（编辑器里子节目录那种）；不给 = 墨色 */
     link?: string;
 }
 /** 封面的配色（书架封面那一套 --cover-*）。 */

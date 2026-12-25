@@ -1,6 +1,6 @@
 // 锁着的 Markdown 页显示成品（v4.0.4，工单 markdown-epoch 第 5 刀）的无头实测。created 2026-12-24 by Claude Code（会话 wxhw-md5）
 //   核：开机、.txt 页、没锁的 .md 页不取两个包；锁上换成品、解锁回原文、字一个不变；锁上 / 解锁停在读到的那一行；公式写错露原文；图从书里取、找不到说清楚；像素字体和逐段照原文；
-//       全选复制 = 原文；长页只画看得见的一截；书锁上（加密）后页上不留字；包取不到时照原文。
+//       全选复制 = 原文；长页只画看得见的一截；上下对行（v4.0.5，第 13 刀）：每一行、每一块都落在稿纸的格子上，稿纸换样子不动排版，关了对行就是各按自己的高度；书锁上（加密）后页上不留字；包取不到时照原文。
 //   用法：在仓目录里 node probe/md-locked/md-locked.mjs [截图目录]
 import fs from "node:fs";
 import zlib from "node:zlib";
@@ -29,11 +29,11 @@ const images = [
 const read = (n) => fs.readFileSync(HERE + n, "utf8");
 const files = {
   "纯文本.txt": "# 不是标题\n**照原文**\n", "课堂.md": read("课堂.md"), "课堂/港口.png": png(640, 260), "推导.md": read("推导.md"), "问答.md": read("问答.md"),
-  "长.md": long, "册.md": "x\n", "册/图 页.md": images, "册/甲.png": png(200, 80), "册/图 页/乙.png": png(120, 60), "册/别的.txt": "别的\n", "册/坏.png": new Uint8Array([1, 2, 3]), "丙.png": png(90, 90),
+  "行款.md": read("行款.md"), "行款/小.png": png(40, 20), "长.md": long, "册.md": "x\n", "册/图 页.md": images, "册/甲.png": png(200, 80), "册/图 页/乙.png": png(120, 60), "册/别的.txt": "别的\n", "册/坏.png": new Uint8Array([1, 2, 3]), "丙.png": png(90, 90),
 };
 const top = (d) => Object.keys(files).filter((n) => (d ? n.startsWith(d + "/") && !n.slice(d.length + 1).includes("/") : !n.includes("/"))).map((n) => (d ? n.slice(d.length + 1) : n));
 const book = new Uint8Array(await (await zipPack([
-  { path: "graph.json", data: JSON.stringify({ format: "webxiaoheiwu", version: 3, minor: 1, patch: 0, wroteWith: "v4.0.3", trunk: top(""), order: { "课堂": top("课堂"), "册": top("册"), "册/图 页": top("册/图 页") }, pages: Object.fromEntries(Object.keys(files).map((n, i) => [n, { links: [], created: i + 1, modified: i + 1 }])) }) },
+  { path: "graph.json", data: JSON.stringify({ format: "webxiaoheiwu", version: 3, minor: 1, patch: 0, wroteWith: "v4.0.3", trunk: top(""), order: { "课堂": top("课堂"), "册": top("册"), "册/图 页": top("册/图 页"), "行款": top("行款") }, pages: Object.fromEntries(Object.keys(files).map((n, i) => [n, { links: [], created: i + 1, modified: i + 1 }])) }) },
   ...Object.entries(files).map(([n, data]) => ({ path: "pages/" + n, data })),
   { path: ".webxiaoheiwu/editor-state.json", data: JSON.stringify({ version: 1, minor: 2, patch: 0, last: "纯文本.txt", back: [] }) },
 ])).arrayBuffer());
@@ -115,6 +115,39 @@ try {
     const srcY = await surface(A); await lock(A, true); await drawn(A); await A.wait(200); const back = await at();
     check(`滚到 ${y}：解锁、再锁上都停在同一行`, before.text && source.text?.slice(0, 8) === before.text.slice(0, 8) && back.text?.slice(0, 8) === before.text.slice(0, 8), JSON.stringify({ before, source, srcY, back }));
   }
+
+  // ── 上下对行、稿纸的样子 ──
+  const set = async (id, value) => { await A.eval(([i, v]) => { const n = document.getElementById(i); if (n.matches("select")) { n.value = v; n.dispatchEvent(new Event("change", { bubbles: true })); } else if (n.matches("input")) { if (n.checked !== v) n.click(); } else n.querySelector(`input[value="${v}"]`).click(); }, [id, value]); await A.wait(250); await drawn(A); };
+  /** 每个块（行、公式块、表格、图）离格子差多少；每段字的基线离稿纸的基线差多少（同一款字体，上沿到基线的比例一样）。 */
+  const grid = () => page(A, () => {
+    const cs = getComputedStyle(document.querySelector(".page")), [lh, base] = ["--editor-lh", "--base-y"].map((k) => parseFloat(cs.getPropertyValue(k)));
+    const top0 = document.querySelector("#markdownPage .cm-content").getBoundingClientRect().top, near = (y) => { const r = ((y - top0) % lh + lh) % lh; return Math.min(r, lh - r); };
+    const blocks = [...document.querySelectorAll("#markdownPage .cm-content > *")], off = blocks.map((n) => n.getBoundingClientRect()).filter((r) => near(r.top) > 0.02 || near(r.bottom) > 0.02).length;
+    const walk = document.createTreeWalker(document.querySelector("#markdownPage .cm-content"), NodeFilter.SHOW_TEXT), range = document.createRange(); let slips = 0, texts = 0;
+    for (let n; (n = walk.nextNode()); ) {
+      if (!/[\u4e00-\u9fff]/.test(n.data) || n.parentElement.closest(".katex, .md-codeblock, .md-raw, .md-why, code, .md-code")) continue;
+      range.selectNodeContents(n); for (const r of range.getClientRects()) { texts++; if (near(r.top + r.height * 1.16 / 1.448 - base) > 1.6) slips++; }
+    }
+    return { lh, blocks: blocks.length, off, texts, slips, rows: document.querySelector("#markdownPage .md-rows") !== null, paper: getComputedStyle(document.querySelector(".page-body")).backgroundImage, tops: blocks.map((n) => n.getBoundingClientRect().top - top0).join() };
+  });
+  const PAGES = ["行款", "课堂", "推导", "问答"];
+  for (const [width, chars, scale] of [[1100, "20", "1"], [1100, "28", "1.3"], [430, "20", "0.85"], [390, "14", "1.15"]]) {
+    await A.page.setViewportSize({ width, height: 2600 }); await set("readingModePicker", chars); await set("fontScaleSelect", scale);
+    for (const name of PAGES) {
+      await go(A, `${name}.md`); await drawn(A); await A.wait(150); const g = await grid();
+      check(`对行 ${width} 宽 / ${chars} 字 / 字号 ${scale}「${name}」：块都占整数行，字都在线上`, g.rows && g.blocks > 10 && g.off === 0 && g.texts > 5 && g.slips === 0, JSON.stringify({ ...g, tops: undefined, paper: undefined }));
+    }
+  }
+  await A.page.setViewportSize({ width: 1100, height: 2600 }); await set("readingModePicker", "20"); await set("fontScaleSelect", "1");
+  await go(A, "行款.md"); await drawn(A); await A.wait(150);
+  const aligned = await grid(), seenPapers = new Set();
+  for (const style of ["none", "dots", "squares", "lines"]) { await set("paperPicker", style); const g = await grid(); seenPapers.add(g.paper); check(`稿纸「${style}」：只换底下画的，排版一点不动`, g.tops === aligned.tops && (style === "none") === (g.paper === "none")); }
+  check("四种稿纸画的都不一样", seenPapers.size === 4);
+  await set("rowAlignToggle", false); const free = await grid();
+  check("关掉对行：各按自己的高度，稿纸照画", !free.rows && free.off > 0 && free.tops !== aligned.tops && free.paper === aligned.paper);
+  await set("rowAlignToggle", true); check("再打开：和刚才一样", (await grid()).tops === aligned.tops);
+  if (SHOTS) await A.page.screenshot({ path: `${SHOTS}/rows.png` });
+  await A.page.setViewportSize({ width: 1100, height: 800 });
 
   // ── 照原文的几种 ──
   await go(A, "推导.md"); await drawn(A);

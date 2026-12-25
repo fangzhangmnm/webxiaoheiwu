@@ -15,12 +15,13 @@ import { wrapText, type ExportTypeset } from "./long-image.ts";
 import type { TextMeasurer, TextStyle } from "../image/codec.ts";
 import { statsForText } from "../doc-model.ts";
 import { layoutCoverTitle } from "./cover-title.ts";
+import { rowMarks, type PaperMarks } from "./paper-marks.ts";
 
 export type PdfSection =
   | { kind: "text"; heading: string | null; text: string; /** 在目录树里的层级（0 = 最外层）：书签按它嵌套。缺省 0。 */ level?: number; /** 子节目录：正文后面空一行列出来，每行链到那一节的第一页、行尾印页码。target = sections 里的序号。 */ toc?: PdfTocEntry[] }
   | { kind: "image"; heading: null; image: PdfImage };
 export interface PdfTocEntry { label: string; target: number }
-export interface PdfBookLook { paper: string; ink: string; inkSoft: string; muted: string; rule: string | null; /** 目录链接的颜色（编辑器里子节目录那种）；不给 = 墨色 */ link?: string }
+export interface PdfBookLook { paper: string; ink: string; inkSoft: string; muted: string; marks: PaperMarks; /** 目录链接的颜色（编辑器里子节目录那种）；不给 = 墨色 */ link?: string }
 /** 封面的配色（书架封面那一套 --cover-*）。 */
 export interface CoverLook { paper: string; ink: string; inkSoft: string; spine: string; spineEdge: string }
 export const DEFAULT_COVER_LOOK: CoverLook = { paper: "#e9e3d5", ink: "#43382c", inkSoft: "#857b6a", spine: "#d2c9b5", spineEdge: "#c2b8a2" };
@@ -123,7 +124,7 @@ export function planPdfBook(spec: PdfBookSpec): PdfBookPlan {
   const ink = m.ink(st(F));
   const bodyBase = LH - (LHbase - (ink.asc + ink.desc)) / 2 - ink.desc;   // 汉字墨迹在基准行高里居中、整体贴行底（和长图同一条规矩）
   const ruleY = bodyBase + 0.18 * F;
-  const paper = parseCssColor(look.paper), cInk = parseCssColor(look.ink), cBody = parseCssColor(look.inkSoft), cMuted = parseCssColor(look.muted), cRule = look.rule ? parseCssColor(look.rule) : null;
+  const paper = parseCssColor(look.paper), cInk = parseCssColor(look.ink), cBody = parseCssColor(look.inkSoft), cMuted = parseCssColor(look.muted), cMarks = { line: parseCssColor(look.marks.line), dot: parseCssColor(look.marks.dot) };
 
   const cLink = parseCssColor(look.link ?? look.ink);
   const pages: PdfPage[] = []; const outline: PdfOutlineItem[] = []; const numbered: number[] = [];   // numbered = 印页码的页
@@ -173,6 +174,7 @@ export function planPdfBook(spec: PdfBookSpec): PdfBookPlan {
       for (const line of hl) { centered(line, size, y + LH * 1.5, cInk); y += 2 * LH; }
       y += LH;
     }
+    const ruled = (): void => { for (const { ink, ...s } of rowMarks(look.marks.style, { x0: SIDE, x1: W - SIDE, y, height: LH, ruleY, width: 0.03 * F, dot: 0.1 * F, crisp: 0 })) ops.push({ op: "line", ...s, color: cMarks[ink] }); };
     const tocOnly = sec.text.trim() === "" && !!sec.toc?.length;   // 一页纯目录：不为空正文留那一行，目录紧跟章节名
     for (const para of tocOnly ? [] : sec.text.replace(/\r\n?/g, "\n").replace(/\s+$/, "").split("\n")) {
       const lines = wrapText(para, inner, st(F), m);
@@ -181,7 +183,7 @@ export function planPdfBook(spec: PdfBookSpec): PdfBookPlan {
         // 注音字体：一个词被折行拆开时，给它前后文（上一行的尾、下一行的头），多音字才选得对
         const ctx = font.contextual ? { ...(li > 0 ? { before: lines[li - 1]!.slice(-CONTEXT_CHARS) } : {}), ...(li + 1 < lines.length ? { after: lines[li + 1]!.slice(0, CONTEXT_CHARS) } : {}) } : {};
         if (!fits()) { newPage(); y = lineTop; }
-        if (cRule) ops.push({ op: "line", x1: SIDE, y1: y + ruleY, x2: W - SIDE, y2: y + ruleY, color: cRule, width: 0.03 * F });
+        ruled();
         if (line !== "") ops.push({ op: "text", x: SIDE, y: y + bodyBase, text: line, size: F, color: cBody, ...ctx });
         y += LH;
       }
@@ -190,7 +192,6 @@ export function planPdfBook(spec: PdfBookSpec): PdfBookPlan {
     //    正文是空的（一页纯目录）就不空那一行。标签折行时页码和链接跟第一行；右边留三个字给页码。
     const toc = (sec.toc ?? []).filter((e) => e.target >= 0 && e.target < spec.sections.length && e.target !== si);
     if (toc.length) {
-      const ruled = (): void => { if (cRule) ops.push({ op: "line", x1: SIDE, y1: y + ruleY, x2: W - SIDE, y2: y + ruleY, color: cRule, width: 0.03 * F }); };
       if (sec.text.trim() !== "") { if (!fits()) { newPage(); y = lineTop; } ruled(); y += LH; }
       for (const e of toc) {
         const lines = wrapText(e.label, inner - 3 * F, st(F), m);

@@ -157,7 +157,13 @@ export const S = {
   "ui.reading.fontScale.l": { zh: "大", en: "Large" },
   "ui.reading.fontScale.xl": { zh: "特大", en: "Extra large" },
   "ui.reading.fontScale.xxl": { zh: "超大", en: "Huge" },
-  "ui.reading.ruled":    { zh: "写字线", en: "Ruled lines" },
+  "ui.reading.paper":    { zh: "稿纸", en: "Paper" },   // v4.0.5，user 2026-12-24「和scratchpad一样」；跟人走（synced prefs paperStyle）
+  "ui.reading.paperNone": { zh: "无", en: "Blank" },
+  "ui.reading.paperLines": { zh: "横线", en: "Lines" },
+  "ui.reading.paperDots": { zh: "点阵", en: "Dots" },
+  "ui.reading.paperSquares": { zh: "方格", en: "Grid" },
+  "ui.reading.rowAlign": { zh: "Markdown 成品上下对行", en: "Keep formatted Markdown on the lines" },
+  "ui.reading.rowAlignHint": { zh: "锁着的 Markdown 页里，标题、公式、表格、图都占整数行，字始终落在稿纸的线上。关掉 = 各按自己的高度排，更紧一点，画着线时线会从字中间过去。跟账号走。", en: "On a locked Markdown page, headings, formulas, tables and pictures take whole rows, so the text always sits on the paper’s lines. Off: everything keeps its own height and the page is a little tighter; if the paper has lines, they will cut through the text. Follows your account." },
   "ui.reading.wordCount": { zh: "字数统计", en: "Word count" },
   "foot.wordCount":      { zh: "{cjk} 字 {en} 词", en: "{cjk} chars · {en} words" },
   // ── 图片页 / 封面（2.1，ADR-0012/0013）──

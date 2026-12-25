@@ -78,7 +78,7 @@ describe("export/pdf-book 页面几何", () => {
   });
   if (!FONT) return;
   const raw = readFileSync(FONT); const font = parseTtf(new Uint8Array(FONT.endsWith(".gz") ? gunzipSync(raw) : raw));
-  const look = { paper: "#f5f3ee", ink: "#1b1b1b", inkSoft: "#3a3833", muted: "#8a8478", rule: "#d8d2c4" };
+  const look = { paper: "#f5f3ee", ink: "#1b1b1b", inkSoft: "#3a3833", muted: "#8a8478", marks: { style: "lines", line: "#d8d2c4", dot: "#b8af9c" } };
   const guo = String.fromCharCode(0x56fd);
   for (const chars of CHARS_PRESETS) it(`${chars} 字档：满页正好 linesPerPage 行、每行不超过 ${chars} 字、字和线都在版心里`, () => {
     const ts = typesetFor(chars), geo = pdfPageGeometry(ts);
@@ -247,7 +247,7 @@ describe("export/ttf rclt（注音字体按词选读音）" + (existsSync(PINYIN
     assert(alone === pin.glyphId(0x884c) && inWord !== alone, `${alone} vs ${inWord}`);
     // pdf-book：两行，上一行以「银」结尾、下一行以「行」开头 → 第二行的 op 带 before
     const ts = typesetFor(14); const text = String.fromCharCode(0x56fd).repeat(13) + yin + hang + String.fromCharCode(0x56fd).repeat(3);
-    const plan = planPdfBook({ title: "t", date: null, cover: null, front: false, sections: [{ kind: "text", heading: null, text }], look: { paper: "#fff", ink: "#000", inkSoft: "#000", muted: "#888", rule: null }, typeset: ts, font: pin });
+    const plan = planPdfBook({ title: "t", date: null, cover: null, front: false, sections: [{ kind: "text", heading: null, text }], look: { paper: "#fff", ink: "#000", inkSoft: "#000", muted: "#888", marks: { style: "none", line: "#ccc", dot: "#aaa" } }, typeset: ts, font: pin });
     const ops = plan.doc.pages[0].ops.filter((o) => o.op === "text" && o.size === PDF_FONT_PT);
     eq(ops.length, 2); eq([...ops[0].text].length, 14); assert(ops[0].text.endsWith(yin) && ops[1].text.startsWith(hang));
     assert(ops[1].before && ops[1].before.endsWith(yin) && ops[0].after && ops[0].after.startsWith(hang), JSON.stringify({ b: ops[1].before, a: ops[0].after }));

@@ -1,4 +1,4 @@
-import type { PageImage, ViewDeps } from "./view.ts";
+import type { Layout, PageImage, ViewDeps } from "./view.ts";
 export interface LockedMarkdownDeps {
     /** 成品画在这里（正文框的兄弟）。 */
     host: HTMLElement;
@@ -14,7 +14,8 @@ export interface LockedMarkdownDeps {
     mathError: ViewDeps["mathError"];
     /** 纸在哪滚；它上沿那条看得见的线（顶栏之下）在视口的哪里。 */
     scroller(): HTMLElement;
-    lineHeight(): number;
+    /** 现在的行高、字号、对不对行。变了就重画（停在读到的那一行）。 */
+    layout(): Layout;
     /** 正文框里第 offset 个字那一行的上沿，相对框上沿。 */
     rowTop(offset: number): number;
     /** 换了显示方式：纸面上的件重排。 */

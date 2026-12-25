@@ -37,6 +37,7 @@ import "./z-index.test.mjs";
 import "./image.test.mjs";
 import "./book-cover.test.mjs";   // 2026-09-29 书库封面印书名 + 日期前缀两种写法
 import "./long-image.test.mjs";   // 2026-09-30 长图排版：折行 / 避头尾 / 切片（纯函数）
+import "./paper-marks.test.mjs";   // 2026-12-24 稿纸的四种样子：认值 + 导出时一行底下画什么（工单 markdown-epoch 第 13 刀）
 import "./pdf.test.mjs";
 import "./cover-title.test.mjs";
 import "./markdown-tree.test.mjs";   // 2026-10-23 TXT 导出 = markdown 树（页名分级 + 正文标题加级 / 转义 / 原样）

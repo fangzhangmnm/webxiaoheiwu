@@ -25,7 +25,7 @@ describe("export/long-image · wrapText", () => {
 });
 
 describe("export/long-image · planLongImage 切片", () => {
-  const look = { family: "x", paper: "#fff", ink: "#000", inkSoft: "#222", muted: "#888", rule: "#ccc" };
+  const look = { family: "x", paper: "#fff", ink: "#000", inkSoft: "#222", muted: "#888", marks: { style: "lines", line: "#ccc", dot: "#aaa" } };
   // 假量尺 CJK 20 宽 → 像素/字 20 时一字一格；每行 20 字 → 正文 400 宽、边距 28、图宽 456；行距 2 → 行高 40
   const spec = (sections, extra = {}) => ({ title: "书", date: "20260930", cover: null, sections, look, typeset: { charsPerLine: 20, pxPerChar: 20, lineHeightRatio: 2 }, sliceLabel: (i, n) => `${i}/${n}`, ...extra });
   it("短文一张；页脚只印书名；字数按 CJK / 拉丁分别数", () => {

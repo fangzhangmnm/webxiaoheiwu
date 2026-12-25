@@ -5,7 +5,7 @@
 //   · 收掉成品 = 连 DOM 带里面的字一起收掉（加密的书锁上之后，页上不许还留着明文）。
 //   · 取不到包 → 照原文显示，说一句；换一页或重新锁一次再试。
 import { loadClassicScript } from "../load-script.ts";
-import type { FinishedPage, MathEngine, PageImage, renderFinished, ViewDeps } from "./view.ts";
+import type { FinishedPage, Layout, MathEngine, PageImage, renderFinished, ViewDeps } from "./view.ts";
 
 type ViewModule = { renderFinished: typeof renderFinished };
 
@@ -21,7 +21,8 @@ export interface LockedMarkdownDeps {
   mathError: ViewDeps["mathError"];
   /** 纸在哪滚；它上沿那条看得见的线（顶栏之下）在视口的哪里。 */
   scroller(): HTMLElement;
-  lineHeight(): number;
+  /** 现在的行高、字号、对不对行。变了就重画（停在读到的那一行）。 */
+  layout(): Layout;
   /** 正文框里第 offset 个字那一行的上沿，相对框上沿。 */
   rowTop(offset: number): number;
   /** 换了显示方式：纸面上的件重排。 */
@@ -65,8 +66,8 @@ function loadView(): Promise<ViewModule> {
 
 export function createLockedMarkdown(d: LockedMarkdownDeps): LockedMarkdown {
   let finished: FinishedPage | null = null;
-  /** 画着的 / 正在画的 / 画失败了的是哪一页的哪一版字。 */
-  let target: { id: string; version: unknown; text: string } | null = null;
+  /** 画着的 / 正在画的 / 画失败了的是哪一页的哪一版字，照什么尺寸排的。 */
+  let target: { id: string; version: unknown; text: string; layout: string } | null = null;
   let turn = 0, urls: string[] = [];
   const mode = (name: "" | "pending" | "finished"): void => { document.body.classList.toggle("md-pending", name === "pending"); document.body.classList.toggle("md-finished", name === "finished"); d.host.hidden = name !== "finished"; };
 
@@ -108,7 +109,7 @@ export function createLockedMarkdown(d: LockedMarkdownDeps): LockedMarkdown {
         loadMath: () => loadKatex().catch((e: unknown) => { d.onFailed("math", e); return null; }),
         image: (src) => d.image(src, (url) => { own.push(url); return url; }),
         brokenImage: d.brokenImage, mathError: d.mathError,
-      }, d.lineHeight(), stale);
+      }, d.layout(), stale);
       if (!drawn) { for (const u of own) URL.revokeObjectURL(u); return; }
       const at = reading();
       drop();
@@ -126,8 +127,8 @@ export function createLockedMarkdown(d: LockedMarkdownDeps): LockedMarkdown {
     sync: () => {
       const page = d.page();
       if (page == null) { if (target || finished) hide(); return; }
-      const text = d.editor.value;
-      if (target?.id !== page.id || target.version !== page.version || target.text !== text) void show({ ...page, text });
+      const text = d.editor.value, layout = JSON.stringify(d.layout());
+      if (target?.id !== page.id || target.version !== page.version || target.text !== text || target.layout !== layout) void show({ ...page, text, layout });
     },
     shown: () => !!finished && !d.host.hidden,
     focus: (options) => finished?.focus(options),

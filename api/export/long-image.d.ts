@@ -1,4 +1,5 @@
 import type { SceneOp, TextMeasurer, TextStyle } from "../image/codec.ts";
+import { type PaperMarks } from "./paper-marks.ts";
 export interface ImageRef {
     blob: Blob;
     w: number;
@@ -16,14 +17,14 @@ export type LongImageSection = {
     heading: string | null;
     image: ImageRef;
 };
-/** 编辑器贡献的「样子」（app 层从 computed style 量来）：字体栈、纸色 / 墨色、写字线颜色（null = 没开）。 */
+/** 编辑器贡献的「样子」（app 层从 computed style 量来）：字体栈、纸色 / 墨色、稿纸的样子。 */
 export interface LongImageLook {
     family: string;
     paper: string;
     ink: string;
     inkSoft: string;
     muted: string;
-    rule: string | null; /** 子节目录那种链接色；不给 = 墨色 */
+    marks: PaperMarks; /** 子节目录那种链接色；不给 = 墨色 */
     link?: string;
 }
 /** 排版引擎的输入：每行几个字 + 像素/字 + 行距倍数。charsPerLine = 设置 → 行宽（user「导出跟编辑器的行宽走啊」），其余由档推出。 */
