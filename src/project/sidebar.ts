@@ -29,6 +29,8 @@ export interface EdgeSidebarDeps {
   onPip: () => void;
   /** 对话框模式开 / 关（v3.0.2 从顶栏搬来，同 Alt+T）。可见 / 按下态由宿主直接改 #edgeAdv。 */
   onAdv: () => void;
+  /** Markdown 页「所见即所得」开 / 关（v4.0.8）。可见 / 按下态由宿主直接改 #edgeWysiwyg。 */
+  onWysiwyg: () => void;
   pipSupported: () => boolean;
   onSettings: () => void;
   /** 设置面板里的「返回」：回到侧栏的导航。 */
@@ -85,6 +87,7 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
       <button type="button" class="edge-entry" id="edgeReference" title="${esc(t("ref.title"))}" aria-label="${esc(t("ref.title"))}">${icon("picture-in-picture")}<span>${esc(t("ref.title"))}</span></button>
       <button type="button" class="edge-entry" id="edgePip" title="${esc(t("pip.entry"))}" aria-label="${esc(t("pip.entry"))}"${d.pipSupported() ? "" : " hidden"}>${icon("mini-window")}<span>${esc(t("pip.entryShort"))}</span></button>
       <button type="button" class="edge-entry" id="edgeAdv" hidden aria-pressed="false" title="${esc(t("top.adv"))}" aria-label="${esc(t("top.adv"))}">${icon("dialog-box")}<span>${esc(t("adv.entryShort"))}</span></button>
+      <button type="button" class="edge-entry" id="edgeWysiwyg" hidden aria-pressed="false" title="${esc(t("md.wysiwyg"))}" aria-label="${esc(t("md.wysiwyg"))}">${icon("wysiwyg")}<span>${esc(t("md.wysiwyg"))}</span></button>
       <button type="button" class="edge-entry" id="edgeSettings" title="${esc(t("ui.settings"))}" aria-label="${esc(t("ui.settings"))}">${icon("wrench")}<span>${esc(t("ui.settings"))}</span></button>
     </div>
     <div class="edge-settings" id="edgeSettingsPane">
@@ -321,6 +324,7 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
   $("edgeReference").addEventListener("click", () => d.onReference());
   $("edgePip").addEventListener("click", () => d.onPip());
   $("edgeAdv").addEventListener("click", () => d.onAdv());
+  $("edgeWysiwyg").addEventListener("click", () => d.onWysiwyg());
   $("edgeOrphans").addEventListener("click", () => d.onOrphans());
   $("edgeSettings").addEventListener("click", () => d.onSettings());
   $("edgeSettingsBack").addEventListener("click", () => d.onSettingsBack());

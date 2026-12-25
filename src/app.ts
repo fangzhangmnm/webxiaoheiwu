@@ -73,7 +73,7 @@ import { createPixelGlyphs, type PixelGlyphs } from "./ui/pixel-glyphs.ts";
 import { createLcd } from "./ui/lcd.ts";
 import { enableDragReorder } from "./ui/drag-reorder.ts";
 import { createAdvBox, type AdvBox } from "./adv/box.ts";
-import { createLockedMarkdown, type LockedMarkdown } from "./markdown/view-host.ts";
+import { createMarkdownDisplay, type MarkdownDisplay } from "./markdown/view-host.ts";
 import { createSourcePreview, type SourcePreview } from "./markdown/preview-host.ts";
 import { resolvePageTarget } from "./markdown/page-target.ts";
 import type { Split } from "./adv/paragraphs.ts";
@@ -192,15 +192,18 @@ for (const id of VERSION_TAGS) $(id).textContent = APP_VERSION;
 
 const editorEl = $<HTMLTextAreaElement>("editor");
 const advInput = $<HTMLTextAreaElement>("advInput");   // 对话框模式的框（v3.0.0，src/adv/box.ts）：正文里当前这一段的一扇窗
-let lockedMd: LockedMarkdown | null = null;   // 锁着的 Markdown 页的成品（v4.0.4）：建在稿纸几何之后；显示它的时候正文框看不见，焦点给它（键盘滚得动）
+let mdPage: MarkdownDisplay | null = null;   // Markdown 页的另外两种显示：锁着的成品（v4.0.4）、能写的所见即所得（v4.0.8）。建在稿纸几何之后；显示它的时候正文框看不见，焦点给它
+let mdEditOn = deviceKvGet("mdEdit") === "wysiwyg";   // 没锁的 Markdown 页用哪一种写：缺省 = 原文。记在这台设备上
+let textSeat = 0;   // 正文框里的字被整个换过几次（换稿、换页、重载、锁上）
+const textLoaded = (): void => { textSeat++; };
 let mathPreview: SourcePreview | null = null;   // 在 Markdown 原文里写公式时，候选条那一带的预览（v4.0.7）
-/** 「这一页该怎么显示」可能变了：成品该换该收、公式预览还在不在写原文，各自对一遍。随便多叫。 */
-function syncMarkdown(): void { lockedMd?.sync(); mathPreview?.sync(); }
+/** 「这一页该怎么显示」可能变了：成品 / 所见即所得该换该收、公式预览还在不在写原文，各自对一遍。随便多叫。 */
+function syncMarkdown(): void { mdPage?.sync(); mathPreview?.sync(); }
 let adv: AdvBox | null = null;   // 建在顶栏那一节（project / editor 都就位之后）；在那之前一律当没开
 /** 把焦点还给「正在写的那个框」：对话框开着 = 对话框（正文框这时藏着，拿不到焦点），否则正文。所有「回到正文」的地方都走这里。 */
-function focusWriting(opts?: FocusOptions): void { if (adv?.active) { adv.sync(); advInput.focus(opts); } else if (lockedMd?.shown()) lockedMd.focus({ preventScroll: true }); else editorEl.focus(opts); }   // 对话框：先跟上正文的光标（检索跳转 / 点子节挪过它）
+function focusWriting(opts?: FocusOptions): void { if (adv?.active) { adv.sync(); advInput.focus(opts); } else if (mdPage?.shown()) mdPage.focus({ preventScroll: true }); else editorEl.focus(opts); }   // 对话框：先跟上正文的光标（检索跳转 / 点子节挪过它）
 /** 焦点在正在写的那个框上（纸在小窗里时看小窗的 document）。 */
-function writingFocused(): boolean { const a = editorEl.ownerDocument.activeElement; return a === editorEl || (!!adv?.active && a === advInput); }
+function writingFocused(): boolean { const a = editorEl.ownerDocument.activeElement; return a === editorEl || (!!adv?.active && a === advInput) || !!mdPage?.focused(); }
 const sheet = document.querySelector<HTMLElement>("main.surface")!;   // 一张纸模型（v2.1.26）：唯一的滚动容器；正文框自己不滚
 /** 纸现在在哪滚：平时 = main.surface；小窗开着 = 小窗的 body。 */
 function scroller(): HTMLElement { const w = pip?.active ? pip.window : null; return w ? w.document.body : sheet; }
@@ -333,7 +336,7 @@ const ensureFileUnlocked = (name: string) => cryptoEnsureFileUnlocked(name,
   { title: t("fp.title"), hint: t("fp.hint", { name: parseDocName(name).title }), wrong: t("pw.wrong"), ok: t("pw.unlock") },
   (pw) => verifyDocPassword(name, pw));
 const editor = createEditor({
-  editor: editorEl, sheet: paperScroll, setStatus, setState,
+  editor: editorEl, sheet: paperScroll, setStatus, setState, onTextLoaded: textLoaded, focusText: () => focusWriting(),
   isSignedIn: () => auth.isSignedIn(),
   onDocChanged: () => { renderTopbar(); renderLockCard(); renderSaveButton(); renderWordCount(); renderCoverButton(); renderHiddenBadge(); syncEditorChars(); syncEditorFont(); renderAdvLines(); renderAdvStage(); renderPageKin(); syncMarkdown(); drawer.refresh(); rememberLastActive(); },   // renderPageKin：离开书回 txt 稿时收掉「..」与子节目录
   ensureUnlocked, ensureFileUnlocked,
@@ -353,7 +356,7 @@ const refHost = createReferenceHost({
 // ── 2.0 工程模式（ADR-0008）：同一个 textarea 两种稿；txt 编辑器在工程期 park。门面 = 谁活着问谁。──
 const project = createProjectMode({
   references: refHost.hooks,
-  editorEl, sheet: paperScroll, titleEl: $<HTMLTextAreaElement>("nodeTitle"), foldTitle: (full) => foldDatePrefix(full, hideDatePrefixOn()), setStatus, setState,
+  editorEl, onTextLoaded: textLoaded, focusText: () => focusWriting(), sheet: paperScroll, titleEl: $<HTMLTextAreaElement>("nodeTitle"), foldTitle: (full) => foldDatePrefix(full, hideDatePrefixOn()), setStatus, setState,
   onTitleResize: () => fitTitle(),
   imageBox: $("pageImage"), imageEl: $<HTMLImageElement>("pageImageImg"), imageMeta: $("pageImageMeta"),
   imageMetaText: (o) => t("img.meta", { name: o.name, w: o.w, h: o.h, size: humanSize(o.bytes) }),
@@ -376,6 +379,7 @@ const edgeSidebar = createEdgeSidebar({
   onLibrary: () => { void galleryHost.open(); },
   onExport: () => { void exportSheetFlow(); },
   onPip: () => { void togglePip(); },   // 小窗（v2.3.60）：同 Alt+P
+  onWysiwyg: () => { setSidebar(false); setMdEdit(!mdEditOn); },
   onAdv: () => { setSidebar(false); setAdv(!advOn); },   // 对话框模式（v3.0.2 从顶栏搬来）：同 Alt+T；收起侧栏、焦点进框
   pipSupported,
   onSettings: () => showSidebarSettings(),
@@ -620,19 +624,33 @@ function fitTitle(): void {
   syncBodyHeight();
 }
 window.addEventListener("resize", () => { titleFitKey = ""; fitTitle(); });
-// ── 锁着的 Markdown 页显示成品（v4.0.4，工单 markdown-epoch 第 5 刀）：修改锁锁着 ∧ .md ∧ 不是像素屏 ∧ 不在逐段 / 小窗里。解锁 = 回到正文框里的原文。──
-lockedMd = createLockedMarkdown({
+// ── Markdown 页的另外两种显示（工单 markdown-epoch 第 5、7 刀；.md ∧ 不是像素屏 ∧ 不在逐段 / 小窗里）：
+//   修改锁锁着 = 成品（v4.0.4）；没锁 ∧ 这台设备选了所见即所得 = 能写的那一种（v4.0.8）；其余 = 正文框里的原文。真相一直只有正文框。──
+/** 现在开着一页写得了的 Markdown（书里没锁的 .md 页，或者 Markdown 稿）。 */
+function markdownWritable(): boolean {
+  if (project.active()) return !project.locked() && !project.readOnly() && project.currentKind() === "md";
+  const st = editor.state;
+  return !editor.isParked() && (!!st.name || !!st.pendingDate) && !st.locked && !st.unavailable && editor.kind() === "md";
+}
+/** 所见即所得在这里用不了的原因（像素屏、逐段照原文写）；用得了 = null。 */
+function wysiwygBlocked(): "pixel" | "adv" | null { return document.body.dataset.font === "pixel" ? "pixel" : document.body.classList.contains("adv") ? "adv" : null; }
+mdPage = createMarkdownDisplay({
   host: $("markdownPage"), editor: editorEl,
   page: () => {
-    if (!project.active() || project.locked() || !project.readOnly() || project.currentKind() !== "md") return null;
-    if (document.body.dataset.font === "pixel" || document.body.classList.contains("adv")) return null;
-    return { id: `${project.displayName() ?? ""}\u0000${project.current() ?? ""}`, version: project.session() };
+    if (wysiwygBlocked()) return null;
+    const at = { id: pageKey(), seat: textSeat };
+    if (project.active() && !project.locked() && project.readOnly() && project.currentKind() === "md") return { ...at, version: project.session(), edit: false };
+    if (!mdEditOn || !markdownWritable()) return null;
+    return { ...at, version: project.active() ? project.nodeNames().filter((n) => nodeKind(n) === "image").join("\n") : "", edit: true };   // 书里多了、少了图片页：写着的这一页要重画图
   },
+  label: t("md.editAria"),
+  room: () => { const cs = getComputedStyle(sheet); return Math.max(72, 0.4 * (sheet.clientHeight - (parseFloat(cs.scrollPaddingTop) || 0) - (parseFloat(cs.scrollPaddingBottom) || 0))); },
+  onFollow: () => followCaret(),
   image: (src, own) => {
     const from = project.current(), s = project.session();
-    if (!from || !s) return { kind: "note", text: t("md.imageMissing", { src }) };
-    const to = resolvePageTarget(src, from, project.nodeNames());
+    const to = resolvePageTarget(src, from ?? "", from && s ? project.nodeNames() : []);
     if (to.kind === "url") return /^data:image\//i.test(to.url) ? { kind: "image", url: to.url } : { kind: "note", text: t("md.imageExternal"), external: to.url };   // 外站的图不取：黄线区没开过（CSP 也挡着）
+    if (!from || !s) return { kind: "note", text: t("md.imageDraft", { src }) };   // 单篇稿没有放图的地方
     if (to.kind === "missing") return { kind: "note", text: to.suggest ? t("md.imageSuggest", { src, right: to.suggest }) : t("md.imageMissing", { src }) };
     const bytes = nodeKind(to.path) === "image" ? s.bytesOf(to.path) : null;
     if (!bytes) return { kind: "note", text: t("md.imageNotPicture", { src }) };
@@ -641,7 +659,7 @@ lockedMd = createLockedMarkdown({
   brokenImage: (src) => t("md.imageBroken", { src }), mathError: (e) => t("md.mathError", { e }),
   layout: () => ({ lineHeight: paper.lineHeight(), font: parseFloat(getComputedStyle(editorEl).fontSize) || 16, rows: rowAlignPref() ? { base: paper.baseline(), rule: paper.ruleTop() } : null }),
   scroller: () => scroller(), rowTop: (offset) => paper.rowTop(offset),
-  onSwitched: () => syncBodyHeight(),
+  onSwitched: () => { syncBodyHeight(); if (imeDockReady) renderKbToggle(); },
   onFailed: (what, e) => { reportError(e, "log"); setStatus(t(what === "view" ? "md.viewFailed" : "md.mathFailed"), { error: true }); },
 });
 /** 现在开着的是哪一页：换一页 / 换一篇就换一个字符串。 */
@@ -651,7 +669,7 @@ mathPreview = createSourcePreview({
   root: $("mathPreview"), editor: editorEl,
   writing: () => {
     const md = project.active() ? !project.locked() && project.currentKind() === "md" : !editor.state.locked && editor.kind() === "md";
-    return md && !pip?.active && !lockedMd?.shown() && writingFocused() ? pageKey() : null;
+    return md && !pip?.active && !mdPage?.shown() && writingFocused() ? pageKey() : null;
   },
   // 给光标那一行留出两行的地方；逐段时正文在下面的框里，顶到顶栏就行
   ceiling: () => (parseFloat(getComputedStyle(sheet).scrollPaddingTop) || 0) + (adv?.active ? 0 : 2 * paper.lineHeight()),
@@ -681,18 +699,21 @@ function syncAdvHeight(lh = paper.lineHeight()): void {
  *  光标那一行不在纸的可见区（顶栏之下、键盘之上）就把纸滚过去。量光标行用同一个孪生框（光标在末尾时不用再量）。
  *  `pin` = 不管在不在可见区，都把光标行放到最下面那个位置（下面只剩一行看头）；小窗一打开时用。对话框模式下焦点在对话框，这里不动纸。 */
 function followCaret(pin = false): void {
-  if (editorEl.ownerDocument.activeElement !== editorEl) return;   // 纸在小窗里时焦点在小窗的 document 上
+  const row = mdPage?.focused() ? mdPage.caretRow() : null;   // 所见即所得里：光标那一行归它量
+  if (!row && editorEl.ownerDocument.activeElement !== editorEl) return;   // 纸在小窗里时焦点在小窗的 document 上
   const sc = scroller();
   const lh = paper.lineHeight();
   const atEnd = (editorEl.selectionEnd ?? 0) >= editorEl.value.length;
-  const bottom = editorEl.getBoundingClientRect().top + (atEnd ? editorEl.clientHeight : paper.caretBottom());   // 光标行底边（视口坐标）；光标在末尾 = 正文框高度（框高 = 内容行数 × 行高），不量孪生框
-  const top = bottom - lh;
+  const bottom = row ? row.bottom : editorEl.getBoundingClientRect().top + (atEnd ? editorEl.clientHeight : paper.caretBottom());   // 光标行底边（视口坐标）；光标在末尾 = 正文框高度（框高 = 内容行数 × 行高），不量孪生框
+  const top = row ? row.top : bottom - lh;
   // 可见区 = scroll-padding（顶栏之下、键盘之上，各再留 8px）。不读 padding：底部让位是 .surface::after 占位块（v2.3.40，WebKit bug 316902，见 styles.css「一张纸模型」）
   const cs = getComputedStyle(sc);
   const viewTop = sc.getBoundingClientRect().top + (parseFloat(cs.scrollPaddingTop) || 0) - 8;
   const over = mathPreview?.top() ?? Infinity;   // 公式预览露着：光标行要在它上面，看头那一行就不留了（预览自己占着地方）
   const viewBottom = Math.min(over, sc.getBoundingClientRect().bottom - (parseFloat(cs.scrollPaddingBottom) || 0) + 8);
-  const ahead = over < Infinity ? 0 : lh;
+  // 所见即所得：公式预览贴在公式下面，它的下沿也要露出来，但不许为它把光标行顶出上沿
+  const under = row?.below != null ? Math.min(row.below, viewBottom - 8 + (top - lh) - (viewTop + 8)) - bottom : 0;
+  const ahead = over < Infinity ? 0 : Math.max(lh, under);
   // 只补到边距，不再多滚一行（v2.1.33，user 2026-09-30「打字的时候为什么页面会往下滚」：以前两支各多加一个 lh → 每次换行跳两行，
   //   手机上可见区只有十来行，手感就是「页面往下滚」；「WXHW 更新」量到 delta = 2 × lh）。文字全走管线的 setRangeText，浏览器不做 reveal，这里多少就是多少。
   //   滚动量对齐设备像素：光标行底边是小数，直接加上去 scrollTop 就带小数，dpr 3 上字和线的相位对不上（ruled-audit drift 0.50 抓到）。
@@ -750,7 +771,7 @@ function syncBodyHeightOnInput(): void {
   const lh = paper.lineHeight(), sh = editorEl.scrollHeight;
   if (sh > editorEl.clientHeight + 0.5) editorEl.style.height = `${Math.max(1, Math.round(sh / lh)) * lh}px`;
 }
-editorEl.addEventListener("input", () => { syncBodyHeightOnInput(); lcd.sync(); followCaret(); });   // 末尾续写：正文长一行目录跟着下一行；光标行不在可见区就把纸滚过去
+editorEl.addEventListener("input", () => { if (mdPage?.editing()) return; syncBodyHeightOnInput(); lcd.sync(); followCaret(); });   // 末尾续写：正文长一行目录跟着下一行；光标行不在可见区就把纸滚过去
 window.addEventListener("resize", () => { paper.refresh(); syncBodyHeight(); followCaret(); });   // 键盘 / 转屏 / 缩放改了容器高度与设备像素比
 /** 「点一下」而不是「按下」（v2.1.34，user 2026-09-30「滚动浏览的时候不应该触发软键盘」）：手指落下就给焦点的话，划纸面滚动也会把软键盘叫出来。
  *  按下记位置，抬起时没怎么动（< 10px、< 600 ms）才算点。鼠标照旧按下即算（没有滚动手势）。 */
@@ -762,7 +783,10 @@ function onTap(el: EventTarget, want: (e: PointerEvent) => boolean, run: (e: Poi
 }
 // 正文下方的空白纸面：点了照样能写（光标到末尾），别让人以为纸「断」了；划动不算
 pageBody.addEventListener("pointerdown", (e) => { if (e.target === pageBody) e.preventDefault(); });   // 按下别抢焦点、别起选区
-onTap(pageBody, (e) => e.target === pageBody, () => { focusWriting(); const n = editorEl.value.length; try { editorEl.setSelectionRange(n, n); } catch { /* ignore */ } });
+onTap(pageBody, (e) => e.target === pageBody, () => {
+  const toEnd = (): void => { const n = editorEl.value.length; try { editorEl.setSelectionRange(n, n); } catch { /* ignore */ } };
+  if (mdPage?.editing()) { toEnd(); focusWriting(); } else { focusWriting(); toEnd(); }   // 所见即所得给焦点的那一下才去看正文框的选区
+});
 // ── 导出 = 当前页全页进剪贴板（v2.1.9，user 2026-09-26「加一个当前页全页复制到剪切板的功能，放在三条杠的弹出菜单的书库和设置中间，加一个导出按钮…方便的导出分享功能其实很重要」）：
 //   txt 稿 = 整篇；书的文字页 = 这一页（textarea 里的活字，所见即所得）；图片页 = 图片本身（PNG 直给，其余经 codec 转 PNG——系统剪贴板只认 PNG；ClipboardItem 里塞 Promise 保住 Safari 的用户手势）。
 //   锁着 / 空页 / 浏览器不支持 → toast 说清，不谎报已复制。
@@ -783,6 +807,7 @@ async function writeClipboardText(text: string): Promise<void> {
   // 退路（旧 WebView / 非安全上下文）：借 textarea 全选 + execCommand，选区与滚动原样放回
   const el = editorEl; const s0 = el.selectionStart, e0 = el.selectionEnd, top = sheet.scrollTop;
   el.focus(); el.select();
+  if (document.activeElement !== el) throw new Error("clipboard unavailable");   // 正文框没在显示（成品、所见即所得）：拿不到焦点，下面那句复制的会是别的字
   const ok = document.execCommand("copy");
   el.setSelectionRange(s0, e0); sheet.scrollTop = top;
   if (!ok) throw new Error("clipboard unavailable");
@@ -860,6 +885,7 @@ function tidyPunctuation(): void {
   el.focus({ preventScroll: true });
   replaceRange(el, s, e, after);
   try { if (hadSel) el.setSelectionRange(s, s + after.length); else { const c = Math.min(caret, el.value.length); el.setSelectionRange(c, c); } } catch { /* ignore */ }
+  if (mdPage?.editing()) focusWriting();
   sheet.scrollTop = top;
   adv?.sync();   // 对话框开着：框跟上正文（正文框藏着拿不到焦点，上面走的是 setRangeText）
   setStatus(t(hadSel ? "punct.doneSel" : "punct.done", { n: changes }));
@@ -1414,7 +1440,7 @@ async function importDroppedFiles(all: File[]): Promise<void> {
   const paperEl = document.querySelector<HTMLElement>(".page")!;
   paperEl.addEventListener("dragover", (e) => { if (e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files")) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } });
   paperEl.addEventListener("drop", (e) => { const files = [...(e.dataTransfer?.files ?? [])]; if (!files.length) return; e.preventDefault(); void importDroppedFiles(files); });
-  for (const el of [editorEl, advInput]) el.addEventListener("paste", (e) => { const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/")); if (!files.length) return; e.preventDefault(); void confirmAddImagePages(files).then((ok) => { if (ok) return importImageFiles(files, { hd: false, unnamed: true }); }); });   // 对话框里贴图同正文
+  for (const el of [editorEl, advInput, $("markdownPage")]) el.addEventListener("paste", (e) => { if (el === $("markdownPage") && !mdPage?.editing()) return; const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/")); if (!files.length) return; e.preventDefault(); void confirmAddImagePages(files).then((ok) => { if (ok) return importImageFiles(files, { hd: false, unnamed: true }); }); });   // 对话框里贴图同正文
 }
 /** 把当前这篇单篇稿变成书（user 2026-09-10「加一个把 draft lift 成书的机制（保留 draft?）」）：正文 → 新书第一页（页名 = 稿名，Markdown 稿 = Markdown 页），书名默认 = 稿名；
  *  原稿**保留**（非破坏；不要了自己送回收站）；原稿是加密的 → 新书立即加密（明文只在本地 IDB 停留一步，同「新建即加密」）。 */
@@ -1536,7 +1562,7 @@ async function releaseForLibrary(): Promise<void> {
   else project.abandonOpen();   // 书还在读：那一次作废（v3.0.19 丁）
   if (!editor.isParked() && !(await editor.park())) { libraryReturn = "replaced"; return; }   // park = 离开这一篇（保存全部做完）再静默、身份清空；没放下 = 稿留在书库底下原样，回来时什么都不换
   editor.takeLeaveNote();   // 书库里没有「加载中…」盖它：提示已经露过了
-  editorEl.value = "";   // 纸面别留上一篇的字（parked 期间 input 不算数）
+  editorEl.value = ""; textLoaded();   // 纸面别留上一篇的字（parked 期间 input 不算数）
   renderTopbar(); setState(stateAny());
   galleryHost.refresh();   // 「打开中」标签 / 可删性按「没有打开的」重算
 }
@@ -1700,7 +1726,19 @@ function applyAdv(): void {
   const entry = document.getElementById("edgeAdv");   // 侧栏建好之前 boot 早期也可能被调
   if (entry) { entry.hidden = !pageWritable; entry.setAttribute("aria-pressed", advOn ? "true" : "false"); }
   adv!.setActive(on);
-  syncMarkdown();   // 逐段 / 小窗里照原文，出来再换回成品
+  const wys = document.getElementById("edgeWysiwyg");
+  if (wys) { wys.hidden = !markdownWritable(); wys.setAttribute("aria-pressed", mdEditOn ? "true" : "false"); }
+  syncMarkdown();   // 逐段 / 小窗里照原文，出来再换回成品 / 所见即所得
+}
+/** 没锁的 Markdown 页：原文 ⇄ 所见即所得（v4.0.8）。字、光标、停在哪都不变，只换显示。 */
+function setMdEdit(on: boolean): void {
+  if (!markdownWritable()) return;
+  const blocked = on ? wysiwygBlocked() : null;
+  if (blocked) { setStatus(t(blocked === "pixel" ? "md.wysiwygNoPixel" : "md.wysiwygNoAdv"), { error: true }); return; }
+  mdEditOn = on; deviceKvSet("mdEdit", on ? "wysiwyg" : null);
+  focusWriting({ preventScroll: true });   // 先在这一边拿到焦点，换过去的时候跟着走
+  applyAdv();
+  if (on && ime.enabled) setStatus(t("md.wysiwygIme"));
 }
 function setAdv(on: boolean): void {
   if (on && !pageWritable) return;
@@ -2019,7 +2057,7 @@ imeDockReady = true;
 onTap(document, (e) => e.pointerType !== "mouse" && kbHiddenBy === "user" && !!asTextField(e.target), () => { kbHiddenBy = null; setTimeout(renderImeState, 0); }, { capture: true });   // 划动滚动不算「点」（v2.1.34）
 /** 纸面左下角的键盘钮：软键盘没露着、而这台设备可能用得上（触屏为主 / Quest）时才在。点 = 召出软键盘并把焦点放回文本框。 */
 function renderKbToggle(): void {
-  const usable = ime.enabled && softKeyboardPref() !== "off" && (TOUCH_PRIMARY || IS_QUEST_BROWSER) && !imeDock.keyboardShown();
+  const usable = !mdPage?.editing() && ime.enabled && softKeyboardPref() !== "off" && (TOUCH_PRIMARY || IS_QUEST_BROWSER) && !imeDock.keyboardShown();
   kbToggle.hidden = !usable || micButton.hidden;   // 纸面上没法打字的时候（锁着 / 图片页 / 没有稿）话筒不在，键盘钮也不在
 }
 kbToggle.addEventListener("mousedown", (e) => e.preventDefault());
@@ -2218,7 +2256,7 @@ function toggleMic(): void {
   })();
 }
 editorEl.addEventListener("input", () => { localSession?.notifyExternalInput(); });
-for (const el of [editorEl, advInput]) el.addEventListener("pointerdown", () => { if (localSession?.state === "recording") localSession.abort(); });   // 录着音点了正在写的框 = 光标要挪，这一句不落
+for (const el of [editorEl, advInput, $("markdownPage")]) el.addEventListener("pointerdown", () => { if (localSession?.state === "recording") localSession.abort(); });   // 录着音点了正在写的框 = 光标要挪，这一句不落
 
 // 语音键（docs/20260524-push-to-talk.md 终形：左 Ctrl keydown 立即起录，250ms 门决定留/丢，其它键 = 和弦 → 弃）。
 //   v2.3.6（user 2026-09-30「语音键能用 caps 吗，左 ctrl 和 ctrl c 撞车了」）：device-kv `pttKey` 可选 **CapsLock**——它是**切换式**（按一下开始、再按一下停），不是按住：
@@ -2447,7 +2485,7 @@ prefs.onChange("paperStyle", () => applyPaperStyle(paperStylePref()));
 // 上下对行（synced prefs rowAlign，缺 = 开）：锁着的 Markdown 页的成品，每一块占整数行（src/markdown/view.ts）。正文框天生每行一样高，不归它管。
 const rowAlignToggle = $<HTMLInputElement>("rowAlignToggle");
 const rowAlignPref = (): boolean => prefs.getItem<boolean>("rowAlign") !== false;
-function applyRowAlign(): void { rowAlignToggle.checked = rowAlignPref(); lockedMd?.sync(); }
+function applyRowAlign(): void { rowAlignToggle.checked = rowAlignPref(); mdPage?.sync(); }
 rowAlignToggle.addEventListener("change", () => { prefs.setItem("rowAlign", rowAlignToggle.checked); applyRowAlign(); });
 prefs.onChange("rowAlign", () => applyRowAlign());
 // 页脚字数统计（user 2026-09-10「页脚可以开一个字数统计，xx 字 xx 词，可设置里面 toggle 关」）：CJK 按字、拉丁按词（doc-model.statsForText）；偏好跟云（prefs），默认开。
@@ -2911,6 +2949,7 @@ document.addEventListener("keydown", (event: KeyboardEvent) => {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.key.length !== 1 && event.key !== "Backspace" && event.key !== "Enter") return;
   if (!recoverEditorFocus()) return;
+  if (mdPage?.editing()) return;   // 所见即所得还没接内置输入法：这一击的默认动作落进它
   void input.routeHardwareKey(editorEl, event);   // 这一击不丢：直接走编辑器的输入法路径（放行键的默认动作会落进刚聚焦的编辑器）
 });
 document.addEventListener("visibilitychange", () => {

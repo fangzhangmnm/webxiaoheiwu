@@ -70,9 +70,9 @@ sed -i -E "s|<meta name=\"asr-worker\" content=\"\./dist/asr-worker-[a-z0-9-]+\.
 grep -q "asr-worker-$WHASH.js" index.html || { echo "[build] ✗ index.html asr-worker meta not updated" >&2; exit 1; }
 echo "[build] $WOUT ($(stat -c%s "$WOUT") bytes)"
 
-# 0.95 Markdown 的成品（第三入口：src/markdown/view.ts + CodeMirror 6；锁着的 Markdown 页才取，URL 经 index.html <meta name="markdown-view"> 交给主 bundle）
+# 0.95 Markdown 的画法（第三入口：src/markdown/bundle.ts = 成品、所见即所得、公式预览 + CodeMirror 6；用到才取，URL 经 index.html <meta name="markdown-view"> 交给主 bundle）
 VIEW_TMP="$OUT_DIR/markdown-view-tmp.mjs"
-"$ESBUILD" ./src/markdown/view.ts --bundle --format=esm --target=es2020 --minify --sourcemap=linked --tree-shaking=true --outfile="$VIEW_TMP"
+"$ESBUILD" ./src/markdown/bundle.ts --bundle --format=esm --target=es2020 --minify --sourcemap=linked --tree-shaking=true --outfile="$VIEW_TMP"
 VHASH=$(sha256sum "$VIEW_TMP" | awk '{print substr($1, 1, 12)}')
 VOUT="$OUT_DIR/markdown-view-$VHASH.mjs"
 mv "$VIEW_TMP" "$VOUT"; mv "$VIEW_TMP.map" "$VOUT.map"
