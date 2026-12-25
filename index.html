@@ -319,6 +319,8 @@
     <!-- 通用 sheet（确认 / 输入 / 多选）——沿用 v1 密码框的视觉（crypto-modal 系） -->
     <!-- 内置输入法候选条：住 body 层（不在 .page 的堆叠上下文里），fixed 贴底跟着 --kb-offset，z = --z-ime（高于 sheet 500）——名字 sheet / 侧栏检索框里打字候选也在最上（user 2026-09-10「输入法的 z order 不对」） -->
     <div id="candidateBar" class="candidates hidden" aria-live="polite"></div>
+    <!-- 在 Markdown 原文里写公式时，光标所在的那一条画在这里（v4.0.7，src/markdown/preview-host.ts）：住 body 层，在候选条的位置上面 -->
+    <div id="mathPreview" class="math-preview" role="group" hidden aria-label="公式预览" data-i18n-aria="md.previewAria"></div>
     <!-- app 内软键盘 + 常驻候选（v2.1.16，user 2026-09-29「软键盘的时候候选框和软键盘应该在一起，就和手机一样，然后常驻」）：住 body 层贴底，纸面让出它的高度（:root --dock-h）；内容由 src/input/dock.ts 画 -->
     <div id="imeDock" class="ime-dock hidden" aria-hidden="true"></div>
     <div id="sheet" class="crypto-modal hidden" role="dialog" aria-modal="true">

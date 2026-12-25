@@ -2405,3 +2405,31 @@ span.md-why { margin-left: 0.5em; }
 .md-rows .md-table :is(th, td):first-child { box-shadow: inset var(--rule-w) 0 0 var(--line-strong), inset calc(-1 * var(--rule-w)) calc(-1 * var(--rule-w)) 0 var(--line-strong); }
 .md-rows .md-cell { position: relative; top: var(--drop); min-height: var(--editor-lh); }
 .md-rows .md-cell-text { font-size: 0.9em; line-height: 0; }
+
+/* ── 在 Markdown 原文里写公式：光标所在那一条的预览（v4.0.7，src/markdown/preview-host.ts）──
+   位置固定在候选条上面，组不组字都不挪；话筒 / 键盘钮在它下面那一排。--math-bottom = 它的底边，--math-h = 它现在多高（app.ts 写），提示（toast）照着让到它上面。
+   --cand-band = 悬浮候选条连缝占的高；软键盘露着时候选条在键盘里，不占。 */
+body { --cand-band: calc(61px + 30px * (var(--cand-scale) - 1)); --math-lift: 0px; --math-bottom: calc(var(--sheet-bottom) + 8px + var(--cand-band) + var(--math-lift)); --math-aside: 24px; }
+@media (pointer: coarse) { body { --cand-band: calc(79px + 34px * (var(--cand-scale) - 1)); } }
+body.ime-docked { --cand-band: 0px; }
+body.adv { --math-bottom: calc(var(--sheet-bottom) + 20px + var(--adv-h, 0px) + 18px + var(--cand-band) + var(--math-lift)); }
+body.ime-docked:has(.offline-bar:not(.hidden)) { --math-lift: 36px; }
+body.ime-docked:has(.mic-button:not([hidden])) { --math-aside: 148px; }   /* 平板：话筒还在纸上，和它同一排，两边让开 */
+body.ime-docked:has(.mic-side:not([hidden])) { --math-aside: 236px; }
+.math-preview {
+  position: fixed; left: 50%; bottom: var(--math-bottom); transform: translateX(-50%); z-index: var(--z-page);
+  display: flex; flex-direction: column; box-sizing: border-box; width: max-content; min-width: 48px; max-width: calc(min(100%, var(--box-max)) - var(--math-aside));
+  padding: 6px 14px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg-1); box-shadow: 0 6px 18px rgba(58, 40, 24, 0.2);
+  font-size: var(--editor-font); color: var(--ink); cursor: default; user-select: none; -webkit-user-select: none;
+}
+.math-preview[hidden] { display: none; }
+.math-preview-ink { flex: 0 1 auto; min-height: 0; margin-block: auto; overflow: hidden; line-height: 1.5; }
+.math-preview-ink > div { width: max-content; margin-inline: auto; padding: 3px 1px; white-space: nowrap; }
+.math-preview-ink:empty { display: none; }
+.math-preview-ink.is-over { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.math-preview-ink.is-stale { opacity: 0.4; }
+.math-preview .katex { font-size: 1.12em; color: var(--ink); }
+.math-preview .katex-display { margin: 0; }
+.math-preview .md-why { flex: none; overflow-wrap: anywhere; }
+.math-preview .md-why:empty { display: none; }
+body:has(.math-preview:not([hidden])) .toast.toast { bottom: calc(var(--math-bottom) + var(--math-h, 0px) + 8px); }

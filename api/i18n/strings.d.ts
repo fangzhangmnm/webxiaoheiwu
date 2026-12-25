@@ -664,6 +664,14 @@ export declare const S: {
         readonly zh: "Markdown 的排版没取到，先照原文显示";
         readonly en: "Could not load the Markdown view; showing the source";
     };
+    readonly "md.previewAria": {
+        readonly zh: "公式预览";
+        readonly en: "Formula preview";
+    };
+    readonly "md.previewFailed": {
+        readonly zh: "公式的排版没取到，这次先不显示公式预览";
+        readonly en: "Could not load the formula renderer; no formula preview for now";
+    };
     readonly "md.mathFailed": {
         readonly zh: "公式的排版没取到，公式先照原文显示";
         readonly en: "Could not load the formula renderer; showing formulas as source";

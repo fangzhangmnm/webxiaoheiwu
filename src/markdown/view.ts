@@ -1,6 +1,6 @@
 // 锁着的 Markdown 页的成品：把 compile.ts 编出来的去向用 CodeMirror 6 画出来，只读，不接任何输入。created 2026-12-24 by Claude Code（会话 wxhw-md5）
 //   设计 = ai-docs/workorders/markdown-epoch.md 第 5 刀。
-//   这个文件是单独一个包的入口（scripts/build.sh → dist/markdown-view-<hash>.mjs），打开锁着的 Markdown 页才取；主包只准 `import type` 它，接线在 view-host.ts。
+//   这个文件是单独一个包的入口（scripts/build.sh → dist/markdown-view-<hash>.mjs），打开锁着的 Markdown 页、或者在原文里写到公式才取；主包只准 `import type` 它，取包在 packages.ts，接线在 view-host.ts。
 //   不认识书、不认识文案、不认识 KaTeX 从哪来：图、公式、要说的话都由 deps 给。
 //   画法：
 //     · 原文一个字不动地放进 CodeMirror，去向变成装饰：属性 = mark，藏 = 空的 replace，盒子 = 带 widget 的 replace。所以选中复制出来的就是 Markdown 原文。
@@ -16,9 +16,10 @@ import { EditorState, type Range as Placed } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, keymap } from "@codemirror/view";
 import { selectAll } from "@codemirror/commands";
 import { compile, type Attr, type Box, type Cell, type Compiled, type Container, type Line, type Span } from "./compile.ts";
+import { drawMath, type MathEngine } from "./math-render.ts";
 
-/** KaTeX 用到的那一个口。 */
-export interface MathEngine { render(tex: string, into: HTMLElement, options: Record<string, unknown>): void }
+export { createMathPreview } from "./math-preview.ts";   // 源码旁边的公式预览（第 6 刀）：不用 CodeMirror，跟着这个包走是因为编译也在这里
+
 /** 图从哪来：url = 直接给 <img> 用的地址；note = 画不出来，照这句话说（external = 外站的图，不取，地址留着让人自己点）。 */
 export type PageImage = { kind: "image"; url: string } | { kind: "note"; text: string; external?: string };
 export interface ViewDeps {
@@ -224,16 +225,13 @@ function mathNode(ink: Ink, span: Span, box: Extract<Box, { type: "math" }>): HT
   const node = el(box.block ? "div" : "span", box.block ? "md-math-block" : "md-math");
   const raw = (): HTMLElement => el("span", "md-raw", ink.source.slice(span.from, span.to));
   if (!ink.math) { node.append(raw()); return node; }
-  try {
-    // strict 关掉 = 公式里写中文不算错；trust 关掉 = \href、\includegraphics 这类不生效
-    ink.math.render(box.tex, node, { displayMode: box.display, throwOnError: true, strict: false, trust: false, maxSize: 40, maxExpand: 1000 });
-    if (!box.block) {
-      if (ink.rows) giveRoom(node);
-      sealEnds(node);
-    }
-  } catch (e) {
+  const why = drawMath(ink.math, box.tex, box.display, node);
+  if (why != null) {
     node.classList.add("is-wrong");
-    node.replaceChildren(raw(), el(box.block ? "div" : "span", "md-why", ink.deps.mathError((e instanceof Error ? e.message : String(e)).replace(/^KaTeX parse error:\s*/, ""))));
+    node.replaceChildren(raw(), el(box.block ? "div" : "span", "md-why", ink.deps.mathError(why)));
+  } else if (!box.block) {
+    if (ink.rows) giveRoom(node);
+    sealEnds(node);
   }
   return node;
 }

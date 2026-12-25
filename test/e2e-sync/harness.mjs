@@ -78,9 +78,9 @@ export async function createWorld() {
     } catch (e) { return JSON.stringify({ err: { message: String(e?.message ?? e), status: e?.status, name: e?.name } }); }
   }
   async function device(tag, opts = {}) {
-    const ctx = await browser.newContext({ viewport: { width: opts.width ?? 1100, height: opts.height ?? 800 }, deviceScaleFactor: 1 });
+    const ctx = await browser.newContext({ viewport: { width: opts.width ?? 1100, height: opts.height ?? 800 }, deviceScaleFactor: 1, ...opts.context });   // context：触屏这类（探针用）
     await ctx.exposeFunction("__e2eCloud", handle);
-    await ctx.addInitScript((kv) => { try { localStorage.setItem(kv + "imeEnabled", "0"); } catch {} }, KV);   // 无头打字走裸字母
+    if (!opts.ime) await ctx.addInitScript((kv) => { try { localStorage.setItem(kv + "imeEnabled", "0"); } catch {} }, KV);   // 无头打字走裸字母
     const page = await ctx.newPage();
     const errors = [];
     page.on("pageerror", (e) => errors.push(`[${tag}] pageerror: ${e.message}`));

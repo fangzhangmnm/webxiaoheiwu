@@ -179,6 +179,8 @@ export const S = {
   "md.imageExternal":    { zh: "外站的图，不自动取", en: "Image on another site, not fetched" },
   "md.imageBroken":      { zh: "这张图打不开：{src}", en: "Cannot open this image: {src}" },
   "md.viewFailed":       { zh: "Markdown 的排版没取到，先照原文显示", en: "Could not load the Markdown view; showing the source" },
+  "md.previewAria":      { zh: "公式预览", en: "Formula preview" },
+  "md.previewFailed":    { zh: "公式的排版没取到，这次先不显示公式预览", en: "Could not load the formula renderer; no formula preview for now" },
   "md.mathFailed":       { zh: "公式的排版没取到，公式先照原文显示", en: "Could not load the formula renderer; showing formulas as source" },
   "img.pickTitle":       { zh: "加图片页", en: "Add image pages" },
   "img.pickHint":        { zh: "长边超过 2048 会缩小并转成 JPEG；小图只剥掉隐私 metadata；动图 GIF 原样进来。", en: "Long edge over 2048 is downscaled to JPEG; small images only lose their privacy metadata; animated GIFs pass through as-is." },
