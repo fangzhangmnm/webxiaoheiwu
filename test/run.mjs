@@ -35,6 +35,7 @@ import "./name-input.test.mjs";   // 2026-12-24 人打的名字 → 页的文件
 import "./project-cadence.test.mjs";   // 2026-09-10 ADR-0015 书的落盘节律
 import "./z-index.test.mjs";
 import "./formula-edit.test.mjs";   // 2026-12-24 公式编辑的动作和光标
+import "./formula-dress.test.mjs";   // 2026-12-24 排好的式子里每个字归原文哪一项
 import "./image.test.mjs";
 import "./book-cover.test.mjs";   // 2026-09-29 书库封面印书名 + 日期前缀两种写法
 import "./long-image.test.mjs";   // 2026-09-30 长图排版：折行 / 避头尾 / 切片（纯函数）
@@ -45,6 +46,7 @@ import "./markdown-tree.test.mjs";   // 2026-10-23 TXT 导出 = markdown 树（�
 import "./markdown-compile.test.mjs";   // 2026-12-24 Markdown 的编译：原文 → 每个字的去向 + 行的角色（工单 markdown-epoch 第 4 刀）
 import "./markdown-view.test.mjs";   // 2026-12-24 锁着的 Markdown 页的成品：地址认页 + 两个包用到才取（工单 markdown-epoch 第 5 刀）
 import "./math-at.test.mjs";   // 2026-12-24 光标在哪条公式里、写到一半的公式怎么补全（工单 markdown-epoch 第 6 刀）
+import "./math-source.test.mjs";   // 2026-12-24 改过的公式写回原文（工单 keyboard 第 2 刀）
 import "./embed-text.test.mjs";   // 2026-09-30 PDF 引擎：TTF 解析 / 子集 + PDF 结构（要一款真字体，没有就 SKIP）
 import "./pip.test.mjs";   // 2026-10-24 小窗高度收成整行
 import "./adv-paragraphs.test.mjs";   // 2026-10-25 对话框模式：段落模型（纯函数）

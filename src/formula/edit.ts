@@ -146,9 +146,10 @@ function join(...parts: (string | Draft)[]): Draft {
 const emptyScript = (which: "sub" | "sup"): Draft => ({ tex: which === "sup" ? "^{}" : "_{}", holes: [2], braces: [{ at: 2, was: "" }] });
 
 const partsFrom = (item: Item): number => Math.min(...item.slots.map((s) => s.from), item.primes?.from ?? Infinity);
-const attached = (item: Item | undefined): item is Item => item?.kind === "scripts" && !item.own;
+/** 挂在左边那个字上的标。 */
+export const attached = (item: Item | undefined): item is Item => item?.kind === "scripts" && !item.own;
 /** {}_c 的 {} 是删掉底字留下的空位。 */
-const lostBase = (d: Draft, item: Item | undefined): boolean => !!item?.own && d.holes.some((p) => p > item.from && p < partsFrom(item));
+export const lostBase = (d: Draft, item: Item | undefined): boolean => !!item?.own && d.holes.some((p) => p > item.from && p < partsFrom(item));
 
 /** from / to = 放进去的那一段落在哪；row = 这一层现在的名字。 */
 interface Put extends Edited { from: number; to: number; row: number }

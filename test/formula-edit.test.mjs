@@ -1,29 +1,15 @@
 // 公式编辑的动作和光标（src/formula/）。created 2026-12-24 by Claude Code（会话 wxhw-kb1）
 //   ① 设计稿那张表和工单第 1 刀的验收，照键一下一下按 ② 每个动作一组 ③ 命令表和 vendor/katex 对得上 ④ 随机公式 × 随机动作核约定
-import { readFileSync } from "node:fs";
 import { describe, it, eq, assert } from "./runner.mjs";
 import { parse } from "../src/formula/parse.ts";
 import { ARGS, COVERS, FRACTIONS, LENGTHS, SIZED, SYMBOLS, UNSUPPORTED } from "../src/formula/commands.ts";
 import { apply, open, selection, stops, texOf } from "../src/formula/edit.ts";
+import { act, ast, draws, formulas, KATEX, KEYS, random } from "./formula-random.mjs";
 
-// ── KaTeX：画不画得出由它说了算 ──
-const KATEX = readFileSync(new URL("../vendor/katex/katex.min.js", import.meta.url), "utf8");
-const katex = (() => { const m = { exports: {} }; new Function("module", "exports", KATEX)(m, m.exports); return m.exports; })();
-const ast = (tex) => katex.__parse(tex, { strict: false, trust: false, throwOnError: true, displayMode: true, maxExpand: 1000 });
-const draws = (tex) => { try { ast(tex); return true; } catch { return false; } };
 /** 去掉位置只留结构，拿来比「画出来是不是同一个东西」。 */
 const shape = (tex) => JSON.stringify(ast(tex), (k, v) => (k === "loc" ? undefined : v));
 
 // ── 按键 ──
-const KEYS = {
-  上标: { type: "script", which: "sup" }, 下标: { type: "script", which: "sub" },
-  另列下标: { type: "script", which: "sub", own: true }, 另列上标: { type: "script", which: "sup", own: true },
-  分数: { type: "fraction" }, 根号: { type: "root" }, 括号: { type: "pair", open: "(", close: ")" }, 方括号: { type: "pair", open: "[", close: "]" },
-  大括号: { type: "pair", open: "\\left(", close: "\\right)" },
-  出: { type: "out" }, 退: { type: "backspace" }, 回正文: { type: "leave" }, 全选: { type: "selectAll" }, 复制: { type: "copy" }, 剪切: { type: "cut" },
-  "←": { type: "move", dir: "left" }, "→": { type: "move", dir: "right" }, "↑": { type: "move", dir: "up" }, "↓": { type: "move", dir: "down" },
-  "⇧←": { type: "move", dir: "left", extend: true }, "⇧→": { type: "move", dir: "right", extend: true },
-};
 const press = (state, keys) => {
   let clip = "";
   for (const k of keys.trim().split(/\s+/)) {
@@ -200,30 +186,7 @@ describe("公式编辑 · 原文", () => {
   });
 });
 
-// ── 随机 ──
-const random = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-function formula(rnd, depth = 0) {
-  const pick = (a) => a[Math.floor(rnd() * a.length)], group = () => `{${formula(rnd, depth + 1)}}`;
-  const ATOMS = ["a", "b", "J", "m", "2", "0", "+", "-", "=", ",", "(", ")", "[", "]", "\\alpha", "\\delta ", "\\sum", "\\int\\limits", "\\to", "\\,", "\\{", "|", "\\mathbf{A}", "\\mathrm d", "\\text{若 a_b}", "\\operatorname*{Tr}", "\\quad", "\\bigl(", "\\not=", "\\displaystyle", "\\\\", "\\begin{matrix}a&b\\\\c&d\\end{matrix}", "{}", "\\kern1em", "'", "字"];
-  let out = "";
-  for (let n = Math.floor(rnd() * (depth ? 4 : 7)); n >= 0; n--) {
-    const r = rnd(), deep = depth < 3;
-    out += r < 0.6 || !deep ? pick(ATOMS) : r < 0.72 ? pick(["\\frac", "\\dfrac ", "\\binom"]) + pick([group, () => "1"])() + group() : r < 0.8 ? "\\sqrt" + pick(["", "[3]", "[n+1]"]) + group() : r < 0.86 ? `\\left(${formula(rnd, depth + 1)}\\right]` : r < 0.92 ? pick(["\\hat", "\\overline"]) + group() : group();
-    if (rnd() < 0.35 && deep) out += pick([() => "^2", () => "_" + group(), () => "^" + group() + "_c", () => "_{m}^\\alpha ", () => "{}_c", () => "'^2", () => "_ a"])();
-    if (rnd() < 0.15) out += " ";
-  }
-  return out;
-}
-const PASTES = ["x", "2", "+", "\\beta", "'", "^2", "_m^a", "{}_c", "\\frac{a}{b}", "x_1^2", "\\left[a\\right]", "a b", "\\mathcal{O}", "{y}", "\\\\", "[", "]", "\\sqrt[3]{x}"];
-const act = (rnd, s) => {
-  const r = rnd(), pick = (a) => a[Math.floor(rnd() * a.length)];
-  if (r < 0.3) return { type: "insert", tex: pick(PASTES) };
-  if (r < 0.45) return { type: "place", caret: pick(stops(s.tex)), extend: rnd() < 0.4 };
-  return pick([...Object.values(KEYS), KEYS.退, KEYS.退, KEYS.退, KEYS.上标, KEYS.下标, KEYS.分数]);
-};
-
 describe("公式编辑 · 随机", () => {
-  const formulas = (n, seed) => { const rnd = random(seed), out = []; while (out.length < n) { const f = formula(rnd); if (!/\\\\\s*[\^_']/.test(f) && draws(f)) out.push(f); } return out; };   // 换行后面直接写标的不要：KaTeX 把它挂在换行上
   it("KaTeX 画得出的都读得出来；每一项的位置铺得对", () => {
     for (const f of formulas(600, 1)) {
       const top = parse(f);

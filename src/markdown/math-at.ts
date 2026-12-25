@@ -13,12 +13,13 @@ export interface MathHere {
   open: boolean;
 }
 
-type MathSpan = Span & { kind: "box"; box: Extract<Box, { type: "math" }> };
+export type MathSpan = Span & { kind: "box"; box: Extract<Box, { type: "math" }> };
 /** 全部的去向，连表格格子里的。 */
 function* flat(spans: readonly Span[]): Generator<Span> {
   for (const s of spans) if (s.kind === "box" && s.box.type === "table") for (const row of [s.box.head, ...s.box.rows]) for (const cell of row) yield* flat(cell.spans); else yield s;
 }
-function* formulas(spans: readonly Span[]): Generator<MathSpan> { for (const s of flat(spans)) if (s.kind === "box" && s.box.type === "math") yield s as MathSpan; }
+/** 全部的公式，连表格格子里的，按原文的先后。 */
+export function* formulas(spans: readonly Span[]): Generator<MathSpan> { for (const s of flat(spans)) if (s.kind === "box" && s.box.type === "math") yield s as MathSpan; }
 /** 公式里面还有一个没转义的 $：多半是左边那个 $ 还没关，关到后面一条公式的头上去了。 */
 const swallowed = (tex: string): boolean => tex.replace(/\\[\s\S]/g, "").includes("$");
 

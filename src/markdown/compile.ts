@@ -28,8 +28,9 @@ export type Align = "left" | "center" | "right" | null;
 export interface Cell extends Range { spans: Span[] }
 
 export type Box =
-  /** 公式。tex = 去掉定界符和行首前缀的 LaTeX；display = 用独立公式的大样式；block = 独占整行（可以跨几行）。 */
-  | { type: "math"; tex: string; display: boolean; block: boolean }
+  /** 公式。tex = 去掉定界符和行首前缀的 LaTeX；display = 用独立公式的大样式；block = 独占整行（可以跨几行）。
+   *  body = 定界符里面的字在原文里是哪几段，一行一段。tex 是拿来画的：去了两头的空白，格子里的 \| 已经变成 |。写回去走 math-source.ts。 */
+  | { type: "math"; tex: string; display: boolean; block: boolean; body: Range[] }
   /** 图。src 照原文（去掉了尖括号和转义），指向书里的图片页还是网址由后端认；block = 这一行只有这张图。 */
   | { type: "image"; src: string; alt: string; title: string; block: boolean }
   /** 表格。align 的长度 = 列数；某一行的格数可以比列数多或少（多出来的也给，不丢字）。 */
@@ -261,10 +262,12 @@ export function compile(source: string): Compiled {
         for (let l = lineOf(from), e = lineOf(to); l <= e; l++) indented.add(l);
         return false;
       }
-      case "MathBlock":
+      case "MathBlock": {
         setRole(n, { type: "math" });
-        canvas.setBox(from, to, { type: "math", tex: n.node.getChildren("MathText").map((t) => at(t)).join("\n").trim(), display: true, block: true });
+        const body = n.node.getChildren("MathText").map((t): Range => ({ from: t.from, to: t.to }));
+        canvas.setBox(from, to, { type: "math", tex: body.map(at).join("\n").trim(), display: true, block: true, body });
         return false;
+      }
       case "HTMLBlock": case "CommentBlock": case "ProcessingInstructionBlock":
         setRole(n, { type: "html" });
         if (name === "HTMLBlock") for (const m of at(n).matchAll(/<br *\/?>/gi)) canvas.setBox(from + m.index, from + m.index + m[0].length, { type: "break" });
@@ -313,8 +316,8 @@ export function compile(source: string): Compiled {
         if (/^<br *\/?>$/i.test(at(n))) canvas.setBox(from, to, { type: "break" });
         return;
       case "MathInline": {
-        const size = n.node.firstChild!.to - from, tex = source.slice(from + size, to - size).trim();
-        canvas.setBox(from, to, { type: "math", tex: inside(n, "TableCell") ? tex.replaceAll("\\|", "|") : tex, display: size === 2 && source[from + 1] !== "(", block: false });
+        const size = n.node.firstChild!.to - from, body = { from: from + size, to: to - size }, tex = at(body).trim();
+        canvas.setBox(from, to, { type: "math", tex: inside(n, "TableCell") ? tex.replaceAll("\\|", "|") : tex, display: size === 2 && source[from + 1] !== "(", block: false, body: [body] });
         return false;
       }
       case "Image": {

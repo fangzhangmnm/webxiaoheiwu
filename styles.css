@@ -2433,3 +2433,23 @@ body.ime-docked:has(.mic-side:not([hidden])) { --math-aside: 236px; }
 .math-preview .md-why { flex: none; overflow-wrap: anywhere; }
 .math-preview .md-why:empty { display: none; }
 body:has(.math-preview:not([hidden])) .toast.toast { bottom: calc(var(--math-bottom) + var(--math-h, 0px) + 8px); }
+
+/* ── 公式编辑面（src/formula/field.ts，2026-12-24，工单 keyboard 第 2 刀）──
+   公式本身和成品排得一模一样（字号、边距同 .md-page .katex 和 .md-math-block，那边改了这边一起改），打开编辑时一个字都不挪。
+   光标、底色从 .formula-anchor 画出去：它不占地方，待在公式的开头；底色垫在字下面，光标盖在上面，位置都由 field.ts 写。 */
+.formula-field { position: relative; z-index: 0; cursor: text; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.formula-field.is-display { display: block; padding: 0.45em 2px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; text-align: center; border-radius: 6px; background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.formula-field.is-display::-webkit-scrollbar { display: none; }
+.formula-field.is-display, .formula-field .base { touch-action: pan-y; }   /* 横着拖归编辑面，竖着滑归页面 */
+.formula-field .katex { position: relative; z-index: 1; font-size: 1.12em; color: var(--ink); }
+.formula-field .katex-display { margin: 0; }
+.formula-anchor { position: absolute; width: 0; height: 0; pointer-events: none; }
+.formula-under { position: absolute; z-index: 0; left: 0; top: 0; }
+.formula-ground, .formula-row, .formula-picked { position: absolute; border-radius: 3px; background: var(--pad); box-shadow: 0 0 0 var(--more, 0) var(--pad); }
+.formula-ground { --pad: color-mix(in srgb, var(--accent) 6%, transparent); --more: 2px; pointer-events: auto; }
+.formula-ground::after { content: ""; position: absolute; inset: -6px -10px; touch-action: pan-y; }   /* 行内的公式小，外面一圈也算点在它上面：末尾、分母最右边才点得到 */
+.formula-row { --pad: color-mix(in srgb, var(--accent) 17%, transparent); --more: 1.5px; }
+.formula-picked { --pad: rgba(160, 88, 38, 0.28); }
+.formula-caret { position: absolute; z-index: 2; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--accent); }
+.formula-caret[hidden] { display: none; }
+.formula-hole { color: var(--accent); opacity: 0.55; }

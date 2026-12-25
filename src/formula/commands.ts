@@ -57,6 +57,12 @@ export function canCarryScripts(text: string): boolean {
   return !word || !NOT_BASE.has(word[1]!);
 }
 
+/** 管着后面所有字的，或者把一层劈开的：不能单独包进一层里。 */
+export function startsMode(text: string): boolean {
+  const word = /^\\([a-zA-Z]+)/.exec(text)?.[1];
+  return text.startsWith("\\\\") || (!!word && (NOT_BASE.has(word) || word === "middle"));
+}
+
 /** 不要参数的：\alpha、\sum、\to、\quad。\log{n} 的 {n} 不归它。 */
 export const SYMBOLS = set(`
   AA Alpha And Bbbk Beta Box Bumpeq Cap Chi Colonapprox Coloneq Coloneqq Colonsim Complex Cup DOTSB DOTSI DOTSX Dagger Darr Delta Diamond Doteq
