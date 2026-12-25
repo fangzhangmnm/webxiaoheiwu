@@ -28,6 +28,8 @@ export interface MarkdownDisplayDeps {
     onFollow(): void;
     /** 编辑面里公式预览最高能到多少（px）。 */
     room(): number;
+    /** 内置输入法里还有没选完的拼音：点公式先不进去。要不要说一句由这里定。 */
+    holdFormula(): boolean;
     /** 编辑面给读屏的名字。 */
     label: string;
     /** 换了显示方式（新的那一种还没拿到焦点）：纸面上的件重排。 */
@@ -47,6 +49,8 @@ export interface MarkdownDisplay {
     field(): Field | null;
     /** f 是不是正文：编辑面那一面，或者里面正在排好的样子上改的那条公式。 */
     owns(f: Field): boolean;
+    /** 正在改的那条公式给输入管线的那一面；没在改 = null。 */
+    formulaField(): Field | null;
     /** 公式在排好的样子上改（插入、进去、键面的每个键）。没在显示编辑面 = null。 */
     formula(): FormulaDesk | null;
     /** 光标走到公式上，是在排好的样子上改，还是露 LaTeX（缺省）。换一页照旧。 */

@@ -23,7 +23,7 @@ import { SeatWidget, dressInline, type Layout, type Seat, type Tools } from "./v
 /** 从哪进：两头，或者屏幕上的一点。was = 按下那一刻公式在哪、横着滚了多少（换成编辑面以后它可能挪了，照这个对回来）。 */
 type Where = "start" | "end" | { x: number; y: number; was: { left: number; top: number; scroll: number } } | { x: number; edge: "top" | "bottom" };
 
-/** 给键面、给探针的那一面（第 5 刀的面板接这里）。 */
+/** 给键面（src/input/formula-panel.ts）、给探针的那一面。 */
 export interface FormulaDesk {
   /** 公式要不要在排好的样子上改。缺省不要。 */
   enable(on: boolean): void;
@@ -58,6 +58,8 @@ export interface DeskDeps {
   bare(state: EditorState): number | null;
   /** 正在组字、鼠标还按着：先别换样子。 */
   busy(): boolean;
+  /** 内置输入法里还有没选完的拼音：点公式不进去。 */
+  hold(): boolean;
   /** 样子对一遍。 */
   refresh(): void;
   follow(): void;
@@ -454,6 +456,7 @@ export function createFormulaDesk(doc: Document, d: DeskDeps): {
     version: () => version,
     press(e, ink, at) {
       const s = find(d.view().state, ({ s, whole }) => (s.box.block ? whole.from <= at && at <= whole.to : s.from <= at && at < s.to));
+      if (s && d.hold()) return true;
       const { left, top } = corner(ink);
       if (!s || !enter(s, { x: e.clientX, y: e.clientY, was: { left, top, scroll: ink.scrollLeft } })) return false;
       drag(e);

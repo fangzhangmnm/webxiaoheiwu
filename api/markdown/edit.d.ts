@@ -22,6 +22,8 @@ export interface EditHooks {
     room(): number;
     /** 公式开始在排好的样子上改了：给输入管线的那一面；改完了 = null。叫的时候还没给焦点。 */
     onFormula(face: Field | null): void;
+    /** 内置输入法里还有没选完的拼音：点公式先不进去，这一下什么都不动。 */
+    holdFormula(): boolean;
     /** 给读屏的名字。 */
     label: string;
 }

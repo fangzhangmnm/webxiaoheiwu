@@ -1920,7 +1920,13 @@ body.ime-docked .gallery-full { bottom: var(--dock-h, 0px); }
 /* 手机候选条右端的「收起」（v2.3.31，照 iPhone：一道竖线 + ⌄）；候选行吃掉剩下的宽、自己横滑 */
 .ime-strip .ime-cands { flex: 1 1 0; min-width: 0; }
 .ime-strip-hide { flex: none; width: 44px; margin: 6px 0; padding: 0; border: 0; border-left: 1px solid color-mix(in srgb, var(--line-strong) 60%, transparent); background: transparent; color: var(--ink-soft); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-.ime-strip-hide[hidden] { display: none; }
+.ime-strip-hide[hidden], .ime-cands[hidden], .ime-tools[hidden], .ime-tool[hidden] { display: none; }
+/* 正文工具（原版＋公式，v4.0.16）：候选条空着时占它的地方，条的高不变 */
+.ime-tools { flex: 1 1 0; min-width: 0; height: var(--strip-cand-h); display: flex; align-items: center; gap: 6px; padding: 0 6px; }
+.ime-tool { flex: 0 1 auto; min-width: 0; height: calc(var(--strip-cand-h) - 8px); padding: 0 14px; border: 0; border-radius: 8px; background: var(--key-fn-bg); color: var(--ink-soft); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.ime-tool:active { background: var(--key-pressed); }
+/* 正在改公式：字母键和候选条让开，换上公式键面 */
+.ime-dock.formula > .ime-strip, .ime-dock.formula > .ime-keys { display: none; }
 .ime-strip-hide .ico { width: 20px; height: 20px; pointer-events: none; }
 /* 键盘里的话筒键（手机底排，v2.3.31）：录音中 = 实心强调色；转写中 = 强调色字 */
 .ime-key.mic.mic-recording, .ime-key.mic.mic-listening { background: var(--accent); color: #faf2e2; }
@@ -2488,7 +2494,7 @@ body:has(.math-preview:not([hidden], .is-under)) .toast.toast { bottom: calc(var
 .fk { container-type: inline-size; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; font-family: var(--font-ui); background: var(--kb-bg); color: var(--ink); }
 .fk-panel { position: relative; max-width: 1400px; margin: 0 auto; padding: 2px 3px; --fk-row: clamp(32px, 7vh, 50px); --fk-tool: clamp(32px, 6vh, 42px); --fk-gap: 2.5px; }
 .fk-row { display: grid; grid-template-rows: 100%; height: var(--fk-row); }
-.fk-tools { grid-template-columns: repeat(7, minmax(0, 1fr)); height: var(--fk-tool); }
+.fk-tools { grid-template-columns: repeat(8, minmax(0, 1fr)); height: var(--fk-tool); }
 .fk-marks { grid-template-columns: repeat(11, minmax(0, 1fr)); }
 .fk-cells { grid-template-columns: repeat(80, minmax(0, 1fr)); }
 .fk-key { grid-row: 1; grid-column: var(--narrow); padding: var(--fk-gap); min-width: 0; box-sizing: border-box; cursor: pointer; }

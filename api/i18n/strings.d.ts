@@ -1888,6 +1888,22 @@ export declare const S: {
         readonly zh: "打字时自动规整标点（现在只管引号：跟上面的引号样式走）";
         readonly en: "Tidy punctuation as you type (for now just quotes, following the quote style above)";
     };
+    readonly "ui.ime.face": {
+        readonly zh: "内置键盘（本机）";
+        readonly en: "Built-in keyboard (this device)";
+    };
+    readonly "ui.ime.face.builtin": {
+        readonly zh: "wxhw 原版";
+        readonly en: "Original";
+    };
+    readonly "ui.ime.face.formula": {
+        readonly zh: "原版＋公式";
+        readonly en: "Original + formulas";
+    };
+    readonly "ui.ime.faceHint": {
+        readonly zh: "原版＋公式：打中文和原版一样。在 Markdown 页的所见即所得里，点公式就在排好的样子上改，下面换成公式键盘；软键盘的候选条空着时有「公式」「公式块」「退一级」「缩进」。实体键盘按 Alt+= 插公式，Alt+Shift+= 插公式块。换来换去不改稿子。";
+        readonly en: "Original + formulas: Chinese typing is unchanged. In WYSIWYG on Markdown pages, tap a formula to edit it as typeset, with a formula keyboard below; when the candidate strip is empty it offers Formula, Block, Outdent and Indent. On a hardware keyboard, Alt+= inserts a formula and Alt+Shift+= a formula block. Switching never changes your text.";
+    };
     readonly "ui.ime.softKeyboard": {
         readonly zh: "内置软键盘（本机）";
         readonly en: "Built-in on-screen keyboard (this device)";
@@ -1986,7 +2002,7 @@ export declare const S: {
     };
     readonly "fk.copy": {
         readonly zh: "复制此式";
-        readonly en: "Copy formula";
+        readonly en: "Copy";
     };
     readonly "fk.paste": {
         readonly zh: "粘贴";
@@ -1995,6 +2011,58 @@ export declare const S: {
     readonly "fk.undo": {
         readonly zh: "撤销";
         readonly en: "Undo";
+    };
+    readonly "fk.source": {
+        readonly zh: "原文";
+        readonly en: "LaTeX";
+    };
+    readonly "fk.sourceName": {
+        readonly zh: "露出这条公式的 LaTeX 原文，手工修";
+        readonly en: "Show this formula's LaTeX source to edit by hand";
+    };
+    readonly "fk.sourceEmpty": {
+        readonly zh: "公式还是空的，没有原文可修";
+        readonly en: "The formula is still empty; there is no source to edit";
+    };
+    readonly "fk.copied": {
+        readonly zh: "公式已复制";
+        readonly en: "Formula copied";
+    };
+    readonly "fk.copyFailed": {
+        readonly zh: "没能写进系统剪贴板；在公式键盘上点「粘贴」照样能用";
+        readonly en: "Could not write to the system clipboard; Paste on the formula keyboard still works";
+    };
+    readonly "fk.pasteNone": {
+        readonly zh: "剪贴板里没有字，或者浏览器没让读";
+        readonly en: "The clipboard has no text, or the browser did not allow reading it";
+    };
+    readonly "fk.pasteUnread": {
+        readonly zh: "这段粘不进公式：读不成一条完整的 LaTeX";
+        readonly en: "Cannot paste this into the formula: it does not read as complete LaTeX";
+    };
+    readonly "fk.composing": {
+        readonly zh: "先把正在打的拼音选完或取消，再进公式";
+        readonly en: "Finish or cancel the pinyin you are typing, then enter the formula";
+    };
+    readonly "fk.cantInsert": {
+        readonly zh: "这个位置插不了公式";
+        readonly en: "A formula cannot be inserted here";
+    };
+    readonly "fk.tool.formula": {
+        readonly zh: "公式";
+        readonly en: "Formula";
+    };
+    readonly "fk.tool.block": {
+        readonly zh: "公式块";
+        readonly en: "Block";
+    };
+    readonly "fk.tool.outdent": {
+        readonly zh: "退一级";
+        readonly en: "Outdent";
+    };
+    readonly "fk.tool.indent": {
+        readonly zh: "缩进";
+        readonly en: "Indent";
     };
     readonly "fk.leave": {
         readonly zh: "回正文";

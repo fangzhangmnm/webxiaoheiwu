@@ -3,8 +3,8 @@ export interface FormulaKeyboardDeps {
     /** 正在编辑的公式。每个动作之前现问一次。 */
     state(): FormulaState;
     onAction(action: Action): void;
-    /** copy = 选了一段就复制那一段，没选就是整式。剪贴板和撤销归宿主。 */
-    onCommand(command: "copy" | "paste" | "undo"): void;
+    /** copy = 选了一段就复制那一段，没选就是整式；source = 露出 LaTeX 原文手工修。剪贴板、撤销、露原文都归宿主。 */
+    onCommand(command: "copy" | "paste" | "undo" | "source"): void;
     /** 收起、展开了。收起后只剩最上面一排，实体键盘照常能打。 */
     onOpen?(open: boolean): void;
     /** CapsLock 正当语音键用：打字母不看它，只看 Shift。 */

@@ -7,7 +7,7 @@
          connect-src 放 https: 是因为模型镜像地址人能改、OneDrive 的下载 / 上传主机不固定。改这条 = 跑 test/csp-guard + boot smoke（拦截即红）。 -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' https: blob: data:; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-src 'self' https://login.microsoftonline.com https://login.live.com; object-src 'none'; base-uri 'self'; form-action 'self'; manifest-src 'self'" />
     <meta name="asr-worker" content="./dist/asr-worker-98732f760441.js" />
-    <meta name="markdown-view" content="./dist/markdown-view-5f3868c6b81b.mjs" />
+    <meta name="markdown-view" content="./dist/markdown-view-0c9a5bad68f5.mjs" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#d8c8a8" />
     <meta name="color-scheme" content="light" />
@@ -601,6 +601,14 @@
                 <option value="trad" data-i18n="ui.ime.script.trad">繁體</option>
               </select>
             </label>
+            <div class="voice-config-field">
+              <label class="voice-config-label" for="keyboardFaceSelect" data-i18n="ui.ime.face">内置键盘（本机）</label>
+              <select id="keyboardFaceSelect" class="voice-config-select">
+                <option value="builtin" data-i18n="ui.ime.face.builtin">wxhw 原版</option>
+                <option value="formula" data-i18n="ui.ime.face.formula">原版＋公式</option>
+              </select>
+              <p class="reading-mode-hint" data-i18n="ui.ime.faceHint">原版＋公式：打中文和原版一样。在 Markdown 页的所见即所得里，点公式就在排好的样子上改，下面换成公式键盘；软键盘的候选条空着时有「公式」「公式块」「退一级」「缩进」。实体键盘按 Alt+= 插公式，Alt+Shift+= 插公式块。换来换去不改稿子。</p>
+            </div>
             <label class="voice-config-field">
               <span class="voice-config-label" data-i18n="ui.ime.softKeyboard">内置软键盘（本机）</span>
               <select id="softKeyboardSelect" class="voice-config-select">
@@ -753,6 +761,6 @@
     <wp-reference-window id="referenceWindow" no-cloud></wp-reference-window>
     <input type="file" id="referenceFileInput" accept="image/*,text/plain,.txt,.md" multiple hidden />
 
-    <script type="module" src="./dist/xiaoheiwu-9999f0643043.mjs"></script>
+    <script type="module" src="./dist/xiaoheiwu-545b5b0c494a.mjs"></script>
   </body>
 </html>

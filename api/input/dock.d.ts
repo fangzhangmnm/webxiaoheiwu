@@ -1,13 +1,14 @@
 import type { NaturalCodeIME } from "../ime.ts";
 import type { InputPipeline } from "./pipeline.ts";
 import { createSoftKeyboard, type SoftKeyboardDeps } from "./soft-keyboard.ts";
+export type DockTool = "formula" | "formulaBlock" | "outdent" | "indent";
 export interface ImeDockDeps {
     ime: NaturalCodeIME;
     pipeline: InputPipeline;
     /** 手机式那一块（#imeDock）与 PC 式悬浮条（#candidateBar）。 */
     dock: HTMLElement;
     floating: HTMLElement;
-    labels: SoftKeyboardDeps["labels"] & {
+    labels: SoftKeyboardDeps["labels"] & Record<DockTool, string> & {
         hide: string;
         prevPage: string;
         nextPage: string;
@@ -15,6 +16,11 @@ export interface ImeDockDeps {
     };
     /** 手机键盘底排的话筒键（v2.3.31）：点了 = 纸面话筒钮同一个动作。 */
     onMic?(): void;
+    /** 正在改公式时换上的那块键面；没在改 = null（formula-panel.ts）。它露着的时候候选条和字母键都让开。 */
+    formulaKeys(): HTMLElement | null;
+    /** 候选条空着的时候摆哪几个正文工具；一个都不摆 = 空的（wxhw 原版就是空的）。 */
+    tools(): readonly DockTool[];
+    onTool(tool: DockTool): void;
     /** 软键盘现在该不该露（设置 + 设备 + 有没有见过实体键盘，app 说了算）。 */
     keyboardWanted(): boolean;
     /** 用户按了「收起键盘」。 */

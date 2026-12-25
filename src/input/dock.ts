@@ -19,15 +19,22 @@ const FLOAT_LINGER_MS = 350;   // 悬浮候选条被触屏点过之后多留这�
 const HIDE_DELAY_MS = 120;     // 焦点离开文本框后晚这么久才收键盘：点按钮那一下别让版面在手指底下跳
 
 const DOCK_PAGE_SIZE = 40, FLOAT_PAGE_SIZE = 5;   // 悬浮条（实体键盘）5 个：数字选词盲打够用、眼睛不用扫（user 2026-09-30「硬键盘候选还是只有五个吧，方便盲打」；此前 9）
+export type DockTool = "formula" | "formulaBlock" | "outdent" | "indent";
+const TOOLS: readonly DockTool[] = ["formula", "formulaBlock", "outdent", "indent"];
 export interface ImeDockDeps {
   ime: NaturalCodeIME;
   pipeline: InputPipeline;
   /** 手机式那一块（#imeDock）与 PC 式悬浮条（#candidateBar）。 */
   dock: HTMLElement;
   floating: HTMLElement;
-  labels: SoftKeyboardDeps["labels"] & { hide: string; prevPage: string; nextPage: string; toggleMode: string };
+  labels: SoftKeyboardDeps["labels"] & Record<DockTool, string> & { hide: string; prevPage: string; nextPage: string; toggleMode: string };
   /** 手机键盘底排的话筒键（v2.3.31）：点了 = 纸面话筒钮同一个动作。 */
   onMic?(): void;
+  /** 正在改公式时换上的那块键面；没在改 = null（formula-panel.ts）。它露着的时候候选条和字母键都让开。 */
+  formulaKeys(): HTMLElement | null;
+  /** 候选条空着的时候摆哪几个正文工具；一个都不摆 = 空的（wxhw 原版就是空的）。 */
+  tools(): readonly DockTool[];
+  onTool(tool: DockTool): void;
   /** 软键盘现在该不该露（设置 + 设备 + 有没有见过实体键盘，app 说了算）。 */
   keyboardWanted(): boolean;
   /** 用户按了「收起键盘」。 */
@@ -61,10 +68,12 @@ export function createImeDock(d: ImeDockDeps): ImeDock {
   // v2.1.33：拼音以小字回到候选条（user 2026-09-30「拼音还是用比较小的字体显示一下吧」）——贴在条的左上角一行 11px，不占候选的宽度
   // v2.3.31：手机的「收起」回到候选条右端（user 2026-10-04「手机侧可以也学苹果放在候选栏的旁边」，iPhone 截图里候选条右端那枚 ⌄ + 一道竖线）；
   //   平板的「收起」在键盘最右下（iPad），条上这枚藏着。翻的是 v2.1.24 的「吃掉了候选词需要的宝贵的横向空间」——user 自己提的。
-  d.dock.innerHTML = `<div class="ime-strip"><div class="ime-preedit ime-preedit-small" aria-hidden="true"></div><div class="ime-cands" role="listbox"></div><button type="button" class="ime-strip-hide" aria-label="${esc(d.labels.hide)}" title="${esc(d.labels.hide)}">${iconHtml("chevron-down", { cls: "ico" })}</button></div>`;
+  d.dock.innerHTML = `<div class="ime-strip"><div class="ime-preedit ime-preedit-small" aria-hidden="true"></div><div class="ime-cands" role="listbox"></div><div class="ime-tools" role="toolbar" hidden>${TOOLS.map((id) => `<button type="button" class="ime-tool" data-tool="${id}">${esc(d.labels[id])}</button>`).join("")}</div><button type="button" class="ime-strip-hide" aria-label="${esc(d.labels.hide)}" title="${esc(d.labels.hide)}">${iconHtml("chevron-down", { cls: "ico" })}</button></div>`;
   d.dock.appendChild(keyboard.el);
   d.dock.setAttribute("data-ime-ui", ""); d.floating.setAttribute("data-ime-ui", "");   // 输入管线：在这两块上按手指不算「去点别处」（不提前落 app 道里的改字）
   const cands = d.dock.querySelector<HTMLElement>(".ime-cands")!, dPreedit = d.dock.querySelector<HTMLElement>(".ime-preedit")!;
+  const tools = d.dock.querySelector<HTMLElement>(".ime-tools")!;
+  tools.addEventListener("click", (e) => { const tool = (e.target as Element).closest<HTMLElement>(".ime-tool")?.dataset.tool; if (tool) d.onTool(tool as DockTool); });
   const stripHide = d.dock.querySelector<HTMLButtonElement>(".ime-strip-hide")!;
   stripHide.addEventListener("click", (e) => { e.preventDefault(); d.onHideRequest(); render(); });
   // PC 式悬浮条（v2.1.26）：左端一枚「中 / 英」芯片（原顶栏那一字搬来；user 2026-09-30「输入法也许可以收到悬浮框里面」），点 = 切中 / 英；右边拼音行 + 候选行。
@@ -93,22 +102,35 @@ export function createImeDock(d: ImeDockDeps): ImeDock {
     const prev = document.documentElement.style.getPropertyValue("--dock-h");
     if (prev !== `${h}px`) { document.documentElement.style.setProperty("--dock-h", `${h}px`); d.onLayout(); }
   }
+  let formulaKeys: HTMLElement | null = null;   // 换上的公式键面
+  /** 一页几个候选：软键盘露着 40 个横滑，悬浮条 5 个数字选词。公式键面露着时不动它，回正文大半还是原来那一种。 */
+  const applyPageSize = (): void => { if (!(shown && formulaKeys)) void ime.setPageSize(shown ? DOCK_PAGE_SIZE : FLOAT_PAGE_SIZE); };
+  /** 字母键 ⇄ 公式键面。按着没抬的键作废，抬手时不落字。 */
+  function setFace(next: HTMLElement | null): void {
+    if (formulaKeys === next) return;
+    formulaKeys?.remove(); formulaKeys = next;
+    if (next) { keyboard.reset(); d.dock.append(next); }
+    d.dock.classList.toggle("formula", !!next);
+    if (shown) { applyPageSize(); setLayoutVar(); d.onLayout(); }   // 高度碰巧一样时也要说一声：话筒在键盘里还是在纸上变了
+  }
   function setShown(v: boolean): void {
     if (shown === v) return;
     shown = v;
-    void ime.setPageSize(v ? DOCK_PAGE_SIZE : FLOAT_PAGE_SIZE);   // 软键盘露着 = 候选一页 40 横滑；收起 = 悬浮条 5 个数字选词
+    applyPageSize();
     d.dock.classList.toggle("hidden", !v); d.dock.setAttribute("aria-hidden", v ? "false" : "true");
     document.body.classList.toggle("ime-docked", v);
-    if (!v) keyboard.reset();
+    if (!v) { keyboard.reset(); setFace(null); }
     setLayoutVar();
   }
+  /** 屏幕底下这一块该不该露。公式键面自己说了算；字母键问 app。 */
+  const wanted = (face: HTMLElement | null): boolean => !!face || (!!pipeline.focused() && ime.getState().enabled && d.keyboardWanted());
   function render(): void {
     const s = ime.getState();
     const field = pipeline.focused();
     const masked = !!field?.masked();
-    const want = !!field && s.enabled && d.keyboardWanted();
-    if (want) { if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; } setShown(true); }
-    else if (shown && !hideTimer) hideTimer = setTimeout(() => { hideTimer = null; if (!(pipeline.focused() && ime.getState().enabled && d.keyboardWanted())) setShown(false); renderFloating(); }, HIDE_DELAY_MS);
+    const face = s.enabled ? d.formulaKeys() : null, want = wanted(face);
+    if (want) { if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; } setFace(face); setShown(true); }   // 要收的时候不换面：收掉之前这一小会儿还是原来那一块
+    else if (shown && !hideTimer) hideTimer = setTimeout(() => { hideTimer = null; if (!wanted(ime.getState().enabled ? d.formulaKeys() : null)) setShown(false); renderFloating(); }, HIDE_DELAY_MS);
     const composing = s.enabled && !!s.buffer && !!field && !masked;
     if (shown) {
       keyboard.setForm(form()); keyboard.setMasked(masked); keyboard.setMode(s.asciiMode ? "en" : "zh"); keyboard.setComposing(composing);
@@ -117,6 +139,9 @@ export function createImeDock(d: ImeDockDeps): ImeDock {
       //   以前每次都重写 40 个候选 + 当场读 scrollWidth（逼一次排版）+ 读整块的高度，CPU ×4 量到摊到每个键 ≈ 14 ms。
       //   块的高度由 ResizeObserver 盯着（setShown / 字号档 / 换布局都会触发），这里不再每次读。
       const html = composing ? candHtml(s, false) : "";
+      const offer = composing || formulaKeys ? [] : d.tools();
+      for (const b of tools.children) { const off = !offer.includes((b as HTMLElement).dataset.tool as DockTool); if ((b as HTMLElement).hidden !== off) (b as HTMLElement).hidden = off; }
+      if (tools.hidden !== !offer.length) { tools.hidden = !offer.length; cands.hidden = !tools.hidden; }
       if (html !== lastCandHtml) { lastCandHtml = html; cands.innerHTML = html; }
       const pre = composing ? s.buffer : "";
       if (dPreedit.textContent !== pre) { dPreedit.textContent = pre; if (pre && !preeditRaf) preeditRaf = requestAnimationFrame(() => { preeditRaf = 0; dPreedit.scrollLeft = dPreedit.scrollWidth; }); }   // 拼音太长时看末尾：在下一帧里读（那一帧本来就要排版）
@@ -182,5 +207,5 @@ export function createImeDock(d: ImeDockDeps): ImeDock {
     fPreedit.textContent = ""; fCands.innerHTML = "";
     if (shown) { cands.innerHTML = candHtml(sample, false); void cands.offsetHeight; cands.innerHTML = lastCandHtml; }   // 手机式那一块露着时，它的候选行也过一遍（同一帧内清掉，看不见）
   }
-  return { render, keyboardShown: () => shown, keyboard, warmUp, flashMode, attachDocument, micInKeyboard: () => shown && form() === "phone" };
+  return { render, keyboardShown: () => shown, keyboard, warmUp, flashMode, attachDocument, micInKeyboard: () => shown && !formulaKeys && form() === "phone" };
 }

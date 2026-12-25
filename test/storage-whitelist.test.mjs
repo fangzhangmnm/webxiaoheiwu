@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { describe, it, assert } from "./runner.mjs";
 
 const ALLOW = {
-  "src/device-kv.ts": "localStorage：device 层标量唯一器官（imeEnabled / softKeyboard / fontScale / voiceModelSource / lang / lastOpen / gallery-folder / last-scene / diag-log 黑匣子环；voiceEnabled 为死键）",
+  "src/device-kv.ts": "localStorage：device 层标量唯一器官（imeEnabled / softKeyboard / keyboardFace / formulaKeys / fontScale / voiceModelSource / lang / lastOpen / gallery-folder / last-scene / diag-log 黑匣子环；voiceEnabled 为死键）",
   "src/pwa-shell.ts": "Cache Storage：forceReset 只清自己前缀（xiaoheiwu-）的壳缓存；兄弟 app 的缓存和 pwa-models 不碰",
   "src/asr/worker.ts": "Cache Storage `pwa-models`：语音模型包（可再生派生缓存，user 2026-09-03 批）",
   "src/factory-reset.ts": "还原出厂设置：indexedDB.deleteDatabase（RIME 的 ime / /rime）+ 清本 app 的缓存（xiaoheiwu- 前缀的壳缓存 + pwa-models 里本 app 认得的包；store 命名空间走库 maintenance 口子）",

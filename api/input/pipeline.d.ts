@@ -34,6 +34,8 @@ export interface InputPipeline {
     toggleMode(): Promise<void>;
     /** 把一个已经到手的 keydown 交给输入法（焦点不在任何框上时 app 把第一击救回正文用）。 */
     routeHardwareKey(f: Field, e: KeyboardEvent): Promise<void>;
+    /** 等 app 自己的键（软键盘、候选）都处理完，改字也落好。之后再看 ime 在不在组字、光标在哪，才是准的。 */
+    settled(): Promise<void>;
     /** app 道里排着的改字现在就做完（落盘 / 换页 / 离开之前：文本框此刻必须是最新的）。 */
     flushText(): void;
     /** 再挂一个窗口（小窗，v2.3.60）：实体键盘 / 系统组字 / 焦点这些整页监听多挂一份；「焦点所在的框」也认这个窗口。返回解绑。 */

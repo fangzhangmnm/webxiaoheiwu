@@ -64,7 +64,9 @@ import { togglePopupMenu, currentPopupMenu } from "./ui/popup-menu.ts";
 import { setQuoteStyle, tidyPunctuation as tidyPunct } from "./zh-punct.ts";
 import { replaceRange } from "./text-edit.ts";
 import { createInputPipeline } from "./input/pipeline.ts";
-import { createImeDock } from "./input/dock.ts";
+import { createImeDock, type DockTool } from "./input/dock.ts";
+import { createFormulaPanel } from "./input/formula-panel.ts";
+import { loadKatex } from "./markdown/packages.ts";
 import type { MicKeyState } from "./input/soft-keyboard.ts";
 import { fieldAt, type Field } from "./input/field.ts";
 import { asPaperStyle, createPaper, type PaperStyle } from "./ui/paper.ts";
@@ -199,7 +201,7 @@ let textSeat = 0;   // 正文框里的字被整个换过几次（换稿、换页
 const textLoaded = (): void => { textSeat++; };
 let mathPreview: SourcePreview | null = null;   // 在 Markdown 原文里写公式时，候选条那一带的预览（v4.0.7）
 /** 「这一页该怎么显示」可能变了：成品 / 所见即所得该换该收、公式预览还在不在写原文，各自对一遍。随便多叫。 */
-function syncMarkdown(): void { if (mdPage) { renderWysiwygEntry(); mdPage.sync(); } mathPreview?.sync(); }
+function syncMarkdown(): void { if (mdPage) { renderWysiwygEntry(); mdPage.sync(); } mathPreview?.sync(); if (imeDockReady) imeDock.render(); }   // 候选条上的正文工具也看这是哪一种页
 let adv: AdvBox | null = null;   // 建在顶栏那一节（project / editor 都就位之后）；在那之前一律当没开
 /** 把焦点还给「正在写的那个框」：对话框开着 = 对话框（正文框这时藏着，拿不到焦点），否则正文。所有「回到正文」的地方都走这里。 */
 function focusWriting(opts?: FocusOptions): void { if (adv?.active) { adv.sync(); advInput.focus(opts); } else if (mdPage?.shown()) mdPage.focus({ preventScroll: true }); else editorEl.focus(opts); }   // 对话框：先跟上正文的光标（检索跳转 / 点子节挪过它）
@@ -648,6 +650,7 @@ mdPage = createMarkdownDisplay({
   label: t("md.editAria"),
   room: () => { const cs = getComputedStyle(sheet); return Math.max(72, 0.4 * (sheet.clientHeight - (parseFloat(cs.scrollPaddingTop) || 0) - (parseFloat(cs.scrollPaddingBottom) || 0))); },
   onFollow: () => followCaret(),
+  holdFormula: () => { if (!ime.isComposing()) return false; setStatus(t("fk.composing")); return true; },
   image: (src, own) => {
     const from = project.current(), s = project.session();
     const to = resolvePageTarget(src, from ?? "", from && s ? project.nodeNames() : []);
@@ -661,7 +664,7 @@ mdPage = createMarkdownDisplay({
   brokenImage: (src) => t("md.imageBroken", { src }), mathError: (e) => t("md.mathError", { e }),
   layout: () => ({ lineHeight: paper.lineHeight(), font: parseFloat(getComputedStyle(editorEl).fontSize) || 16, columns: paper.columns(), blank: paper.blank(), rows: rowAlignPref() ? { base: paper.baseline(), rule: paper.ruleTop() } : null }),
   scroller: () => scroller(), rowTop: (offset) => paper.rowTop(offset),
-  onSwitched: () => { applyInputModeTo(mdPage?.field()); syncBodyHeight(); if (imeDockReady) renderKbToggle(); },
+  onSwitched: () => { applyInputModeTo(mdPage?.field()); syncBodyHeight(); if (imeDockReady) { imeDock.render(); renderKbToggle(); } warmFormula(); },
   onFailed: (what, e) => { reportError(e, "log"); setStatus(t(what === "view" ? "md.viewFailed" : "md.mathFailed"), { error: true }); },
 });
 /** 现在开着的是哪一页：换一页 / 换一篇就换一个字符串。 */
@@ -2045,15 +2048,66 @@ const input = createInputPipeline({
   onChange: () => renderImeState(),
   onKeydown: (f, e) => {
     if (voiceMode && isBody(f) && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || e.key === "Backspace" || e.key === "Enter")) { voiceMode = false; renderMicVisibility(); }   // 敲了实体键 = 不是纯口述
+    formulaPanel.keydown(f, e);   // 公式键面先接（希腊字母、换字体只有它懂），再看软键盘要不要让位：让位会把还按着的键作废
     if (!e.isTrusted || softKeyboardPref() !== "auto") return;   // 只有真的实体键盘才让软键盘让位（探针 / 合成事件不算）
     if (!ime.enabled) return;   // 用系统输入法时，系统软键盘敲出来的键和实体键盘的分不开：不据此记「有实体键盘」（内置的开着，系统软键盘不会出来）
     if (TOUCH_PRIMARY) { if (kbHiddenBy !== "hardware") { kbHiddenBy = "hardware"; deviceKvSet("softKeyboardHidden", "hw"); renderImeState(); } }   // 实体键盘在：软键盘让位，候选回到 PC 式悬浮
     else if (kbSummoned) { kbSummoned = false; renderImeState(); }
   },
 });
+// ── 内置键盘：wxhw 原版 / 原版＋公式（工单 keyboard 第 5 刀）──
+//   原版 = 以前那一套，一个键都不多。原版＋公式：打中文照旧；所见即所得的 Markdown 页里公式在排好的样子上改，改的时候屏幕底下换成公式键面；
+//   候选条空着时摆出「公式 / 公式块 / 退一级 / 缩进」。缺省原版。改用系统输入法 = 内置键盘整套不用，公式也照旧露原文。
+//   device-kv `keyboardFace` = "formula"，缺 = 原版；`formulaKeys` = "open"：有实体键盘的时候人把键面留在展开，缺 = 收着。
+const formulaKeyboardOn = (): boolean => deviceKvGet("keyboardFace") === "formula" && ime.enabled;
+const formulaFieldNow = (): Field | null => { const f = mdPage?.formulaField() ?? null; return f && input.focused() === f ? f : null; };
+const formulaPanel = createFormulaPanel({
+  enabled: formulaKeyboardOn, desk: () => mdPage?.formula() ?? null, field: formulaFieldNow,
+  softKeys: keyboardWanted, hidden: () => softKeyboardPref() === "off",
+  kept: () => deviceKvGet("formulaKeys") === "open", keep: (open) => deviceKvSet("formulaKeys", open ? "open" : null),
+  foldCaps: () => pttKeyPref() === "CapsLock",
+  copyText: async (text) => { if (!navigator.clipboard?.writeText) throw new Error("clipboard unavailable"); await navigator.clipboard.writeText(text); },
+  readText: async () => await navigator.clipboard?.readText?.() ?? "",
+  tell: (what) => setStatus(t(({ none: "fk.pasteNone", unread: "fk.pasteUnread", copied: "fk.copied", failed: "fk.copyFailed", empty: "fk.sourceEmpty" } as const)[what]), { error: what === "unread" || what === "none" }),
+});
+window.addEventListener("keyup", (e) => formulaPanel.keyup(e), true);
+let formulaApplied = false;
+/** 设置改了、内置输入法开了关了：公式在哪改跟上。开着的那条公式当场收好，字和撤销都不动。 */
+function applyFormulaKeyboard(): void {
+  const on = formulaKeyboardOn();
+  if (on !== formulaApplied) { formulaApplied = on; mdPage?.enableFormula(on); warmFormula(); }
+}
+let formulaWarm = false;
+/** 公式引擎和键帽要的字体先取好：第一次点「公式」不用等，键帽也不会先落在系统字体上。 */
+function warmFormula(): void {
+  if (formulaWarm || !formulaApplied || !mdPage?.formula()) return;
+  formulaWarm = true;
+  const go = (): void => { void loadKatex().then(() => Promise.all(["KaTeX_Main", "bold KaTeX_Main", "italic KaTeX_Math", "KaTeX_AMS", "KaTeX_Caligraphic", "KaTeX_Fraktur"].map((face) => document.fonts.load(face.replace(/(KaTeX_\w+)$/, "20px $1"))))).catch((e: unknown) => { formulaWarm = false; reportError(e, "log"); }); };
+  if (typeof requestIdleCallback === "function") requestIdleCallback(go); else setTimeout(go, 1);
+}
+/** 候选条上的正文工具：能写的 Markdown 页才有；照原文写的页没有公式，只有缩进两个。 */
+function dockTools(): readonly DockTool[] {
+  if (!formulaKeyboardOn() || markdownOpen() !== "write") return [];
+  const f = input.focused();
+  if (!f || !isBody(f) || !canEditNow()) return [];
+  return mdPage?.editing() ? ["formula", "formulaBlock", "outdent", "indent"] : ["outdent", "indent"];
+}
+/** 在光标处插一条公式，光标进去。手上还没处理完的键先做完；拼音没选完就不插，也不替人选。 */
+async function insertFormula(display: boolean): Promise<void> {
+  if (!formulaKeyboardOn() || !mdPage?.editing() || mdPage.formula()?.state()) return;
+  await input.settled();
+  if (ime.isComposing()) { setStatus(t("fk.composing")); return; }
+  if (!mdPage.focused()) focusWriting();
+  const desk = mdPage.formula();
+  if (!desk || desk.state()) return;
+  if (!(await desk.insert(display))) setStatus(t("fk.cantInsert"), { error: true });
+}
 const imeDock = createImeDock({
   ime, pipeline: input, dock: $("imeDock"), floating: $("candidateBar"),
-  labels: { space: t("kb.space"), symbols: t("kb.symbols"), letters: t("kb.letters"), more: t("kb.more"), zh: t("ime.modeZh"), en: t("ime.modeEn"), enter: t("kb.enter"), backspace: t("ui.voiceBackspace"), shift: t("kb.shift"), hide: t("kb.hide"), mic: t("voice.mic"), confirm: t("kb.confirm"), prevPage: t("kb.prevPage"), nextPage: t("kb.nextPage"), toggleMode: t("ime.clickToToggle") },
+  labels: { space: t("kb.space"), symbols: t("kb.symbols"), letters: t("kb.letters"), more: t("kb.more"), zh: t("ime.modeZh"), en: t("ime.modeEn"), enter: t("kb.enter"), backspace: t("ui.voiceBackspace"), shift: t("kb.shift"), hide: t("kb.hide"), mic: t("voice.mic"), confirm: t("kb.confirm"), prevPage: t("kb.prevPage"), nextPage: t("kb.nextPage"), toggleMode: t("ime.clickToToggle"),
+    formula: t("fk.tool.formula"), formulaBlock: t("fk.tool.block"), outdent: t("fk.tool.outdent"), indent: t("fk.tool.indent") },
+  formulaKeys: () => formulaPanel.sync(), tools: dockTools,
+  onTool: (tool) => { if (tool === "indent" || tool === "outdent") void input.press(tool === "indent" ? "Tab" : "Shift+Tab"); else void insertFormula(tool === "formulaBlock"); },
   keyboardWanted,
   onHideRequest: () => { kbHiddenBy = "user"; kbSummoned = false; },
   onMic: () => toggleMic(),   // 手机键盘底排的话筒键（v2.3.31）= 纸面话筒钮同一个动作
@@ -2090,6 +2144,7 @@ function renderImeState(): void {
   if (lastAsciiMode != null && lastAsciiMode !== s.asciiMode && s.enabled) imeDock.flashMode();
   lastAsciiMode = s.enabled ? s.asciiMode : null;
   imeDock.keyboard.setExtraLetters(ime.schema === "double_pinyin_mspy" ? [";"] : []);   // 微软双拼把 ; 当韵母键
+  applyFormulaKeyboard();
   imeDock.render();
   renderKbToggle();
 }
@@ -2727,6 +2782,8 @@ async function resetPasswordFlow(): Promise<void> {
 const imeSchemaSelect = $<HTMLSelectElement>("imeSchemaSelect");
 const systemImeToggle = $<HTMLInputElement>("systemImeToggle");
 const softKeyboardSelect = $<HTMLSelectElement>("softKeyboardSelect");
+const keyboardFaceSelect = $<HTMLSelectElement>("keyboardFaceSelect");
+keyboardFaceSelect.addEventListener("change", () => { deviceKvSet("keyboardFace", keyboardFaceSelect.value === "formula" ? "formula" : null); renderImeState(); });
 const imeScriptSelect = $<HTMLSelectElement>("imeScriptSelect");
 const quoteStyleSelect = $<HTMLSelectElement>("quoteStyleSelect");
 const imeBuiltinOptions = $("imeBuiltinOptions"), imeSystemOptions = $("imeSystemOptions"), autoTidyToggle = $<HTMLInputElement>("autoTidyToggle");   // 输入法节的两组（index.html）
@@ -2737,7 +2794,7 @@ function renderImeSection(): void {
   // 用系统输入法时（v2.3.58，user 2026-10-23「然后系统输入法的时候其他选项能隐藏吗」）：只对内置输入法有用的（说明 / 方案 / 模糊音 / 字形 / 软键盘）藏起来；
   //   引号样式两边都用（内置输入法 / 系统输入法自动规整 / 规整标点）留着；自动规整的总开关只在这时露
   imeBuiltinOptions.hidden = !ime.enabled; imeSystemOptions.hidden = ime.enabled; autoTidyToggle.checked = autoTidyPref();
-  imeSchemaSelect.value = imeSchemaPref(); systemImeToggle.checked = !ime.enabled; softKeyboardSelect.value = softKeyboardPref(); imeScriptSelect.value = imeSimplifiedPref() ? "simp" : "trad"; quoteStyleSelect.value = quoteStylePref();
+  imeSchemaSelect.value = imeSchemaPref(); systemImeToggle.checked = !ime.enabled; softKeyboardSelect.value = softKeyboardPref(); keyboardFaceSelect.value = deviceKvGet("keyboardFace") === "formula" ? "formula" : "builtin"; imeScriptSelect.value = imeSimplifiedPref() ? "simp" : "trad"; quoteStyleSelect.value = quoteStylePref();
   const fuzzy = imeFuzzyPref(); for (const box of fuzzyBoxes) box.checked = fuzzy.includes(box.dataset.fuzzy as FuzzyPair);
 }
 /** 模糊音：勾 / 取消 = 写 synced prefs + 让输入法重编（全量部署，PC 约 0.2 s）。编不成如实报。 */
@@ -2845,6 +2902,8 @@ function onAppKeydown(event: KeyboardEvent): void {
   if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === "KeyT" && pageWritable && !pip?.active) { event.preventDefault(); setAdv(!advOn); return; }   // 小窗里永远是对话框，不切
   // 小窗 Alt+P（和 KudsRocket 统一；user 2026-10-24「快捷键统一」）：开 / 收回
   if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === "KeyP") { event.preventDefault(); void togglePip(); return; }
+  // 插公式 Alt+=（Word 的键），公式块再加 Shift。认物理键位，同上
+  if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === "Equal" && formulaKeyboardOn() && mdPage?.editing() && writingFocused()) { event.preventDefault(); void insertFormula(event.shiftKey); return; }
   if (project.active() && event.altKey && event.key === "ArrowLeft") { event.preventDefault(); if (project.goBack()) edgeSidebar.render(); }
   if (project.active() && event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown") && !event.shiftKey) { event.preventDefault(); if (event.key === "ArrowUp" ? project.prevPage() : project.nextPage()) edgeSidebar.render(); }   // 上一页 / 下一页（DFS）
 }

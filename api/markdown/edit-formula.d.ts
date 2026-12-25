@@ -6,7 +6,7 @@ import type { Field } from "../input/field.ts";
 import { type Compiled, type Range, type Span } from "./compile.ts";
 import { type MathSpan } from "./math-at.ts";
 import { type Layout, type Seat, type Tools } from "./view.ts";
-/** 给键面、给探针的那一面（第 5 刀的面板接这里）。 */
+/** 给键面（src/input/formula-panel.ts）、给探针的那一面。 */
 export interface FormulaDesk {
     /** 公式要不要在排好的样子上改。缺省不要。 */
     enable(on: boolean): void;
@@ -41,6 +41,8 @@ export interface DeskDeps {
     bare(state: EditorState): number | null;
     /** 正在组字、鼠标还按着：先别换样子。 */
     busy(): boolean;
+    /** 内置输入法里还有没选完的拼音：点公式不进去。 */
+    hold(): boolean;
     /** 样子对一遍。 */
     refresh(): void;
     follow(): void;

@@ -130,5 +130,10 @@ describe("所见即所得里改公式的接线", () => {
     assert(/if \(face\) registerField\(face\);/.test(read("src/markdown/view-host.ts")), "register the formula's field when it opens");
     assert(/d\.onFormula\(it\.face\);\s*field\.el\.focus\(/.test(desk), "register before focusing");
   });
-  it("开关缺省关（选项和键面 = 第 5 刀）", () => { assert(/let on = false/.test(desk) && /let formulaOn = false;/.test(read("src/markdown/view-host.ts")), "off by default"); eq([...app.matchAll(/enableFormula\(/g)].length, 1, "only the probe hook turns it on"); });
+  it("开关缺省关：设置里没选「原版＋公式」、或者用着系统输入法，就是 wxhw 原版", () => {
+    assert(/let on = false/.test(desk) && /let formulaOn = false;/.test(read("src/markdown/view-host.ts")), "off by default");
+    assert(/const formulaKeyboardOn = \(\): boolean => deviceKvGet\("keyboardFace"\) === "formula" && ime\.enabled;/.test(app), "a missing key means the original keyboard");
+    eq([...app.matchAll(/enableFormula\(/g)].length, 2, "only applyFormulaKeyboard and the probe hook turn it on");
+    assert(/if \(!formulaKeyboardOn\(\) \|\| markdownOpen\(\) !== "write"\) return \[\];/.test(app), "the original keyboard shows no tools");
+  });
 });
