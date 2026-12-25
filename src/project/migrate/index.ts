@@ -15,7 +15,7 @@
 //   不改成字符串——老读者 `typeof version !== "number"` 会当损坏。
 // encDict 不在书里（加密词库一把键的明文，src/enc-dict.ts），只借这套拍子的规矩；样本手写在 test/fixtures/format/enc-dict-<拍>.json（test/enc-dict.test.mjs 读）。added by Claude Opus 5.5 2026-11-03
 // 改格式 = ① FORMAT 里对应子结构 +1 ② major 变了就在 STEPS 登记一条 ③ `node tools/freeze-format-sample.mjs` 冻结样本进 test/fixtures/format/
-//   ④ format.ts 的 KNOWN_*_FIELDS 表 ⑤ CLAUDE.md 记一笔。少一样守卫红（test/project-migrate.test.mjs / project-fixtures.test.mjs）。
+//   ④ format.ts 的 KNOWN_*_FIELDS 表 ⑤ 契约或原工单记一笔。版本和样本守卫见（test/project-migrate.test.mjs / project-fixtures.test.mjs）。
 
 import { upgradeGraph2 } from "./graph-2-to-3.ts";
 

@@ -1,6 +1,6 @@
 // 持久层显式白名单（user 2026-09-03「按照 store 规程这些必须显式白名单」）：扫 src/ vendor/ probe/ service-worker.js 里所有碰
 // IndexedDB / localStorage / sessionStorage / Cache Storage / navigator.storage 的文件，每个命中文件必须在 ALLOW 里且写明用途；
-// 新文件一碰持久层就红——想加就来这里登记并同步 CLAUDE.md「持久层白名单」表。created 2026-09-03 by Claude Fable 5.1
+// 新文件一碰持久层就红——想加就来这里登记并同步 ai-docs/20261225-standing-rules.md「持久层白名单」表。created 2026-09-03 by Claude Fable 5.1
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it, assert } from "./runner.mjs";

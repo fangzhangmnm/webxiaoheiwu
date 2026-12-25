@@ -12,7 +12,7 @@ const graphOf = (extra) => JSON.stringify({ format: "webxiaoheiwu", version: 3, 
 const bookOf = (graphExtra, es) => zipPack([{ path: "graph.json", data: graphOf(graphExtra) }, { path: "pages/a.txt", data: "A" }, ...(es === undefined ? [] : [{ path: ".webxiaoheiwu/editor-state.json", data: JSON.stringify(es) }])]);
 
 describe("project/migrate · 拍子表钉死 + 读拍 + 判决（三级语义）", () => {
-  it("FORMAT / MISSING_MAJOR / MIN_MAJOR 钉死：改格式 = 改表 + STEPS + 冻结样本 + CLAUDE.md（不改这里 = 红）", () => {
+  it("FORMAT / MISSING_MAJOR / MIN_MAJOR 钉死：改格式 = 改表 + STEPS + 冻结样本 + 契约或原工单记录（不改这里 = 红）", () => {
     eq(fmt(FORMAT.graph), "3.1.0", "3.1 = 正文页多一种 .md，2026-12-24"); eq(fmt(FORMAT.editorState), "1.2.0");
     eq(MISSING_MAJOR.graph, null); eq(MISSING_MAJOR.editorState, 1);
     eq(MIN_MAJOR.graph, 2); eq(MIN_MAJOR.editorState, 1);

@@ -35,7 +35,7 @@ import { FORMAT, migrate, readStamp, stampFields, FormatTooNewError, FormatTooOl
 //   · **加字段 = minor +1，不动 major**：新字段必须是「缺省 = 老行为」的可选字段。老读者读不懂就忽略，但要**原样带回**——三张 JSON（graph.json 顶层 /
 //     pages[名] / editor-state.json 顶层）里本版不认识的键，解包时装进 extra 袋、打包时原样写回（CatsUp 立宪同款）。所以 ≥ v2.3.46 的任何客户端
 //     都不会把更新客户端写的字段静默截掉。诚实账：v2.3.45 及以前（含今天的 prod）没有这条，它们保存一次就截掉自己不认识的字段——治法只有推 prod。
-//   · 已知字段登记在下面 KNOWN_*_FIELDS 三张表（test/project-format.test.mjs 钉死）：加字段 = 改表 + 改这段 + CLAUDE.md 记一笔；漏了测试红。
+//   · 已知字段登记在下面 KNOWN_*_FIELDS 三张表（test/project-format.test.mjs 钉死）：加字段 = 改表 + 改这段 + 契约或原工单记一笔。测试核对字段表。
 //   · 嵌套在已知对象里的未知键（如 lineWidth.futureProp）不直通——已知对象按类型重建；要加子字段就改父字段的解析。
 export const PROJECT_FORMAT = "webxiaoheiwu";
 export const PROJECT_FORMAT_VERSION = FORMAT.graph.major;   // = 清单的 major；拍子 SSoT 在 ./migrate/index.ts

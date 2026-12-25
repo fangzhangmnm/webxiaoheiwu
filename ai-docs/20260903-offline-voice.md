@@ -7,7 +7,7 @@
 ## 0. 规则
 
 - 【拍板】「现在验收的时候语音严格禁止外发」「系统的语音 sunset」→ 家规硬规则 #8：**语音/音频字节永不离开设备**。Web Speech / Groq / OpenAI 三后端删除（不是隐藏）。
-- 【拍板】「以后需要外接服务需要开白名单进黄线区」→ 家规「黄线区」+ 本仓 `CLAUDE.md` 黄线区表；`test/redline-guard.test.mjs` 机械执法（系统识别 API / 云语音域名 / 白名单外的非相对 fetch / WebSocket / XHR / sendBeacon 全红）。
+- 【拍板】「以后需要外接服务需要开白名单进黄线区」→ 家规「黄线区」+ 本仓[黄线区表](20261225-standing-rules.md#黄线区)；`test/redline-guard.test.mjs` 机械执法（系统识别 API / 云语音域名 / 白名单外的非相对 fetch / WebSocket / XHR / sendBeacon 全红）。
 - 【拍板】杯型：理智杯 SenseVoice 为主，极限小杯 zh-14M 做 interesting option；Quest 未测先做进产品。
 - 加密稿禁语音的门随之消失（全本机 = 加密稿也能听写）。
 

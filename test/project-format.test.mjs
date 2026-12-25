@@ -338,7 +338,7 @@ describe("project/format · 参考目录 `.webxiaoheiwu/references/`（ADR-0016�
 // ── 格式版本纪律（2026-10-21，周账 F-23 / 安全模型 A15；Claude Fable 5.1）：加字段不 bump、未知键直通、已知键登记 ──
 const { KNOWN_GRAPH_FIELDS, KNOWN_PAGE_FIELDS, KNOWN_EDITOR_STATE_FIELDS } = await import("../src/project/format.ts");
 describe("project/format · 格式版本纪律：未知字段直通 + 已知键登记（F-23）", () => {
-  it("已知键三张表钉死：加字段 = 改表 + format.ts 纪律段 + CLAUDE.md 记一笔（不改表 = 这里红）", () => {
+  it("已知键三张表钉死：加字段 = 改表 + format.ts 纪律段 + 契约或原工单记一笔（不改表 = 这里红）", () => {
     eq(KNOWN_GRAPH_FIELDS.join("|"), "format|version|minor|patch|wroteWith|readOnly|cover|trunk|order|pages");
     eq(KNOWN_PAGE_FIELDS.join("|"), "links|created|modified|hidden");
     eq(KNOWN_EDITOR_STATE_FIELDS.join("|"), "version|minor|patch|last|back|refPanel|lineWidth|exportLineWidth|exportFont|font|exportCovers|exportEmbedText|exportBodyHeadings|advLines|advBackdrop");

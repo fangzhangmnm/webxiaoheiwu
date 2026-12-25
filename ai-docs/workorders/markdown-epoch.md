@@ -229,7 +229,7 @@ AI 在 d7ce2d0 用编译器和光标处公式检测复现两例，留作后续�
 - `src/project/format.ts`：页的种类加 `md`（现在是 `txt` / `image` / `other`）。再加一个判断「是不是正文页」（`txt` 或 `md`），把散在各处的 `=== "txt"` 换成它（现在至少有：`graph.ts` 的检索和拼正文、`reference-host.ts` 的链接卡、`page-date.ts`、`app.ts` 的导出、`migrate/graph-2-to-3.ts` 的占名先后）。
 - 动作两个，都只换扩展名、字不动，走改名那条路（路径跟着换、参考窗和回退栈跟着）：「改成 Markdown 页」「改回纯文本页」。入口在页的菜单里；锁着不能点。新建页时怎么选种类由施工定，不加新的设置项。
 - 这一刀里 `.md` 页在文本框里照原文编辑，和 `.txt` 页一样；锁着也还是原文（成品在第 5 刀）。
-- 格式：`graph` 的 minor 加一（`src/project/migrate/index.ts FORMAT`），照改格式的 ritual：重冻样本、`KNOWN_*_FIELDS` 没变不用动、CLAUDE.md 记一笔。老程序（3.x）读到 `.md` 页 = 「合法但不打开」，保存时原样写回（读代码：`format.ts` 解包时每一页的字节都进 `contents`，打包时全写回；这一刀加一条冻结样本测试把它钉住）。
+- 格式：`graph` 的 minor 加一（`src/project/migrate/index.ts FORMAT`），照改格式的 ritual：重冻样本、`KNOWN_*_FIELDS` 没变不用动、[旧入口记一笔](../20261225-claude-md-archive.md#L20)（现按[本仓流程](../20261225-workflow.md#改文件格式)记到契约或原单）。老程序（3.x）读到 `.md` 页 = 「合法但不打开」，保存时原样写回（读代码：`format.ts` 解包时每一页的字节都进 `contents`，打包时全写回；这一刀加一条冻结样本测试把它钉住）。
 - 导出 TXT（Markdown 树）里 `.md` 页照 `.txt` 页一样进。长图 / PDF 里 `.md` 页先照原文排（第 11 刀之前）。
 - 验收：check；`e2e:sync -- --changed`；无头探针（改成 Markdown 页 → zip 里那一页扩展名变了、字节没变；改回；3.x 样本里带 `.md` 页的书读写不丢）。
 
