@@ -102,6 +102,10 @@
 - 导出 TXT（Markdown 树）里 `.md` 页照 `.txt` 页一样进。长图 / PDF 里 `.md` 页先照原文排（第 11 刀之前）。
 - 验收：check；`e2e:sync -- --changed`；无头探针（改成 Markdown 页 → zip 里那一页扩展名变了、字节没变；改回；3.x 样本里带 `.md` 页的书读写不丢）。
 
+**做了（2026-12-24，Claude Code，v4.0.1，提交 f8929a6）**：graph.json 3.0 → 3.1。在这个提交上跑过：`npm run check` 499 全绿；smoke；`npm run e2e:sync -- --changed`（落成整套）91 场景 606 项全绿；`npm run e2e:ref` 全过；无头探针 `probe/md-pages/md-pages.mjs` 28 项全过。`tools/ui-audit.mjs` 红的那几项和中途超时，在 7c543ef 上跑出来一模一样（探针没跟上 v3.1.x 的侧栏），不是这一刀带来的。真机没测。
+- 施工定的（user 没说过）：正文页显示名都不带扩展名，侧栏里 Markdown 页那一行淡淡写 `.md`；新建页的种类 = 名字面板里的「Markdown 页」勾，缺省跟当前页；分裂出去的页跟当前页同种；改名不换种类，明着打 `.txt` / `.md` 才换；书里拖进 `.md` 文件收成 Markdown 页；「v4.0」这类带点的名字补上扩展名。
+- 给后面几刀：问「有没有正文」用 `page-path.ts isTextPage`；要分开两种才看 `nodeKind(name) === "md"`。书的第一页（新书、单篇升成书）还是 `.txt`。
+
 ## 第 3 刀：单篇稿认 .md
 
 - 动手前读模式库 `../20260601 MyPWAPatterns/docs/MASTER.md`（家族硬规则 1）。
