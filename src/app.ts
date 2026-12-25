@@ -198,7 +198,7 @@ let textSeat = 0;   // 正文框里的字被整个换过几次（换稿、换页
 const textLoaded = (): void => { textSeat++; };
 let mathPreview: SourcePreview | null = null;   // 在 Markdown 原文里写公式时，候选条那一带的预览（v4.0.7）
 /** 「这一页该怎么显示」可能变了：成品 / 所见即所得该换该收、公式预览还在不在写原文，各自对一遍。随便多叫。 */
-function syncMarkdown(): void { mdPage?.sync(); mathPreview?.sync(); }
+function syncMarkdown(): void { if (mdPage) { renderWysiwygEntry(); mdPage.sync(); } mathPreview?.sync(); }
 let adv: AdvBox | null = null;   // 建在顶栏那一节（project / editor 都就位之后）；在那之前一律当没开
 /** 把焦点还给「正在写的那个框」：对话框开着 = 对话框（正文框这时藏着，拿不到焦点），否则正文。所有「回到正文」的地方都走这里。 */
 function focusWriting(opts?: FocusOptions): void { if (adv?.active) { adv.sync(); advInput.focus(opts); } else if (mdPage?.shown()) mdPage.focus({ preventScroll: true }); else editorEl.focus(opts); }   // 对话框：先跟上正文的光标（检索跳转 / 点子节挪过它）
@@ -1440,7 +1440,7 @@ async function importDroppedFiles(all: File[]): Promise<void> {
   const paperEl = document.querySelector<HTMLElement>(".page")!;
   paperEl.addEventListener("dragover", (e) => { if (e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files")) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } });
   paperEl.addEventListener("drop", (e) => { const files = [...(e.dataTransfer?.files ?? [])]; if (!files.length) return; e.preventDefault(); void importDroppedFiles(files); });
-  for (const el of [editorEl, advInput, $("markdownPage")]) el.addEventListener("paste", (e) => { if (el === $("markdownPage") && !mdPage?.editing()) return; const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/")); if (!files.length) return; e.preventDefault(); void confirmAddImagePages(files).then((ok) => { if (ok) return importImageFiles(files, { hd: false, unnamed: true }); }); });   // 对话框里贴图同正文
+  for (const el of [editorEl, advInput, $("markdownPage")]) el.addEventListener("paste", (e) => { if (el === $("markdownPage") && !mdPage?.editing()) return; const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/")); if (!files.length) return; e.preventDefault(); void confirmAddImagePages(files).then((ok) => { if (ok) return importImageFiles(files, { hd: false, unnamed: true }); }); }, { capture: true });   // 对话框里贴图同正文；抢在编辑面自己的粘贴前面
 }
 /** 把当前这篇单篇稿变成书（user 2026-09-10「加一个把 draft lift 成书的机制（保留 draft?）」）：正文 → 新书第一页（页名 = 稿名，Markdown 稿 = Markdown 页），书名默认 = 稿名；
  *  原稿**保留**（非破坏；不要了自己送回收站）；原稿是加密的 → 新书立即加密（明文只在本地 IDB 停留一步，同「新建即加密」）。 */
@@ -1726,14 +1726,17 @@ function applyAdv(): void {
   const entry = document.getElementById("edgeAdv");   // 侧栏建好之前 boot 早期也可能被调
   if (entry) { entry.hidden = !pageWritable; entry.setAttribute("aria-pressed", advOn ? "true" : "false"); }
   adv!.setActive(on);
-  const wys = document.getElementById("edgeWysiwyg");
-  if (wys) { wys.hidden = !markdownWritable(); wys.setAttribute("aria-pressed", mdEditOn ? "true" : "false"); }
   syncMarkdown();   // 逐段 / 小窗里照原文，出来再换回成品 / 所见即所得
+}
+/** 侧栏顶行的切换钮：写得了的 Markdown 页才有；按下 = 现在正用着。 */
+function renderWysiwygEntry(): void {
+  const entry = document.getElementById("edgeWysiwyg");   // 侧栏建好之前也可能被调
+  if (entry) { entry.hidden = !markdownWritable(); entry.setAttribute("aria-pressed", mdEditOn && !wysiwygBlocked() ? "true" : "false"); }
 }
 /** 没锁的 Markdown 页：原文 ⇄ 所见即所得（v4.0.8）。字、光标、停在哪都不变，只换显示。 */
 function setMdEdit(on: boolean): void {
   if (!markdownWritable()) return;
-  const blocked = on ? wysiwygBlocked() : null;
+  const blocked = wysiwygBlocked();
   if (blocked) { setStatus(t(blocked === "pixel" ? "md.wysiwygNoPixel" : "md.wysiwygNoAdv"), { error: true }); return; }
   mdEditOn = on; deviceKvSet("mdEdit", on ? "wysiwyg" : null);
   focusWriting({ preventScroll: true });   // 先在这一边拿到焦点，换过去的时候跟着走
@@ -2037,6 +2040,7 @@ const input = createInputPipeline({
   onKeydown: (el, e) => {
     if (voiceMode && el === editorEl && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || e.key === "Backspace" || e.key === "Enter")) { voiceMode = false; renderMicVisibility(); }   // 敲了实体键 = 不是纯口述
     if (!e.isTrusted || softKeyboardPref() !== "auto") return;   // 只有真的实体键盘才让软键盘让位（探针 / 合成事件不算）
+    if (mdPage?.focused()) return;   // 所见即所得里用的是系统键盘，它敲出来的键和实体键盘的分不开：不据此记「有实体键盘」
     if (TOUCH_PRIMARY) { if (kbHiddenBy !== "hardware") { kbHiddenBy = "hardware"; deviceKvSet("softKeyboardHidden", "hw"); renderImeState(); } }   // 实体键盘在：软键盘让位，候选回到 PC 式悬浮
     else if (kbSummoned) { kbSummoned = false; renderImeState(); }
   },
@@ -3118,4 +3122,4 @@ window.addEventListener("unhandledrejection", (event) => {
 void boot();
 
 // 供 boot smoke / 调试台探针（非 API）
-(window as unknown as { __xhw?: unknown }).__xhw = { gateTune, encDict, rimeEncDict, encContainer: ENC_CONTAINER, exportSheet: exportSheetFlow, importDropped: importDroppedFiles, gate, cloudOnline, newProject: newProjectFlow, liftDraft: liftDraftToBook, looksEncrypted: (b: Blob | Uint8Array) => appEncryption.looksEncryptedContainer(b), version: APP_VERSION, fontReady, setExportFont, exportFontPref, editorFontPref, setPartCover, partCoverOf, setExportEmbed, exportEmbedPref, editor, drawer, project, reference: refHost, sidebar: edgeSidebar, setSidebar, sidebarOpen, openAny, copyPage: copyCurrentPage, exportLongImage: renderLongImageFiles, exportPdf: renderPdfFile, exportTxt: renderTxtFile, renderPageKin, openLocalBook: openLocalHome, exportBranchFlow, store: requireStore, hasVerifier, parseDocName, choice: openChoiceSheet, confirm: openConfirmSheet, asr, models: MODELS, factoryReset, changePassword: changePasswordFlow, verifyDocPassword, forgetFilePassword, deleteFolder, snapshotFolders, ime, setImeEnabled, voiceBackspace: deleteBeforeCaret, lockNow: lockCryptoNow, isUnlocked, remember: { until: rememberedUntil, forget: forgetRemembered }, smartSave, idle, resumeSync, setPassword: setCurrentPassword, newDraft: openNewDraft, setVoiceMode: (on: boolean) => { voiceMode = on; renderMicVisibility(); }, recoverEditorFocus, followCaret, pip: () => pip, shieldDocument };
+(window as unknown as { __xhw?: unknown }).__xhw = { gateTune, focusWriting, encDict, rimeEncDict, encContainer: ENC_CONTAINER, exportSheet: exportSheetFlow, importDropped: importDroppedFiles, gate, cloudOnline, newProject: newProjectFlow, liftDraft: liftDraftToBook, looksEncrypted: (b: Blob | Uint8Array) => appEncryption.looksEncryptedContainer(b), version: APP_VERSION, fontReady, setExportFont, exportFontPref, editorFontPref, setPartCover, partCoverOf, setExportEmbed, exportEmbedPref, editor, drawer, project, reference: refHost, sidebar: edgeSidebar, setSidebar, sidebarOpen, openAny, copyPage: copyCurrentPage, exportLongImage: renderLongImageFiles, exportPdf: renderPdfFile, exportTxt: renderTxtFile, renderPageKin, openLocalBook: openLocalHome, exportBranchFlow, store: requireStore, hasVerifier, parseDocName, choice: openChoiceSheet, confirm: openConfirmSheet, asr, models: MODELS, factoryReset, changePassword: changePasswordFlow, verifyDocPassword, forgetFilePassword, deleteFolder, snapshotFolders, ime, setImeEnabled, voiceBackspace: deleteBeforeCaret, lockNow: lockCryptoNow, isUnlocked, remember: { until: rememberedUntil, forget: forgetRemembered }, smartSave, idle, resumeSync, setPassword: setCurrentPassword, newDraft: openNewDraft, setVoiceMode: (on: boolean) => { voiceMode = on; renderMicVisibility(); }, recoverEditorFocus, followCaret, pip: () => pip, shieldDocument };

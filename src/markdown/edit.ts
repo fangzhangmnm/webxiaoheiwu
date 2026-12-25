@@ -46,6 +46,8 @@ export interface EditingPage extends FinishedPage {
 const COMPOSED_MS = 60;
 /** 停手这么久才看一眼公式预览（和源码模式一样）。 */
 const SETTLE_MS = 60;
+/** 公式引擎没取到，隔这么久才再试（断着网时别每打一个字都去取）。 */
+const RETRY_MS = 15000;
 
 const external = Annotation.define<boolean>();
 /** 样子可能该变了（焦点、松手、公式引擎到了、尺寸变了）：对一遍，没变就不动。 */
@@ -169,6 +171,10 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
 
   // ── 报出去 ──
 
+  let following = false;
+  /** CodeMirror 叫滚的时候自己还在更新，这时不许量：等它收完再说（同一帧，上屏之前）。 */
+  function follow(): void { if (following) return; following = true; queueMicrotask(() => { following = false; if (!gone) hooks.onFollow(); }); }
+
   function changed(u: ViewUpdate): void {
     if (u.geometryChanged || u.docChanged || u.selectionSet) later();
     if (!u.docChanged && !u.selectionSet) return;
@@ -187,7 +193,7 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
     asked4math = true;
     const engine = await deps.loadMath();
     if (gone) return;
-    if (!engine) { asked4math = false; return; }   // 没取到：露着原文，下次改字再试
+    if (!engine) { win.setTimeout(() => { asked4math = false; }, RETRY_MS); return; }   // 没取到：露着原文，过一会儿再改字才再试
     tools = { ...tools, math: engine }; preview = null; refresh(); later();
   }
 
@@ -201,7 +207,7 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
     if (gone || composing || pressed) return;
     const { main } = view.state.selection, d = view.state.field(drawing);
     if (!focused || !tools.math) { preview?.hide(); return; }
-    preview ??= createMathPreview(card, { math: tools.math, mathError: deps.mathError, room: hooks.room, onGrown: () => { place(); hooks.onFollow(); } });
+    preview ??= createMathPreview(card, { math: tools.math, mathError: deps.mathError, room: hooks.room, onGrown: () => { place(); follow(); } });
     const inside = main.empty && d.compiled.spans.some((s) => s.kind === "box" && s.box.type === "math" && s.from === main.head) ? 1 : 0;   // 停在公式最前面也算：这时它已经露着原文了
     const here = preview.update(d.source, main.from + inside, main.to + inside, d.compiled);
     shownAt = here ? here.to : -1;
@@ -227,7 +233,7 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
     history(), keymap.of(keys), EditorView.lineWrapping, drawing,
     EditorView.contentAttributes.of({ ...EDITABLE_ATTRS, "aria-label": hooks.label }),
     EditorView.clipboardInputFilter.of((text) => text.replace(/\r\n?/g, "\n")),
-    EditorView.scrollHandler.of(() => { hooks.onFollow(); return true; }),
+    EditorView.scrollHandler.of(() => { follow(); return true; }),
     EditorView.updateListener.of(changed),
     EditorView.domEventHandlers({
       pointerdown: down, mousedown: press, click: open,

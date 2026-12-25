@@ -43,7 +43,7 @@ import "./pdf.test.mjs";
 import "./cover-title.test.mjs";
 import "./markdown-tree.test.mjs";   // 2026-10-23 TXT 导出 = markdown 树（页名分级 + 正文标题加级 / 转义 / 原样）
 import "./markdown-compile.test.mjs";   // 2026-12-24 Markdown 的编译：原文 → 每个字的去向 + 行的角色（工单 markdown-epoch 第 4 刀）
-import "./markdown-view.test.mjs";   // 2026-12-24 锁着的 Markdown 页的成品：地址认页 + 两个包用到才取（工单 markdown-epoch 第 5 刀）
+import "./markdown-view.test.mjs";   // 2026-12-24 排好版的 Markdown 页：地址认页、前缀和回车、两个包用到才取、两个编辑面不同时活着（工单 markdown-epoch 第 5、7 刀）
 import "./math-at.test.mjs";   // 2026-12-24 光标在哪条公式里、写到一半的公式怎么补全（工单 markdown-epoch 第 6 刀）
 import "./embed-text.test.mjs";   // 2026-09-30 PDF 引擎：TTF 解析 / 子集 + PDF 结构（要一款真字体，没有就 SKIP）
 import "./pip.test.mjs";   // 2026-10-24 小窗高度收成整行

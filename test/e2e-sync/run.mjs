@@ -284,6 +284,61 @@ scenario("书 · 干净快进的下载途中打字：字不被静默吞掉，云
   await A.close(); await B.close();
 });
 
+// ── Markdown 页的「所见即所得」开着时，云端把正文换掉（v4.0.8，工单 markdown-epoch 第 7 刀，Claude Code 2026-12-24）：真相是正文框，编辑面得跟着换，不许拿旧的字写回来 ──
+/** 编辑面现在的样子：开着没有、里面的字、和正文框是不是只活着一个。 */
+const wysiwygView = (D) => D.eval(() => { const c = document.querySelector("#markdownPage .cm-content"); return { on: document.body.classList.contains("md-editing"), text: c ? [...c.querySelectorAll(".cm-line")].map((l) => l.textContent).join("\n") : null, raw: getComputedStyle(document.getElementById("editor")).visibility }; });
+async function untilWysiwyg(D, want, timeout = 6000) { const t0 = Date.now(); for (;;) { const v = await wysiwygView(D); if (want(v) || Date.now() - t0 > timeout) return v; await D.wait(50); } }
+/** A 写一篇 Markdown 稿推上云，B 打开同一篇、切到所见即所得。 */
+async function seedMarkdown(w, A, B, text) {
+  await A.boot(server.url); await A.eval(() => window.__xhw.newDraft({ encrypted: false })); await A.wait(200);
+  await A.eval(() => window.__xhw.editor.renameTo("排版稿")); await A.type(text); await A.wait(500);
+  await A.eval(() => window.__xhw.editor.convertTo("md")); await A.wait(400); await A.pushNow(); await A.wait(400);
+  if ((await w.cloudText("排版稿.md")) !== text) throw new Error("seed: Markdown draft did not reach the cloud");
+  await B.boot(server.url); await B.wait(800); await B.eval(() => window.__xhw.openAny("排版稿.md")); await B.wait(400);
+  await B.eval(() => document.getElementById("edgeWysiwyg").click());
+  const v = await untilWysiwyg(B, (x) => x.on && x.text != null);
+  check("测试前提：B 用所见即所得开着这一篇，正文框藏着", v.on && v.raw === "hidden" && v.text.includes("原文"), JSON.stringify(v));
+}
+/** 在编辑面的末尾打字。 */
+const typeWysiwyg = async (D, s) => { await D.eval(() => { const e = document.getElementById("editor"); e.setSelectionRange(e.value.length, e.value.length); window.__xhw.focusWriting(); }); await D.wait(60); await D.page.keyboard.type(s); await D.wait(500); };
+
+scenario("md · 所见即所得开着 · 干净快进：编辑面换成云端版；下载途中打不进字；之后写的推得上去、盖不掉云端的", async (w) => {
+  const A = await w.device("A"), B = await w.device("B");
+  await seedMarkdown(w, A, B, "原文 **粗**。");
+  await A.type("A改了。"); await A.wait(500); await A.pushNow(); await A.wait(300);
+  let release; w.gate.holdDownloads = new Promise((r) => (release = r));
+  const ref = B.eval(() => window.__xhw.editor.refreshIfClean()); await B.wait(400);
+  await typeWysiwyg(B, "途中的字。");
+  const during = await B.text();
+  w.gate.holdDownloads = null; release(); await ref.catch(() => {});
+  const v = await untilWysiwyg(B, (x) => (x.text ?? "").includes("A改了。"));
+  check("下载途中编辑面锁着：字打不进去", during === "原文 **粗**。", during);
+  check("正文框和编辑面都换成云端版", (await B.text()) === "原文 **粗**。A改了。" && v.on && v.text.includes("A改了。") && v.raw === "hidden", JSON.stringify([await B.text(), v]));
+  await typeWysiwyg(B, "B接着写。");
+  check("在编辑面里接着写，写回正文框", (await B.text()) === "原文 **粗**。A改了。B接着写。", await B.text());
+  await Promise.race([B.pushNow(), B.wait(4000)]); await B.wait(300);
+  check("推上去的建立在云端版之上", (await w.cloudText("排版稿.md")) === "原文 **粗**。A改了。B接着写。", await w.cloudText("排版稿.md"));
+  check("页面零报错", A.errors.length + B.errors.length === 0, [...A.errors, ...B.errors].join(" ; "));
+  await A.close(); await B.close();
+});
+scenario("md · 所见即所得开着 · 推送冲突 → 云端覆盖本地：编辑面换成云端版，输的那版进备份箱，按撤销也不会把旧的字写回来", async (w) => {
+  const A = await w.device("A"), B = await w.device("B");
+  await seedMarkdown(w, A, B, "原文 **粗**。");
+  await A.type("A改了。"); await A.wait(500); await A.pushNow(); await A.wait(300);
+  await typeWysiwyg(B, "B也改了。");
+  check("B 写的先落在正文框", (await B.text()) === "原文 **粗**。B也改了。", await B.text());
+  const push = B.pushNow(); await B.resolveGate(TAKE_CLOUD); await push.catch(() => {});
+  const v = await untilWysiwyg(B, (x) => (x.text ?? "").includes("A改了。")); await B.wait(600);
+  check("正文框和编辑面都换成云端版", (await B.text()) === "原文 **粗**。A改了。" && v.on && !v.text.includes("B也改了"), JSON.stringify([await B.text(), v]));
+  check("B 输掉的那版进了备份箱", (await B.listBackup()).some((b) => b.name === "排版稿.md"), JSON.stringify(await B.listBackup()));
+  await B.eval(() => window.__xhw.focusWriting()); await B.page.keyboard.press("Control+z"); await B.wait(500);
+  check("按撤销：旧的字回不来", (await B.text()) === "原文 **粗**。A改了。", await B.text());
+  await typeWysiwyg(B, "之后的字。"); await Promise.race([B.pushNow(), B.wait(4000)]); await B.wait(300);
+  check("之后写的推得上去，建立在云端赢家之上", (await w.cloudText("排版稿.md")) === "原文 **粗**。A改了。之后的字。", await w.cloudText("排版稿.md"));
+  check("页面零报错", A.errors.length + B.errors.length === 0, [...A.errors, ...B.errors].join(" ; "));
+  await A.close(); await B.close();
+});
+
 // ── 备份箱界面（图库包的搁置区视图）：冲突里输掉的那一版，用户自己在书库里找得到、取得回来 ──
 const STAMPED = (stem, ext) => new RegExp("^" + stem.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\$&") + " \\[\\d{8}-\\d{6}(?:-\\d+)?\\]" + ext.replace(/\./g, "\\.") + "$");
 /** 打开书库 → 回收站 / 备份箱 → 备份箱页签。返回备份箱里的卡片（名字 + 副行文字）。 */

@@ -44,6 +44,7 @@ export const SOURCES = [
   { re: /^(service-worker\.js|manifest\.webmanifest|src\/pwa-shell\.ts|src\/first-frame-watchdog\.ts|src\/factory-reset\.ts)$/, areas: [], why: "离线壳 / 开机 / 还原出厂", note: "跑 npm run smoke" },
   { re: /^(styles\.css|assets\/|src\/ui\/|src\/export\/|src\/image\/|src\/adv\/|src\/pip\.ts|src\/fonts\.ts|src\/zh-punct\.ts|src\/text-edit\.ts|src\/share-platform\.ts|src\/load-script\.ts|src\/device-kv\.ts)/, areas: [], why: "界面 / 导出 / 排版：端到端同步测试不碰", note: "改了界面跑 node tools/ui-audit.mjs；稿纸 / 字号跑 node tools/ruled-audit.mjs" },
   { re: /^src\/input\//, areas: ["swap"], why: "输入道：换稿前要把排着的改字先落下（flushText）", note: "改了输入跑 node tools/kb-audit.mjs" },
+  { re: /^src\/markdown\//, areas: ["conflict"], why: "Markdown 页的显示：云端把正文换掉时编辑面跟着换", note: "改了画法 / 编辑面跑 probe/md-locked、probe/md-wysiwyg、probe/md-preview" },
   { re: /^(src\/voice\/|src\/asr\/)/, areas: [], why: "语音", note: "改了语音跑 npm run e2e:asr" },
   // —— 兜底 ——
   { re: /^(src|vendor)\//, areas: ALL, why: "没登记的源码：整套（登记进 test/e2e-sync/areas.mjs 再缩）" },

@@ -70,7 +70,7 @@ export function createMarkdownDisplay(d: MarkdownDisplayDeps): MarkdownDisplay {
   let wrote = false;      // 编辑面写回过：正文框自己的撤销栈已经接不上了
   let composing = false;  // 正文框里系统输入法正在组字：这时候换掉它，组着的字会断
   editor.addEventListener("compositionstart", () => { composing = true; });
-  editor.addEventListener("compositionend", () => { composing = false; });
+  for (const type of ["compositionend", "blur"]) editor.addEventListener(type, () => { composing = false; });
 
   const mode = (name: "" | "pending" | "finished" | "editing"): void => {
     for (const one of ["pending", "finished", "editing"]) document.body.classList.toggle(`md-${one}`, name === one);
@@ -169,10 +169,11 @@ export function createMarkdownDisplay(d: MarkdownDisplayDeps): MarkdownDisplay {
     const own: string[] = [], keep = (url: string): string => { own.push(url); return url; };
     try {
       const view = await loadView();
-      if (next.edit && composing) await new Promise<void>((done) => editor.addEventListener("compositionend", () => setTimeout(done, 0), { once: true }));
+      if (next.edit && composing) await new Promise<void>((done) => { for (const type of ["compositionend", "blur"]) editor.addEventListener(type, () => setTimeout(done, 0), { once: true }); });
       if (stale()) return;
       const holder = doc.createElement("div");   // 先画在自己的盒子里：旧的那一份这时还显示着
-      const deps = { loadMath: () => loadKatex().catch((e: unknown) => { d.onFailed("math", e); return null; }), brokenImage: d.brokenImage, mathError: d.mathError };
+      let told = false;   // 一直断着网：说一次就够
+      const deps = { loadMath: () => loadKatex().catch((e: unknown) => { if (!told) d.onFailed("math", e); told = true; return null; }), brokenImage: d.brokenImage, mathError: d.mathError };
       let fresh: Up | null;
       if (next.edit) {
         const page = await view.openEditing(holder, () => { mirrored = editor.value; return { text: mirrored, caret: caretNow() }; }, {
