@@ -35,6 +35,7 @@ import "./name-input.test.mjs";   // 2026-12-24 人打的名字 → 页的文件
 import "./project-cadence.test.mjs";   // 2026-09-10 ADR-0015 书的落盘节律
 import "./z-index.test.mjs";
 import "./formula-edit.test.mjs";   // 2026-12-24 公式编辑的动作和光标
+import "./formula-keys.test.mjs";   // 2026-12-24 公式键盘的表、实体键盘的映射、修饰键
 import "./image.test.mjs";
 import "./book-cover.test.mjs";   // 2026-09-29 书库封面印书名 + 日期前缀两种写法
 import "./long-image.test.mjs";   // 2026-09-30 长图排版：折行 / 避头尾 / 切片（纯函数）

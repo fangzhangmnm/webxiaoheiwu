@@ -2433,3 +2433,77 @@ body.ime-docked:has(.mic-side:not([hidden])) { --math-aside: 236px; }
 .math-preview .md-why { flex: none; overflow-wrap: anywhere; }
 .math-preview .md-why:empty { display: none; }
 body:has(.math-preview:not([hidden])) .toast.toast { bottom: calc(var(--math-bottom) + var(--math-h, 0px) + 8px); }
+
+/* ═══ 公式键盘（2026-12-24；src/formula/keyboard.ts；工单 ai-docs/workorders/keyboard.md 第 3 刀，键位是试案）═══
+   一排一个网格。.fk-key = 摸得到的那一块（连着缝），.fk-cap = 看得见的键帽：手指落在两个键中间也有归属。
+   窄（手机）一排 80 格、宽（≥ 600px：平板、桌面、手机横屏）88 格，照软键盘的键位：一个字母键 8 格。
+   换字母 / 希腊 / 符号只换第四到六排里露哪一套，别的键一个不动。 */
+.fk { container-type: inline-size; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; font-family: var(--font-ui); background: var(--kb-bg); color: var(--ink); }
+.fk-panel { position: relative; max-width: 1400px; margin: 0 auto; padding: 2px 3px; --fk-row: clamp(32px, 7vh, 50px); --fk-tool: clamp(32px, 6vh, 42px); --fk-gap: 2.5px; }
+.fk-row { display: grid; grid-template-rows: 100%; height: var(--fk-row); }
+.fk-tools { grid-template-columns: repeat(7, minmax(0, 1fr)); height: var(--fk-tool); }
+.fk-marks { grid-template-columns: repeat(11, minmax(0, 1fr)); }
+.fk-cells { grid-template-columns: repeat(80, minmax(0, 1fr)); }
+.fk-key { grid-row: 1; grid-column: var(--narrow); padding: var(--fk-gap); min-width: 0; box-sizing: border-box; cursor: pointer; }
+.fk-key.wide-only { display: none; }
+.fk[data-open="false"] .fk-row:not(.fk-tools) { display: none; }
+.fk:not([data-page="letters"]) .on-letters, .fk:not([data-page="greek"]) .on-greek, .fk:not([data-page="symbols"]) .on-symbols { display: none; }
+.fk-cap {
+  position: relative; width: 100%; height: 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: center; text-align: center;
+  border-radius: 7px; background: var(--key-bg); box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 28%, transparent);
+  font-size: 20px; line-height: 1; overflow: hidden; pointer-events: none;
+}
+.fn > .fk-cap { background: var(--key-fn-bg); color: var(--ink-soft); font-size: 12px; line-height: 1.15; }
+.fn .fk-text { text-wrap: balance; }   /* 四个字放不下一行就两个两个分 */
+.fk-cap .ico { width: 20px; height: 20px; }
+.accent > .fk-cap { background: var(--accent); color: #faf2e2; }
+.fk-key.pressed > .fk-cap { background: var(--key-pressed); }
+.accent.pressed > .fk-cap { background: var(--accent-strong); }
+/* 修饰键：管一个字 = 字变强调色加一道框；锁住 = 整个键变强调色 */
+.fk-key[data-mode="once"] > .fk-cap { color: var(--accent-strong); box-shadow: inset 0 0 0 2px var(--accent); }
+.fk-key[data-mode="lock"] > .fk-cap { background: var(--accent); color: #faf2e2; }
+.fk-key[data-mode="lock"] .ico { fill: currentColor; }
+/* 键帽上的字用 KaTeX 的字体：键上什么样，写出来就什么样 */
+.math > .fk-cap { font-family: KaTeX_Main, KaTeX_AMS, KaTeX_Math, "Times New Roman", serif; }
+.letter > .fk-cap, .greek > .fk-cap { font-family: KaTeX_Math, "Times New Roman", serif; font-style: italic; font-size: 22px; }
+.fk[data-upper="true"] .greek > .fk-cap { font-family: KaTeX_Main, "Times New Roman", serif; font-style: normal; }
+.fk[data-alphabet="bf"] .letter > .fk-cap, .fk[data-alphabet="bf"] .drum .fk-text, .fk-sample[data-alphabet="bf"] { font-family: KaTeX_Main, "Times New Roman", serif; font-style: normal; font-weight: 700; }
+.fk[data-alphabet="bf"] .greek > .fk-cap { font-weight: 700; }
+.fk[data-alphabet="cal"] .letter > .fk-cap, .fk[data-alphabet="cal"] .drum .fk-text, .fk-sample[data-alphabet="cal"] { font-family: KaTeX_Caligraphic, cursive; font-style: normal; }
+.fk[data-alphabet="bb"] .letter > .fk-cap, .fk[data-alphabet="bb"] .drum .fk-text, .fk-sample[data-alphabet="bb"] { font-family: KaTeX_AMS, serif; font-style: normal; }
+.fk[data-alphabet="frak"] .letter > .fk-cap, .fk[data-alphabet="frak"] .drum .fk-text, .fk-sample[data-alphabet="frak"] { font-family: KaTeX_Fraktur, serif; font-style: normal; }
+.fk-sample, .drum .fk-text { font-family: KaTeX_Math, "Times New Roman", serif; font-style: italic; font-size: 22px; line-height: 1; color: var(--ink); }
+.symbol > .fk-cap { font-size: 18px; }
+/* 字母表：样字 + 上下箭头；点开 = 从它下面垂下来的一列，收起了面板时往上开 */
+.drum > .fk-cap { gap: 5px; }
+.fk-roll { display: flex; flex-direction: column; color: var(--ink-muted); }
+.fk-roll .ico { width: 11px; height: 11px; }
+.fk-faces { position: absolute; z-index: 1; left: 5px; top: calc(2px + var(--fk-tool)); min-width: 170px; box-sizing: border-box; padding: 3px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--key-bg); box-shadow: 0 6px 18px color-mix(in srgb, var(--ink) 25%, transparent); }
+.fk-faces[hidden] { display: none; }
+.fk[data-open="false"] .fk-faces { top: auto; bottom: calc(100% + 4px); }
+.fk-face { display: flex; align-items: center; gap: 12px; height: clamp(30px, 6.4vh, 44px); padding: 0 12px; border-radius: 7px; cursor: pointer; }
+.fk-face .fk-sample { width: 56px; }
+.fk-face-name { font-size: 13px; color: var(--ink-soft); }
+.fk-face[aria-selected="true"] { background: var(--accent-soft); }
+/* 角上的小字 = 实体键盘上是哪一颗；用鼠标的设备、用过实体键盘之后才露，不占位置 */
+.fk-hint { display: none; position: absolute; right: 4px; bottom: 2px; font: 600 9px/1.4 var(--font-ui); color: var(--ink-muted); }
+.accent .fk-hint { color: inherit; opacity: 0.8; }
+.fk.typed .fk-hint { display: block; }
+@container (min-width: 600px) {
+  .fk-panel { --fk-row: clamp(32px, 7vh, 58px); --fk-tool: clamp(30px, 5vh, 46px); --fk-gap: 3px; }
+  .fk-cells { grid-template-columns: repeat(88, minmax(0, 1fr)); }
+  .fk-cells .fk-key { grid-column: var(--wide); }
+  .fk-key.wide-only { display: block; }
+  .fk:not([data-page="letters"]) .wide-only.on-letters { display: none; }
+  .fn > .fk-cap { font-size: 14px; }
+  .fk-hint { font-size: 11px; right: 5px; bottom: 4px; }
+}
+@media (max-height: 460px) { .fk .fn > .fk-cap { font-size: 12px; } }   /* 手机横屏：一排只有 32 px，字折成两行就放不下 */
+@media (hover: hover) {
+  .fk-hint { display: block; }
+  .fk-key:hover > .fk-cap { background: color-mix(in srgb, var(--accent) 10%, var(--key-bg)); }
+  .fn:hover > .fk-cap { background: color-mix(in srgb, var(--accent) 12%, var(--key-fn-bg)); }
+  .accent:hover > .fk-cap, .fk-key[data-mode="lock"]:hover > .fk-cap { background: var(--accent-strong); }
+  .fk-face:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+}
+@media (hover: hover) and (pointer: fine) { .fk .fk-panel { --fk-row: clamp(32px, 7vh, 42px); --fk-tool: clamp(30px, 5vh, 36px); } }

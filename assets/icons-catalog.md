@@ -1,6 +1,6 @@
 # 本 app 的图标
 
-57 icons · 提取自家族图标库 `../20260708 SVG Icons/icons.svg` · 由 `extract-icons.py` 生成，别手改。
+58 icons · 提取自家族图标库 `../../../../20260708 SVG Icons/icons.svg` · 由 `extract-icons.py` 生成，别手改。
 
 用法：把 sprite 整段内联到 `<body>` 顶部，然后按 id 引用；
 ⚠ sprite 根自带的隐藏样式（1×1 + `opacity:0`）别换成 `display:none`——
@@ -72,6 +72,7 @@
 | `chevron-right` 👁待过目 | › chevron-left 的精确镜像【WeebPaint 参考窗翻页 chip；fable 自画未过目】 |
 | `chevron-down` | 下移:竖线 + 底端 ∨ 箭头 |
 | `check` | 勾 |
+| `chevron-up` | 上移:竖线 + 顶端 ∧ 箭头 |
 
 ## cloud
 
