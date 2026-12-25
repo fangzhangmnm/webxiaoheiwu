@@ -72,7 +72,9 @@
 
 > GPT-6（小版本、变体未知）· Codex · 2026-12-25，家族根会话。用户确认「保留 CJK-friendly，但以后明确以它的公开规格为依据」。
 
-中文等东亚文字旁的粗体、斜体按 [markdown-cjk-friendly 公开规格](https://github.com/tats-u/markdown-cjk-friendly/blob/main/specification.md) 解释。例子包括 `**注意：**先看这里` 和 `他说**“你好”**了`。第 4 刀已有放宽规则，尚未逐项核对规格。删除线的波浪号数量另议。
+中文等东亚文字旁的粗体、斜体按 [markdown-cjk-friendly 公开规格](https://github.com/tats-u/markdown-cjk-friendly/blob/main/specification.md) 解释。例子包括 `**注意：**先看这里` 和 `他说**“你好”**了`。第 4 刀已有放宽规则，尚未逐项核对规格。
+
+同日用户确认，**删除线**沿用第 4 刀的读法，只认 `~~文字~~`，单波浪号 `~文字~` 原样保留。
 
 ## 公式与代码的边界（2026-12-25 讨论，尚未改程序）
 
