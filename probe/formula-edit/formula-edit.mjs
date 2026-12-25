@@ -1,6 +1,6 @@
 // 在排好的式子上点、选、改（工单 keyboard 第 2 刀）的无头实测。created 2026-12-24 by Claude Code（会话 wxhw-kb2）
 //   核：手机、平板、桌面三种宽，每个字点左边右边都落到那一层的那一处；每个停靠点画得不一样、都点得到；和成品一个样；拖着选、替掉、撤回，别处逐字不变；
-//       手指上下滑归页面，长公式左右挪；接不了手的照原文；字体晚到、宽度变了会自己重画。
+//       手指上下滑归页面，长公式左右挪；接不了手的照原文；字体晚到、宽度变了会自己重画；第 3 刀的键面接上来能把验收题写出来。
 //   用法：在仓目录里 node probe/formula-edit/formula-edit.mjs [截图目录]
 import http from "node:http";
 import { createRequire } from "node:module";
@@ -157,6 +157,24 @@ try {
       await d.kb("open", text, 0, stops[Math.floor(stops.length / 2)]); await d.shot(`tex-${display ? "d" : "i"}${MANY.indexOf(tex)}`);
     }
     await d.page.setViewportSize(SIZES[2][1].viewport); await d.kb("open", `$$${EXAM}$$`, 0, { row: 28, at: 29 }); await d.page.evaluate(() => { document.documentElement.dataset.theme = "night"; }); await d.shot("night");
+    check(tag("没有报错"), !d.errors.length, d.errors.join(" | "));
+    await d.page.context().close();
+  }
+
+  // ── 接上第 3 刀的键面 ──
+  //   从一个方框开始，把验收题一个键一个键按进去；再点回加号，改成减号。
+  const KEYS = "[ ]|上档|J|下标|m|退出一层|上标|a|退出一层|,|上档|J|下标|n|退出一层|上标|b|退出一层|→|=|i|f|上标|a|b|退出一层|另列下标|c|退出一层|上档|J|下标|m|+|n|退出一层|上标|c|退出一层|+|分数|k|↓|2|退出一层|m|希腊|δ|上标|a|b|退出一层|希腊|δ|下标|m|+|n|,|0|退出一层".split("|");
+  const FULL = { "→": "右移（按住连走）", "↓": "下移（按住连走）", 退: "退格（按住连删）" };
+  for (const [name, options] of [SIZES[0], SIZES[2]]) {
+    const d = await device(name, options), tag = (s) => `${name} · 键面 · ${s}`, touch = !!options.hasTouch, tap = (x, y) => (touch ? d.page.touchscreen.tap(x, y) : d.page.mouse.click(x, y));
+    const key = async (k) => tap(...(await d.kb("keyAt", FULL[k] ?? k)));
+    await d.kb("open", "设\n$$\nx\n$$\n后面"); await d.kb("keys");
+    await key("退"); for (const k of KEYS) await key(k);
+    let s = await d.look(); check(tag("验收题从空位按出来，写进稿子里逐字相同"), s.text === `设\n$$\n${EXAM}\n$$\n后面`, s.text);
+    await d.press({ type: "place", caret: { row: 0, at: 0 } }); await d.page.evaluate((n) => { const e = document.querySelector(".formula-field"), g = window.kb.chars()[n]; e.scrollLeft += g.l - e.getBoundingClientRect().left - 60; }, 17);
+    const g = (await d.kb("chars"))[17]; await tap(g.l + (g.r - g.l) * 0.75, (g.t + g.b) / 2); await key("退"); await key("−"); s = await d.look();
+    check(tag("点到第三个 J 下标的加号后面，退格、按减号：只有它变"), s.text.includes(EXAM.replace("J_{m+n}", "J_{m-n}")) && at(s.caret) === "28/30", s.text);
+    await key("撤销"); await key("撤销"); check(tag("键面上的撤销"), (await d.kb("text")).includes(EXAM)); if (SHOTS) await d.page.screenshot({ path: join(SHOTS, `${name}-keys.png`) });
     check(tag("没有报错"), !d.errors.length, d.errors.join(" | "));
     await d.page.context().close();
   }

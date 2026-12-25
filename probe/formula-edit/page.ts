@@ -2,6 +2,7 @@
 //   只给 formula-edit.mjs 用，不进 app，也不是给人用的编辑器。
 import { stops, selection, texOf, type Action, type Caret } from "../../src/formula/edit.ts";
 import { openField, type FormulaField } from "../../src/formula/field.ts";
+import { createFormulaKeyboard } from "../../src/formula/keyboard.ts";
 import { parse, type Row } from "../../src/formula/parse.ts";
 import { compile } from "../../src/markdown/compile.ts";
 import { formulas } from "../../src/markdown/math-at.ts";
@@ -75,6 +76,19 @@ Object.assign(window, {
         f().dispatch({ type: "move", dir: "right" });
       }
       return bad;
+    },
+    /** 第 3 刀的键面接到这条公式上，钉在屏幕底下。 */
+    keys() {
+      const kb = createFormulaKeyboard({
+        state: () => f().state, onAction: (a) => { f().dispatch(a); }, onCommand: (c) => { if (c === "undo") f().undo(); },
+      });
+      kb.el.style.cssText = "position: fixed; inset: auto 0 0"; document.body.append(kb.el);
+      addEventListener("keydown", (e) => { kb.keydown(e); }); addEventListener("keyup", (e) => kb.keyup(e));
+    },
+    /** 名字叫这个的键，中心在哪。 */
+    keyAt(name: string) {
+      const r = [...document.querySelectorAll(".fk-key")].find((k) => k.getAttribute("aria-label") === name && k.getClientRects().length)!.getBoundingClientRect();
+      return [r.x + r.width / 2, r.y + r.height / 2];
     },
     /** 同一条公式照成品那样画（不是编辑面）。 */
     plain(source: string, n = 0) {
