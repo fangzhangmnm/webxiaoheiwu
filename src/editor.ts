@@ -9,8 +9,8 @@
 //   · 加密稿：locked 时编辑区空白 + 禁输入；解锁循环在 busy 外；错密码不碰文件（库 seal 保证）。
 //   · 新稿惰性物化：没内容前不建文件（v1 的「自动空稿清理」由此消失）。
 import { LOCAL_SAVE_DEBOUNCE_MS, PUSH_DEBOUNCE_MS, PUSH_HEARTBEAT_MS, RELOAD_RETRY_MS } from "./config.ts";
-import { formatDate, parseDocName, splitDocPath, sanitizeTitle, docKind } from "./doc-model.ts";
-import { readDoc, saveDoc, createDoc, renameDoc, pullDocIfClean, setActiveDoc, encryptDoc, decryptDoc, rekeyDoc, moveDoc } from "./docs.ts";
+import { formatDate, parseDocName, splitDocPath, sanitizeTitle, splitTypedKind, docKind, textKind, type TextDocKind } from "./doc-model.ts";
+import { readDoc, saveDoc, createDoc, renameDoc, convertDoc, type RenameResult, pullDocIfClean, setActiveDoc, encryptDoc, decryptDoc, rekeyDoc, moveDoc } from "./docs.ts";
 import { isUnlocked, onLockChange, renameFilePassword, forgetFilePassword, fileUsesOtherPassword, currentPassword } from "./crypto-state.ts";
 import { deviceKvGet, deviceKvGetJson, deviceKvSet } from "./device-kv.ts";
 import { reportError } from "./error-badge.ts";
@@ -54,6 +54,7 @@ export interface EditorState {
   pendingDate: string | null;   // 新稿：物化时用的日期前缀
   pendingDir: string;           // 新稿：物化落在哪个夹（"" = 根；ADR-0006 多文件夹）
   pendingTitle: string | null;  // 新稿：用户在物化前显式给的文件名（顶栏改名）；null → 物化时日期码
+  pendingKind: TextDocKind;     // 新稿：物化成哪一种（.txt / .md，v4.0.3）；已物化的看身份的后缀（kind()）
   encrypted: boolean;
   locked: boolean;              // 加密且未解锁（编辑区空白）
   readOnly: boolean;            // per-device 只读保护
@@ -61,7 +62,7 @@ export interface EditorState {
 }
 
 export function createEditor(d: EditorDeps) {
-  const st: EditorState = { name: null, pendingDate: null, pendingDir: "", pendingTitle: null, encrypted: false, locked: false, readOnly: false, unavailable: true };   // boot 前不可打字（open/newDoc 才放行）
+  const st: EditorState = { name: null, pendingDate: null, pendingDir: "", pendingTitle: null, pendingKind: "txt", encrypted: false, locked: false, readOnly: false, unavailable: true };   // boot 前不可打字（open/newDoc 才放行）
   let savedText = "";      // 最近一次落盘的正文（判 dirty）
   let localTimer: ReturnType<typeof setTimeout> | null = null;
   let pushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -126,11 +127,11 @@ export function createEditor(d: EditorDeps) {
   const canEdit = () => canPersist() && switching === null;
 
   /** 唯一一处同时换「开着的是谁」和「编辑框里的字」。同步，中间没有 await。 */
-  function show(next: { name: string | null; text: string; encrypted?: boolean; locked?: boolean; unavailable?: boolean; pendingDate?: string | null; pendingDir?: string }): void {
+  function show(next: { name: string | null; text: string; encrypted?: boolean; locked?: boolean; unavailable?: boolean; pendingDate?: string | null; pendingDir?: string; pendingKind?: TextDocKind }): void {
     // 绊线（v3.0.19 不变量丁：同一时刻只有一个模式管着编辑框）：放下着（书 / 书库管着编辑框）时不许往编辑框里摆文本稿。丁成立时永远不触发。
     if (parked) { reportError(new Error(`[editor] refusing to show "${next.name ?? "(new draft)"}" while parked: book mode owns the textarea`), "error"); return; }
     staleName = null;
-    st.name = next.name; st.pendingDate = next.pendingDate ?? null; st.pendingTitle = null;
+    st.name = next.name; st.pendingDate = next.pendingDate ?? null; st.pendingTitle = null; st.pendingKind = next.pendingKind ?? "txt";
     if (next.pendingDir !== undefined) st.pendingDir = next.pendingDir;
     st.encrypted = !!next.encrypted; st.locked = !!next.locked; st.unavailable = !!next.unavailable; st.readOnly = false;
     d.editor.value = next.text; savedText = next.text; holds = next.name;
@@ -140,12 +141,12 @@ export function createEditor(d: EditorDeps) {
   }
   /** 同一篇换了名字（新稿物化 / 改名 / 挪夹）：内容没变。同步。 */
   function renameIdentity(to: string): void {
-    st.name = to; st.pendingDate = null; st.pendingTitle = null; holds = to;
+    st.name = to; st.pendingDate = null; st.pendingTitle = null; st.pendingKind = "txt"; holds = to;
     setActiveDoc(to); deviceKvSet(KV_LAST_OPEN, to);
   }
   /** 放下身份（进书模式 / 进书库）：编辑框归别人管，这里不再有「开着的那一篇」。同步。 */
   function releaseIdentity(): void {
-    st.name = null; st.pendingDate = null; st.pendingTitle = null; holds = null;
+    st.name = null; st.pendingDate = null; st.pendingTitle = null; st.pendingKind = "txt"; holds = null;
     switching = null;
   }
   /** 新的一篇接手之前：上一篇的推送节律、加密未成、世界线标记都不归它。 */
@@ -176,7 +177,7 @@ export function createEditor(d: EditorDeps) {
     return tok;
   }
   /** 编辑框里那一篇的名字（未物化的新稿 = 它将来的名字）。 */
-  function holdsLabel(): string { return holds ?? `${st.pendingDir ? st.pendingDir + "/" : ""}${st.pendingTitle || st.pendingDate || "draft"}.txt`; }
+  function holdsLabel(): string { return holds ?? `${st.pendingDir ? st.pendingDir + "/" : ""}${st.pendingTitle || st.pendingDate || "draft"}.${st.pendingKind}`; }
   function askLeaveAnyway(o: { name: string; text: string; error: string }): Promise<"go" | "stay" | "not-asked"> {
     if (!d.onCannotKeep) return Promise.resolve("not-asked");
     const ask = d.onCannotKeep;
@@ -276,7 +277,7 @@ export function createEditor(d: EditorDeps) {
         // 新建时就定好的加密（user 2026-09-03「加密是一开始就定好的」）：先封再存（2026-11-03 Fable 裁定）——IndexedDB 里一刻明文都不留。
         //   封不上（没口令 / 出错）= 这次不写：字还在编辑器里，状态常驻提示，下次落盘再试。
         let name: string;
-        try { name = await createDoc(st.pendingTitle ?? "", text, st.pendingDate, st.pendingDir, { encrypted: st.encrypted }); encryptPending = false; }   // 没给名 → 日期码（加密稿默认即藏标题）
+        try { name = await createDoc(st.pendingTitle ?? "", text, st.pendingDate, st.pendingDir, { encrypted: st.encrypted, kind: st.pendingKind }); encryptPending = false; }   // 没给名 → 日期码（加密稿默认即藏标题）
         catch (e) { if (!st.encrypted) throw e; encryptPending = true; reportError(e, "warning"); return; }
         if (gen !== loadGen) return;   // 建稿期间用户切走了：文件留在本地（下次列表可见），不把身份塞给现在的编辑器
         renameIdentity(name);
@@ -396,28 +397,44 @@ export function createEditor(d: EditorDeps) {
     if (switching !== null) return false;   // 换稿途中不起跑
     const title = sanitizeTitle(raw);
     if (!title) return false;
-    if (!st.name) { st.pendingTitle = title; d.onDocChanged(); return true; }
+    if (!st.name) { const typed = splitTypedKind(title); st.pendingTitle = typed.title; if (typed.kind) st.pendingKind = typed.kind; d.onDocChanged(); return true; }
     if (title === parseDocName(st.name).stem) return true;
     await flushLocal();
     if (switching !== null || !st.name) return false;
-    return trackRename(renameNow(st.name, title));
+    const from = st.name;
+    return trackRename(renameNow(from, () => renameDoc(from, title), { failed: t("st.renameFailed") }));
   }
-  async function renameNow(from: string, title: string): Promise<boolean> {
+  /** 现在这一篇是哪一种单篇稿：已物化看身份的后缀，新稿看预定的。 */
+  function kind(): TextDocKind { return st.name ? textKind(st.name) : st.pendingKind; }
+  /** 换种类（纯文本稿 ↔ Markdown 稿，v4.0.3）：就是换后缀的一次改名，字一个不动。未物化的新稿只翻预定的种类，物化时兑现。返回 false = 没换成（已 toast）。 */
+  async function convertTo(to: TextDocKind): Promise<boolean> {
+    if (!canEdit()) return false;
+    if (kind() === to) return true;
+    if (!st.name && persistQueued > 0) await persistChain;   // 正在第一次落盘（名字和后缀已经定了、还没回来）：等它，下面走改名
+    if (!canEdit()) return false;
+    if (!st.name) { st.pendingKind = to; d.onDocChanged(); return true; }
+    await flushLocal();
+    if (switching !== null || !st.name) return false;
+    const from = st.name;
+    return trackRename(renameNow(from, () => convertDoc(from, to), { failed: t("draft.convertFailed"), done: (name) => t(to === "md" ? "draft.toMarkdownDone" : "draft.toPlainDone", { name }) }));
+  }
+  async function renameNow(from: string, move: () => Promise<RenameResult | null>, say: { failed: string; done?: (stem: string) => string }): Promise<boolean> {
     const gen = loadGen;
     renameInFlight = true;
     try {
-      const rr = await renameDoc(from, title);
+      const rr = await move();
       if (gen !== loadGen) return false;
-      if (!rr) { d.setStatus(t("st.renameFailed"), { error: true }); return false; }
+      if (!rr) { d.setStatus(say.failed, { error: true }); return false; }
       if (rr.cancelled) { d.setStatus(t("st.renameCancelled")); d.onDocChanged(); return false; }   // 「旧的怎么办」面里选了取消：身份没动，顶栏跟着回原名
       if (rr.oldKeptByUser) d.setStatus(t("st.renameOldKeptByUser"));
       else if (rr.oldKept) d.setStatus(t("st.renameOldKept"), { error: true });        // 库把旧名原地留着（谱系不明降级 save-as）——抽屉会出现两份，告诉用户（审计 L18）
       else if (rr.cloudDeferred) d.setStatus(t("st.renameCloudDeferred"), { unsynced: true });
+      else if (say.done) d.setStatus(say.done(parseDocName(rr.name).stem));
       adoptName(from, rr.name);
       d.onDocChanged();
       if (d.isSignedIn()) schedulePush();   // 改名的云端腿由库在 tryMove 内做；这里只是让状态栏跟上
       return true;
-    } catch (e) { reportError(e); d.setStatus(t("st.renameFailed"), { error: true }); return false; }
+    } catch (e) { reportError(e); d.setStatus(say.failed, { error: true }); return false; }
     finally {
       renameInFlight = false;
       if (gen === loadGen && d.editor.value !== savedText) scheduleLocalSave();   // 改名期间挂起的正文补落盘
@@ -489,8 +506,8 @@ export function createEditor(d: EditorDeps) {
 
   /** 当前所在夹（打开的稿的夹 / 新稿预定的夹）。 */
   function currentDir(): string { return st.name ? splitDocPath(st.name).dir : st.pendingDir; }
-  /** 新稿。encrypted:true = 一开始就定好加密（先要密码；用户取消 → 不新建，返回 false）。dir = 落在哪个夹（默认当前夹）。 */
-  async function newDoc(opts: { encrypted?: boolean; dir?: string } = {}): Promise<boolean> {
+  /** 新稿。encrypted:true = 一开始就定好加密（先要密码；用户取消 → 不新建，返回 false）。dir = 落在哪个夹（默认当前夹）；kind = 纯文本（缺省）/ Markdown。 */
+  async function newDoc(opts: { encrypted?: boolean; dir?: string; kind?: TextDocKind } = {}): Promise<boolean> {
     if (opts.encrypted && !(await d.ensureUnlocked())) return false;
     d.onBeforeLoad?.();
     const tok = await leaveCurrent();   // 以前只 flushLocal：存旧稿那一下里敲的字会丢
@@ -498,7 +515,7 @@ export function createEditor(d: EditorDeps) {
     loadGen++;
     const dir = opts.dir ?? currentDir();
     resetPerDoc();
-    show({ name: null, text: "", pendingDate: formatDate(Date.now()), pendingDir: dir, encrypted: !!opts.encrypted });
+    show({ name: null, text: "", pendingDate: formatDate(Date.now()), pendingDir: dir, pendingKind: opts.kind, encrypted: !!opts.encrypted });
     d.setState(st.encrypted ? t("st.pendingEncrypted") : "");
     if (leaveNote) { d.setStatus(leaveNote); leaveNote = null; }
     d.editor.focus();
@@ -665,7 +682,7 @@ export function createEditor(d: EditorDeps) {
     state: st,
     open, newDoc, clear, reload,
     flushLocal, pushNow, refreshIfClean,
-    toggleEncryption, rekeyToCurrent, noteExternalEdit, moveTo, currentDir, renameTo, displayName,
+    toggleEncryption, rekeyToCurrent, noteExternalEdit, moveTo, currentDir, renameTo, kind, convertTo, displayName,
     canEdit, statusForDoc, syncKind,
     isDirty: () => !parked && (!!localTimer || pushPending || d.editor.value !== savedText),
     /** 编辑器里有没存进本地的字（isDirty 还算着没推上云的；这个只管落盘没有）。 */

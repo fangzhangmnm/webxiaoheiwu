@@ -1,5 +1,5 @@
 import type { SyncState, SaveResult, FreshResult, TrashOutcome, TrashItem, WatchFolderErrorPhase } from "@internal/store";
-import { type TextEncodingName } from "./doc-model.ts";
+import { type TextDocKind, type TextEncodingName } from "./doc-model.ts";
 export interface DocListItem {
     name: string;
     dir: string;
@@ -70,13 +70,15 @@ export declare function readDoc(name: string): Promise<ReadDocResult>;
 export declare function saveDoc(name: string, text: string, opts: {
     push: boolean;
 }): Promise<SaveResult>;
-/** 新建（惰性物化：编辑器在首次有内容时才调）。撞名自动追加 " 1"…；返回最终身份（全路径）。 */
+/** 新建（惰性物化：编辑器在首次有内容时才调）。kind = 纯文本（缺省）/ Markdown。撞名自动追加 `-hex4`；返回最终身份（全路径）。 */
 export declare function createDoc(title: string, text: string, date?: string, dir?: string, opts?: {
     encrypted?: boolean;
+    kind?: TextDocKind;
 }): Promise<string>;
-/** 「导出这一支」（ADR-0014 §6，2026-09-10 树 session）：子树 DFS 拼好的正文 → 书库里一篇新 txt（撞名 hex4，同 createDoc）。返回身份。下载那条路走 local-home.triggerDownload，不经 store。 */
+/** 「导出这一支」（ADR-0014 §6，2026-09-10 树 session）：子树 DFS 拼好的正文 → 书库里一篇新稿（撞名 hex4，同 createDoc）。返回身份。下载那条路走 local-home.triggerDownload，不经 store。 */
 export declare function exportBranchToLibrary(title: string, text: string, dir?: string, opts?: {
     encrypted?: boolean;
+    kind?: TextDocKind;
 }): Promise<string>;
 /** cancelled = 人在「旧的怎么办」面里选了取消（store 2.2.2 起）：一个字节没动，身份还是 name。oldKeptByUser = 人选了「留着旧的」（oldKept 同时为真）。 */
 export interface RenameResult {
@@ -86,9 +88,11 @@ export interface RenameResult {
     cloudDeferred?: boolean;
     cancelled?: boolean;
 }
-/** 改文件名 = 改身份（tryMove；ADR-0007：文件名是管理句柄不是标题）。撞名追加后缀。
+/** 改文件名 = 改身份（tryMove；ADR-0007：文件名是管理句柄不是标题）。撞名追加后缀。**改名不换种类**：留着自己的后缀；单篇稿里人明着打了 .txt / .md 才照打的换（同书里改页名，name-input.ts）。
  *  ⚠ 改名后新名不带日期前缀 → 名字降序排序下这篇会跳位——**user 2026-09-09 拍板「是 feature 不是 bug」**，别「修」（ai-docs/20260909-sync-hardening-round-vs-weebpaint.md §4）。返回 {name(未变 → 原名), oldKept(库把旧名原地留着), cloudDeferred(云端腿待推)}；失败 → null（调用方报错）。 */
 export declare function renameDoc(name: string, newTitle: string): Promise<RenameResult | null>;
+/** 单篇稿换种类（.txt ↔ .md，v4.0.3）：同一个主干换后缀，字节不动——就是一次改名（同一个 tryMove、同一套撞名 / 「旧的怎么办」）。书没有种类可换。 */
+export declare function convertDoc(name: string, kind: TextDocKind): Promise<RenameResult | null>;
 /** 移到别的夹（身份变 = tryMove，同名撞则追加后缀）。toDir "" = 根。 */
 export declare function moveDoc(name: string, toDir: string): Promise<RenameResult | null>;
 export declare function trashDoc(name: string): Promise<TrashOutcome>;

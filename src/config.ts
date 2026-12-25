@@ -15,6 +15,8 @@ export const MSAL_URL = "./vendor/msal/msal-browser.min.js";
 
 /** 文档扩展名（身份 = `[夹/]<文件名>.txt`，文件名是管理句柄不是标题（ADR-0007）；加密件云端 at-rest = `….txt.zip`，库透明）。 */
 export const DOC_EXT = ".txt";
+/** Markdown 稿的扩展名（4.0，工单 markdown-epoch 第 3 刀）：和 `.txt` 一样是裸字节的单篇稿，扩展名决定这一篇是哪一种。 */
+export const MD_EXT = ".md";
 /** 工程扩展名（ADR-0008：`<名字>.webxiaoheiwu.zip`，最后一截 .zip 任何工具当 zip 开，中间一截给人看）。加密 at-rest 再追加 .zip。 */
 export const PROJECT_EXT = ".webxiaoheiwu.zip";
 

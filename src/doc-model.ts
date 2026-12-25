@@ -7,6 +7,7 @@
 //   · never trust remote filenames：任何字符串都解析得出，title = 整个 stem（= 显示名）；不再拆日期前缀（老稿 `YYYYMMDD 标题.txt` 原名保留、原样显示）。
 //   · 排序 = zh-CN 自然序降序（与 WeebPaint 图库同：新日期名在上，稳定不随存盘时间跳）。
 //   · 多文件夹（ADR-0006）：身份 = `[夹/]<名>.txt`，夹只一层；根 = 默认夹。
+//   · 单篇稿两种（v4.0.3）：`.txt` 纯文本、`.md` Markdown；扩展名就是种类，字节都是裸文本。换种类 = 改名（docs.ts convertDoc）。上面写 .txt 的地方对 .md 一样成立。
 
 import { identifiers } from "./identifiers.ts";
 
@@ -23,10 +24,22 @@ export interface ParsedDocName {
   stem: string;
 }
 
-/** 身份两档（2.0）：单篇 txt 稿 / zip 工程（ADR-0008 §8 并存）。种类标签 = identifiers.ts 里那张表的 kind。 */
-export type DocKind = "txt" | "project";
+/** 单篇稿的两种。 */
+export type TextDocKind = "txt" | "md";
+/** 单篇稿 / zip 工程（ADR-0008 §8 并存）。种类标签 = identifiers.ts 里那张表的 kind。 */
+export type DocKind = TextDocKind | "project";
 /** 身份 → 种类；不是本 app 的文档 → null。（v2.1.23 起由 store 的种类表推导，此前是三个手写正则。） */
 export function docKind(name: string): DocKind | null { const d = identifiers.parse(name); return d ? (d.kind as DocKind) : null; }
+
+/** 单篇稿的身份 → 哪一种（认不出的按纯文本算）。 */
+export function textKind(name: string): TextDocKind { return docKind(name) === "md" ? "md" : "txt"; }
+/** 人打的稿名 / 拖进来的文件名 → 主干 + 明着打出来的种类（没打 = null）。「v4.0」「第1.5话」的点后面不是种类，整个算主干。 */
+export function splitTypedKind(raw: string): { title: string; kind: TextDocKind | null } {
+  const s = raw.trim(), m = s.match(/^(.*\S)\s*\.(txt|md)$/i);
+  return m ? { title: m[1]!, kind: m[2]!.toLowerCase() as TextDocKind } : { title: s, kind: null };
+}
+/** 提示文案里用：全路径去掉单篇稿的扩展名（书的不动）。 */
+export function stripTextExt(name: string): string { return name.replace(/\.(txt|md)$/i, ""); }
 
 export function splitDocPath(path: string): { dir: string; base: string } {
   const i = path.lastIndexOf("/");
@@ -34,7 +47,7 @@ export function splitDocPath(path: string): { dir: string; base: string } {
 }
 export function joinDocPath(dir: string, base: string): string { return dir ? `${dir}/${base}` : base; }
 
-/** 稿 = 任一夹下的 *.txt（隐藏项由库滤掉；这里再挡一次空段/点头段）。 */
+/** 稿 / 书 = 任一夹下后缀在种类表里的文件（隐藏项由库滤掉；这里再挡一次空段/点头段）。 */
 export function isDocName(name: string): boolean {
   if (!identifiers.parse(name)) return false;
   const segs = name.split("/");
@@ -71,7 +84,7 @@ export function hex4(): string {
   (globalThis.crypto ?? { getRandomValues: (a: Uint8Array) => { for (let i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256); return a; } }).getRandomValues(b);
   return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 }
-/** 有名保名，无名日期：名 → `<名>.txt`；空 → `yyyymmdd-hex4.txt`（日期码）。dir 非空则带夹前缀（不含碰撞后缀）。 */
+/** 有名保名，无名日期：名 → `<名>` + 种类的后缀；空 → `yyyymmdd-hex4` + 后缀（日期码）。dir 非空则带夹前缀（不含碰撞后缀）。 */
 export function makeDocName(date: string, title: string, dir = "", suffix = hex4(), kind: DocKind = "txt"): string {
   const t = sanitizeTitle(title); const ext = identifiers.kinds.find((k) => k.kind === kind)!.suffix;
   return identifiers.join({ folder: dir, stem: t || `${date}-${suffix}`, suffix: ext });

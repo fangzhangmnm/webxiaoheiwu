@@ -2145,6 +2145,80 @@ scenario("换稿 ⑧ 改名还在路上的时候换稿（改名期间又敲了�
   await A.close();
 });
 
+// ── 单篇稿换种类（.txt ↔ .md，v4.0.3；工单 markdown-epoch 第 3 刀，Claude Code 2026-12-24）：就是换后缀的一次改名，走的是改名那一条路 ──
+for (const encrypted of [false, true]) scenario(`换种类（改名同一条路）· ${encrypted ? "加密稿" : "明文稿"}：改成 Markdown 稿 → 字节不动、不欠推、旧名字没了；另一台认得、能写；改回来撞上同名的不覆盖`, async (w) => {
+  const A = await w.device("A"), B = await w.device("B");
+  const TEXT = "# 换种类的原文甲乙丙\n\n**粗** 结尾两个空格  \n", at = (n) => (encrypted ? n + ".zip" : n);
+  const convert = (D, to) => D.eval((k) => window.__xhw.editor.convertTo(k), to);
+  const name = (D) => D.eval(() => window.__xhw.editor.state.name);
+  const debt = (D) => D.eval(async () => ({ dirty: await window.__xhw.store().files.dirty.count(), kind: window.__xhw.editor.syncKind() }));
+  const root = async () => (await w.cloudList("")).filter((i) => !i.isFolder && /稿子/.test(i.name)).map((i) => i.name).sort();
+  await A.boot(server.url);
+  if (encrypted) { await A.eval(() => window.__xhw.setPassword("e2e-pw")); await A.wait(150); }
+  await A.eval((e) => window.__xhw.newDraft({ encrypted: e }), encrypted); await A.wait(300);
+  await A.eval(() => window.__xhw.editor.renameTo("稿子"));
+  await A.eval((t) => { const e = document.getElementById("editor"); e.value = t; e.dispatchEvent(new Event("input", { bubbles: true })); }, TEXT);
+  await A.wait(500); await A.pushNow(); await A.wait(400);
+  check("测试前提：云端有这一篇", (await root()).join() === at("稿子.txt"), (await root()).join());
+  const before = await w.cloudBytes(at("稿子.txt"));
+
+  check("改成 Markdown 稿", (await convert(A, "md")) === true && (await name(A)) === "稿子.md", await name(A));
+  await A.wait(600);
+  check("云端只剩新名字的那一份", (await root()).join() === at("稿子.md"), (await root()).join());
+  const after = await w.cloudBytes(at("稿子.md"));
+  check("云端字节一个没变（没有重传、没有重封）", !!after && Buffer.from(after).equals(Buffer.from(before)));
+  check("没人改过的稿不变成待传", (await debt(A)).dirty === 0 && (await debt(A)).kind === "clean", JSON.stringify(await debt(A)));
+  check("正文框一个字没变", (await A.text()) === TEXT, JSON.stringify(await A.text()));
+
+  await B.boot(server.url); if (encrypted) await B.eval(() => window.__xhw.setPassword("e2e-pw")); await B.wait(600);
+  await B.eval(() => window.__xhw.openAny("稿子.md")); await B.wait(600);
+  check("另一台：列得出、开得开、原文一样", (await libraryNames(B)).includes("稿子.md") && (await B.text()) === TEXT, JSON.stringify([await libraryNames(B), await B.text()]));
+  check("另一台：加密状态对", (await B.eval(() => window.__xhw.editor.state.encrypted)) === encrypted);
+  await B.type("乙加的"); await B.wait(500); await B.pushNow(); await B.wait(400);
+  check("另一台写的推上去了，落在 .md 上", (await root()).join() === at("稿子.md") && (await debt(B)).dirty === 0, (await root()).join());
+  if (!encrypted) check("云端 = 原文 + 另一台加的", (await w.cloudText("稿子.md")) === TEXT + "乙加的", await w.cloudText("稿子.md"));
+  await A.eval(() => window.__xhw.resumeSync?.()); await A.eval(() => window.__xhw.openAny("稿子.md")); await A.wait(700);
+  check("这一台快进到新版", (await A.text()) === TEXT + "乙加的", JSON.stringify(await A.text()));
+
+  // 同名的 .txt 又有了一篇：改回纯文本稿 = 撞名，加后缀，谁都不覆盖
+  await B.eval((e) => window.__xhw.newDraft({ encrypted: e }), encrypted); await B.wait(200);
+  await B.eval(() => window.__xhw.editor.renameTo("稿子")); await B.type("另一篇同名的"); await B.wait(500); await B.pushNow(); await B.wait(400);
+  check("同名的 .txt 和 .md 是两篇", (await root()).join() === [at("稿子.md"), at("稿子.txt")].sort().join(), (await root()).join());
+  await A.eval(() => window.__xhw.drawer.subscribe()); await A.wait(600);
+  check("改回纯文本稿：撞名加后缀", (await convert(A, "txt")) === true && /^稿子-[0-9a-f]{4}\.txt$/.test(await name(A)), await name(A));
+  await A.wait(600);
+  const back = await name(A);
+  check("云端两篇都在、.md 没了", (await root()).join() === [at("稿子.txt"), at(back)].sort().join(), (await root()).join());
+  check("改回来的那一篇字没丢", (await localText(A, back)) === TEXT + "乙加的", await localText(A, back));
+  await B.eval(() => window.__xhw.openAny("稿子.txt")); await B.wait(400);
+  check("同名的那一篇没被碰", (await B.text()) === "另一篇同名的", await B.text());
+  if (encrypted) {
+    const hits = [...(await scanDevice(A, "原文甲乙丙")).hits, ...(await scanDevice(B, "原文甲乙丙")).hits];
+    check("两台的本机库里没有明文", hits.length === 0, JSON.stringify(hits));
+    for (const n of await root()) check(`云端 ${n} 里没有明文`, !Buffer.from(await w.cloudBytes(n)).includes(Buffer.from("甲乙丙")));
+  }
+  check("页面零报错", A.errors.length + B.errors.length === 0, [...A.errors, ...B.errors].join(" ; "));
+  await A.close(); await B.close();
+});
+scenario("换种类（改名同一条路）· 第一次落盘还在路上时按「改成 Markdown 稿」：不丢这一下，也不出两份", async (w) => {
+  const A = await w.device("A"); await A.boot(server.url);
+  await A.eval(() => window.__xhw.newDraft({})); await A.wait(200); await A.eval(() => window.__xhw.editor.renameTo("快手"));
+  const r = await A.eval(async () => {
+    const e = document.getElementById("editor"); e.value = "刚打的字"; e.dispatchEvent(new Event("input", { bubbles: true }));
+    const saving = window.__xhw.editor.flushLocal();                         // 建稿那一步开始了、还没回来
+    const mid = window.__xhw.editor.state.name;
+    const ok = await window.__xhw.editor.convertTo("md"); await saving;
+    return { mid, ok, name: window.__xhw.editor.state.name };
+  });
+  check("测试前提：按下去的时候还没有身份", r.mid === null, String(r.mid));
+  check("换成了", r.ok === true && r.name === "快手.md", JSON.stringify(r));
+  await A.wait(500);
+  check("本机只有一份", (await libraryNames(A)).filter((n) => /快手/.test(n)).join() === "快手.md", JSON.stringify(await libraryNames(A)));
+  check("字都在", (await localText(A, "快手.md")) === "刚打的字", await localText(A, "快手.md"));
+  check("页面零报错", A.errors.length === 0, A.errors.join(" ; "));
+  await A.close();
+});
+
 // ── 审稿时加的回归（2026-11-10，Claude Fable 5.2；审稿 = 家族根 ai-docs/20261110-review-wxhw-open-swap-fix.md）。⑨ 在 v3.0.17 的代码上红。──
 /** 让「写」失败：mode = "all"（什么都写不进，另存也失败）/ 稿名（只有这一篇写不进，另存能成）。window.__restoreSaves() 复原。 */
 const breakSaves = (D, mode) => D.eval((m) => {

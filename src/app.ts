@@ -14,7 +14,7 @@ import { auth, prefs, appState, rimeDict, rimeEncDict, initCollections, reconcil
 import { wireCryptoState, onLockChange, ensureUnlocked as cryptoEnsureUnlocked, ensureFileUnlocked as cryptoEnsureFileUnlocked, isUnlocked, lock as cryptoLock, hasVerifier, currentPassword, setCurrentPassword, resetVerifier, rememberFilePassword, forgetFilePassword, fileUsesOtherPassword, type VerifierRecord } from "./crypto-state.ts";
 import { createEditor } from "./editor.ts";
 import { verifyDocPassword, rekeyDoc, moveDoc, renameDoc, dirtyDocCount, neverUploadedDocs, deleteFolder, snapshotFolders, createProjectDoc, exportBranchToLibrary, sealedBlobOf, createDoc } from "./docs.ts";
-import { docKind, formatDate, statsForText, decodeTextBytes, hex4, splitDatedName, isCodeTitle } from "./doc-model.ts";
+import { docKind, formatDate, statsForText, decodeTextBytes, hex4, splitDatedName, isCodeTitle, splitTypedKind, textKind, type TextDocKind } from "./doc-model.ts";
 import { slimImage, makeCoverPng, NotAnImageError, type SlimResult } from "./image/import-image.ts";
 import { sniffImageSize, importPageName } from "./image/policy.ts";
 import { humanSize, readPngText, withPngText, PNG_BLURB_KEYWORD, type GalleryView } from "@internal/gallery";
@@ -375,6 +375,7 @@ const edgeSidebar = createEdgeSidebar({
   onSettingsBack: () => hideSidebarSettings(),
   onAddSibling: () => addPageFlow("sibling"), onAddChild: () => addPageFlow("child"), onMove: (name) => movePageFlow(name),
   onExportBranch: (name) => exportBranchFlow(name),
+  draftKind: () => (!project.active() && editor.canEdit() ? editor.kind() : null), onConvertDraft: () => editor.convertTo(editor.kind() === "md" ? "txt" : "md"),
   onLift: () => liftDraftToBook(), canLift: () => !project.active() && editor.canEdit() && editorEl.value.trim().length > 0,
   onDownload: () => { const s = project.session(); const h = project.home(); if (!s || !h || h.kind !== "local") return; void packProject(s.project).then((b) => { triggerDownload(b, h.home.fileName); setStatus(t("project.downloaded")); }); },
 });
@@ -452,21 +453,22 @@ async function movePageFlow(name: string): Promise<boolean> {
   edgeSidebar.render(); focusWriting();
   return true;
 }
-/** 导出这一支（ADR-0014 §6）：子树 DFS 拼成一篇 txt → 存进书库（撞名 hex4）或下载一份；无地的书只有下载。名字归 user（默认 = 页名）。 */
+/** 导出这一支（ADR-0014 §6）：子树 DFS 拼成一篇稿 → 存进书库（撞名 hex4）或下载一份；无地的书只有下载。名字归 user（默认 = 页名）。种类跟着这一支最上面那一页：Markdown 页 → .md，其余 → .txt（v4.0.3）。 */
 async function exportBranchFlow(name: string): Promise<void> {
   if (!project.active()) return;
   const isLocal = project.home()?.kind === "local";
   const def = nodeDisplayName(name).replace(/\.[A-Za-z0-9]{1,8}$/, "");
-  const v = await openInputSheet(t("edge.exportTitle", { name: nodeDisplayName(name) }), { message: t("edge.exportHint") + (project.encrypted() ? "\n" + t("edge.exportPlainNote") : ""), defaultValue: def, placeholder: t("edge.namePh"), okLabel: isLocal ? t("edge.exportDownload") : t("edge.exportSave"), secondary: isLocal ? undefined : { label: t("edge.exportDownload") } });
+  const kind: TextDocKind = nodeKind(name) === "md" ? "md" : "txt";
+  const v = await openInputSheet(t("edge.exportTitle", { name: nodeDisplayName(name) }), { message: t("edge.exportHint", { ext: kind }) + (project.encrypted() ? "\n" + t("edge.exportPlainNote") : ""), defaultValue: def, placeholder: t("edge.namePh"), okLabel: isLocal ? t("edge.exportDownload") : t("edge.exportSave"), secondary: isLocal ? undefined : { label: t("edge.exportDownload") } });
   if (v == null) return;
   const download = isLocal || v === INPUT_SECONDARY;
   const title = (download && v === INPUT_SECONDARY ? def : v).trim() || def;
   try {
     const text = project.exportBranchText(name);
-    if (download) { triggerDownload(new Blob([text], { type: "text/plain;charset=utf-8" }), `${title}.txt`); setStatus(t("edge.exportDone", { name: title })); return; }
+    if (download) { triggerDownload(new Blob([text], { type: `text/${kind === "md" ? "markdown" : "plain"};charset=utf-8` }), `${title}.${kind}`); setStatus(t("edge.exportDone", { name: title })); return; }
     const sealIt = project.encrypted();   // 加密书导出到书库 = 新稿也封（下载是人明确要的文件，不算）
     if (sealIt && !(await ensureUnlocked())) { setStatus(t("project.encryptSkipped"), { error: true }); return; }
-    const created = await exportBranchToLibrary(title, text, parseDocName(project.name() ?? "").dir, { encrypted: sealIt });
+    const created = await exportBranchToLibrary(title, text, parseDocName(project.name() ?? "").dir, { encrypted: sealIt, kind });
     setStatus(t("edge.exportDone", { name: parseDocName(created).stem }));
   } catch (e) { reportError(e); setStatus(t("edge.exportFailed", { e: e instanceof Error ? e.message : String(e) }), { error: true }); }
 }
@@ -1103,7 +1105,7 @@ async function importSealedFile(f: Blob, fileName: string): Promise<void> {
     const dir = project.active() ? parseDocName(project.name() ?? "").dir : editor.currentDir();
     const created = isBook
       ? await createProjectDoc(stem, got.dataBlob, formatDate(Date.now()), dir, { encrypted: true })
-      : await createDoc(stem, decodeTextBytes(new Uint8Array(await got.dataBlob.arrayBuffer())).text, formatDate(Date.now()), dir, { encrypted: true });
+      : await createDoc(stem, decodeTextBytes(new Uint8Array(await got.dataBlob.arrayBuffer())).text, formatDate(Date.now()), dir, { encrypted: true, kind: textKind(metaName) });   // 种类照容器里记的原名（.md / .txt）
     await openAny(created);
     setStatus(t("import.sealedDone", { name: parseDocName(created).stem }));
   } catch (e) { reportError(e); setStatus(t("export.failed", { e: errText(e) }), { error: true }); }
@@ -1330,7 +1332,7 @@ function renderAdvStage(): void {
 }
 $("advBackdropToggle").addEventListener("click", () => { deviceKvSet("advBackdropHidden", deviceKvGet("advBackdropHidden") === "1" ? null : "1"); renderAdvStage(); adv?.focus(); });
 $("pageImageReplace").addEventListener("click", () => { void pickImagesFlow(true); });
-/** 拖放 / 粘贴同一漏斗（user 2026-09-10 Q8 同意）：书模式 txt = 新页、图 = 图片页；txt 模式 txt = 新稿、图 = 提示先变成书；粘贴位图无名 → 日期码。 */
+/** 拖放 / 粘贴同一漏斗（user 2026-09-10 Q8 同意）：书模式 txt / md = 新页、图 = 图片页；单篇稿模式 txt / md = 同一种的新稿、图 = 提示先变成书；粘贴位图无名 → 日期码。 */
 /** 粘贴 / 拖放的图片要加成新页 → 先问一句（user 2026-09-30「复制图片 as new page 需要弹框确认。不然的话不小心按一下太坑了」）；「从图片…」那条路自己有 sheet，不经这里。 */
 async function confirmAddImagePages(files: File[]): Promise<boolean> {
   if (!project.active() || !project.canEdit()) return true;   // 不在书里 / 锁着：让 importImageFiles 自己报那句
@@ -1340,7 +1342,7 @@ async function importDroppedFiles(all: File[]): Promise<void> {
   const files: File[] = [];
   for (const f of all) { if (await appEncryption.looksEncryptedContainer(f)) await importSealedFile(f, f.name); else files.push(f); }
   if (!files.length) return;
-  const isTxt = (f: File) => /\.txt$/i.test(f.name) || f.type === "text/plain" || (project.active() && /\.md$/i.test(f.name));   // 书里也收 .md（v4.0.1，成为 Markdown 页）；单篇稿还不认 .md
+  const isTxt = (f: File) => /\.(txt|md)$/i.test(f.name) || f.type === "text/plain";
   const txts = files.filter(isTxt), imgs = files.filter((f) => !isTxt(f));
   if (project.active()) {
     for (const f of txts) {
@@ -1354,8 +1356,8 @@ async function importDroppedFiles(all: File[]): Promise<void> {
   if (imgs.length) setStatus(t("img.dropTxtMode"), { error: true });
   const f = txts[0]; if (!f) return;
   const text = decodeTextBytes(new Uint8Array(await f.arrayBuffer())).text;
-  if (!(await openNewDraft())) return;   // 没换成新稿（v3.0.18 起可能：被另一次换稿接管 / 旧稿没存上也没能另存）：别把文件内容写进原来那一篇
-  const stem = f.name.replace(/\.txt$/i, "").trim();
+  const { title: stem, kind } = splitTypedKind(f.name);
+  if (!(await openNewDraft({ kind: kind ?? "txt" }))) return;   // 没换成新稿（v3.0.18 起可能：被另一次换稿接管 / 旧稿没存上也没能另存）：别把文件内容写进原来那一篇
   editor.state.pendingTitle = stem || null;
   editorEl.value = text; editorEl.dispatchEvent(new Event("input", { bubbles: true }));
   setStatus(t("img.dropDraft", { name: stem || f.name }));
@@ -1366,7 +1368,7 @@ async function importDroppedFiles(all: File[]): Promise<void> {
   paperEl.addEventListener("drop", (e) => { const files = [...(e.dataTransfer?.files ?? [])]; if (!files.length) return; e.preventDefault(); void importDroppedFiles(files); });
   for (const el of [editorEl, advInput]) el.addEventListener("paste", (e) => { const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/")); if (!files.length) return; e.preventDefault(); void confirmAddImagePages(files).then((ok) => { if (ok) return importImageFiles(files, { hd: false, unnamed: true }); }); });   // 对话框里贴图同正文
 }
-/** 把当前 txt 草稿变成书（user 2026-09-10「加一个把 draft lift 成书的机制（保留 draft?）」）：正文 → 新书第一页（页名 = 稿名），书名默认 = 稿名；
+/** 把当前这篇单篇稿变成书（user 2026-09-10「加一个把 draft lift 成书的机制（保留 draft?）」）：正文 → 新书第一页（页名 = 稿名，Markdown 稿 = Markdown 页），书名默认 = 稿名；
  *  原稿**保留**（非破坏；不要了自己送回收站）；原稿是加密的 → 新书立即加密（明文只在本地 IDB 停留一步，同「新建即加密」）。 */
 async function liftDraftToBook(): Promise<boolean> {
   if (project.active() || !editor.canEdit()) return false;
@@ -1374,7 +1376,7 @@ async function liftDraftToBook(): Promise<boolean> {
   const text = editorEl.value;
   if (!text.trim()) { setStatus(t("lift.needText")); return false; }
   const stem = editor.displayName() ?? t("project.defaultName");
-  const pageName = normalizeNodeName(stem) ?? `${t("project.defaultName")}.txt`;
+  const pageName = normalizeNodeName(stem, editor.kind()) ?? `${t("project.defaultName")}.${editor.kind()}`;
   const raw = await openInputSheet(t("lift.title"), { message: t("lift.hint"), defaultValue: stem, placeholder: t("project.defaultName"), okLabel: t("common.ok") });
   if (raw == null) return false;
   const wasEncrypted = editor.state.encrypted;
@@ -1465,7 +1467,7 @@ async function openAny(name: string, opts: { promptUnlock?: boolean } = {}): Pro
  *    ① 新稿没打字前没有名字，书库返回（`returnFromLibrary`）拿「有没有名字」猜「书库里换没换文档」→ 猜成没换 → 重开上一本，之后打的字写进上一本；
  *    ② 书库里编辑器是 park 着的，`newDoc` 不解 park；③ 书开着时（锁卡「新建稿」）书不关。
  *  encrypted 要先有密码：取消 = 什么都不换、返回 false（调用方别关书库）。 */
-async function openNewDraft(opts: { encrypted?: boolean; dir?: string } = {}): Promise<boolean> {
+async function openNewDraft(opts: { encrypted?: boolean; dir?: string; kind?: TextDocKind } = {}): Promise<boolean> {
   if (opts.encrypted && !(await ensureUnlocked())) return false;
   input.flushText();   // 同 openAny
   const dir = opts.dir ?? (project.active() ? parseDocName(project.name() ?? "").dir : editor.currentDir());
@@ -1776,6 +1778,7 @@ function renderTopbar(): void {
   const dn = editor.displayName();
   docNameButton.hidden = !hasDoc;
   docNameButton.textContent = dn ?? t("top.newDocName");
+  if (hasDoc && editor.kind() === "md") { const x = document.createElement("small"); x.className = "doc-ext"; x.textContent = ".md"; docNameButton.append(x); }   // Markdown 稿：名字后面淡淡一个 .md（v4.0.3，同侧栏里的页）
   docNameButton.classList.toggle("pending", !dn);
   docNameButton.title = t("top.docName"); docNameButton.setAttribute("aria-label", t("top.docName"));
   cryptoToggle.hidden = !hasDoc;
@@ -2693,6 +2696,7 @@ function openNewMenu(anchor: HTMLElement, currentFolder: () => string, afterNew:
     anchor, align: "left",
     items: () => [
       { id: "doc", label: t("ui.newDoc"), icon: "new" },
+      { id: "md", label: t("ui.newMdDoc"), icon: "new" },
       { id: "enc", label: t("ui.newEncDoc"), icon: "lock" },
       { id: "project", label: t("project.new"), icon: "new", separatorBefore: true },
       { id: "local", label: t("project.openLocal"), icon: "folder-open" },
@@ -2702,7 +2706,7 @@ function openNewMenu(anchor: HTMLElement, currentFolder: () => string, afterNew:
       if (id === "folder") { void drawer.newFolder(); return; }
       if (id === "project") { void newProjectFlow(); return; }
       if (id === "local") { void openLocalProjectFlow(); return; }
-      void openNewDraft({ dir: currentFolder(), encrypted: id === "enc" }).then((ok) => { if (ok) afterNew(); });   // 加密稿取消密码 = 什么都没换，书库 / 抽屉留着
+      void openNewDraft({ dir: currentFolder(), encrypted: id === "enc", kind: id === "md" ? "md" : "txt" }).then((ok) => { if (ok) afterNew(); });   // 加密稿取消密码 = 什么都没换，书库 / 抽屉留着
     },
   });
 }

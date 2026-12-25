@@ -3,7 +3,7 @@
 import { t } from "./i18n/index.ts";
 import { watchDocs, listTrash, restoreDoc, purgeDoc, emptyTrash, trashDoc, snapshotFolders, newFolder, deleteFolder, type DocListItem, type TrashDocItem } from "./docs.ts";
 import { openConfirmSheet, openInputSheet, openChoiceSheet, withBusy } from "./sheets.ts";
-import { joinDocPath, sanitizeFolderName } from "./doc-model.ts";
+import { joinDocPath, sanitizeFolderName, stripTextExt, textKind } from "./doc-model.ts";
 import { togglePopupMenu, closePopupMenu } from "./ui/popup-menu.ts";
 import { iconHtml } from "./ui/icon.ts";
 import { reportError } from "./error-badge.ts";
@@ -152,6 +152,7 @@ export function createDrawer(d: DrawerDeps) {
       const b = BADGE[it.syncState] ?? { icon: "cloud", cls: "" };
       main.innerHTML = (folders.length ? `<span class="doc-lead" aria-hidden="true"></span>` : "")   // 与夹行的图标对齐名字左缘
         + `<span class="doc-name${it.syncState === "ghost" || it.syncState === "pendingGone" ? " ghost" : ""}"></span>`
+        + (textKind(it.name) === "md" ? `<small class="doc-ext">.md</small>` : "")
         + (it.encrypted ? `<span class="doc-enc" title="${t("list.encrypted")}">${icon("lock")}</span>` : "")
         + `<span class="doc-badge ${b.cls}" title="">${iconHtml(b.icon)}</span>`;
       main.querySelector(".doc-name")!.textContent = it.stem;
@@ -206,7 +207,7 @@ export function createDrawer(d: DrawerDeps) {
     try {
       const r = await trashDoc(name);
       if (r.status === "cancelled") { d.setStatus(t("st.cancelled")); return; }
-      d.setStatus(t("st.movedToTrash", { name: name.replace(/\.txt$/i, "") }) + (r.queuedCloudDelete === false ? t("st.cloudCopyStillThere") : ""));
+      d.setStatus(t("st.movedToTrash", { name: stripTextExt(name) }) + (r.queuedCloudDelete === false ? t("st.cloudCopyStillThere") : ""));
     } catch (e) { reportError(e); d.setStatus(t("st.trashFailed", { e: e instanceof Error ? e.message : String(e) }), { error: true }); }
   }
 
@@ -247,7 +248,7 @@ export function createDrawer(d: DrawerDeps) {
   async function onRestore(it: TrashDocItem): Promise<void> {
     try {
       const name = await withBusy(t("busy.restoring", { name: it.stem }), () => restoreDoc(it));
-      d.setStatus(name !== it.name ? t("st.restoredRenamed", { name: name.replace(/\.txt$/i, "") }) : t("st.restored", { name: it.stem }));
+      d.setStatus(name !== it.name ? t("st.restoredRenamed", { name: stripTextExt(name) }) : t("st.restored", { name: it.stem }));
     } catch (e) { reportError(e); d.setStatus(t("st.restoreFailed", { e: e instanceof Error ? e.message : String(e) }), { error: true }); }
     await renderTrash();
   }

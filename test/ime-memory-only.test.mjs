@@ -111,9 +111,9 @@ describe("先封再存 · 结构守卫（Fable 11-03 裁定：IndexedDB 里一�
   const rescue = readFileSync("src/rescue.ts", "utf8"), editor = readFileSync("src/editor.ts", "utf8"), app = readFileSync("src/app.ts", "utf8");
   it("新建 / 留底 / 拆新书都不走「先存明文再 encryptDoc」", () => {
     assert(!/encryptDoc/.test(rescue), "rescue.ts 不再先存后封");
-    assert(/createDoc\(st\.pendingTitle \?\? "", text, st\.pendingDate, st\.pendingDir, \{ encrypted: st\.encrypted \}\)/.test(editor), "新建加密稿");
+    assert(/createDoc\(st\.pendingTitle \?\? "", text, st\.pendingDate, st\.pendingDir, \{ encrypted: st\.encrypted, kind: st\.pendingKind \}\)/.test(editor), "新建加密稿");
     assert(!/project\.toggleEncryption\(\(\) => Promise\.resolve\(false\), withBusy\)/.test(app), "拆新书 / 新书勾加密不再先建明文再封");
-    assert(/\{ encrypted: wasEncrypted \}/.test(app) && /\{ encrypted: wantEncrypt \}/.test(app) && /\{ encrypted: sealIt \}/.test(app), "三处都传");
+    assert(/\{ encrypted: wasEncrypted \}/.test(app) && /\{ encrypted: wantEncrypt \}/.test(app) && /\{ encrypted: sealIt, kind \}/.test(app), "三处都传");
   });
   it("封不上就不写：docs.ts 没口令直接抛", () => {
     const docs = readFileSync("src/docs.ts", "utf8");

@@ -212,6 +212,10 @@ export declare const S: {
         readonly zh: "新建稿";
         readonly en: "New draft";
     };
+    readonly "ui.newMdDoc": {
+        readonly zh: "新建 Markdown 稿";
+        readonly en: "New Markdown draft";
+    };
     readonly "ui.newEncDoc": {
         readonly zh: "新建加密稿";
         readonly en: "New encrypted draft";
@@ -2725,8 +2729,8 @@ export declare const S: {
         readonly en: "Export the branch “{name}”";
     };
     readonly "edge.exportHint": {
-        readonly zh: "这页和它下面的所有页按目录顺序拼成一篇 txt（只拼正文页）。";
-        readonly en: "This page and everything under it, in table-of-contents order, joined into one txt (text pages only).";
+        readonly zh: "这页和它下面的所有页按目录顺序拼成一篇 {ext}（只拼正文页）。";
+        readonly en: "This page and everything under it, in table-of-contents order, joined into one {ext} (text pages only).";
     };
     readonly "edge.exportSave": {
         readonly zh: "存进书库";
@@ -3107,6 +3111,26 @@ export declare const S: {
     readonly "edge.toPlainDone": {
         readonly zh: "「{name}」改回纯文本页了（字没动）";
         readonly en: "“{name}” is a plain text page again (text unchanged)";
+    };
+    readonly "draft.toMarkdown": {
+        readonly zh: "改成 Markdown 稿";
+        readonly en: "Turn into a Markdown draft";
+    };
+    readonly "draft.toPlain": {
+        readonly zh: "改回纯文本稿";
+        readonly en: "Turn back into a plain text draft";
+    };
+    readonly "draft.toMarkdownDone": {
+        readonly zh: "「{name}」改成 Markdown 稿了（字没动）";
+        readonly en: "“{name}” is now a Markdown draft (text unchanged)";
+    };
+    readonly "draft.toPlainDone": {
+        readonly zh: "「{name}」改回纯文本稿了（字没动）";
+        readonly en: "“{name}” is a plain text draft again (text unchanged)";
+    };
+    readonly "draft.convertFailed": {
+        readonly zh: "没改成，这一篇还是原来的样子";
+        readonly en: "Couldn't change it; the draft stays as it was";
     };
     readonly "edge.newMarkdown": {
         readonly zh: "Markdown 页";

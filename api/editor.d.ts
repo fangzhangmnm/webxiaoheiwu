@@ -1,3 +1,4 @@
+import { type TextDocKind } from "./doc-model.ts";
 export interface StatusOpts {
     error?: boolean;
     unsynced?: boolean;
@@ -39,6 +40,7 @@ export interface EditorState {
     pendingDate: string | null;
     pendingDir: string;
     pendingTitle: string | null;
+    pendingKind: TextDocKind;
     encrypted: boolean;
     locked: boolean;
     readOnly: boolean;
@@ -53,6 +55,7 @@ export declare function createEditor(d: EditorDeps): {
     newDoc: (opts?: {
         encrypted?: boolean;
         dir?: string;
+        kind?: TextDocKind;
     }) => Promise<boolean>;
     clear: () => void;
     reload: (name: string) => Promise<void>;
@@ -65,6 +68,8 @@ export declare function createEditor(d: EditorDeps): {
     moveTo: (dir: string) => Promise<string | null>;
     currentDir: () => string;
     renameTo: (raw: string) => Promise<boolean>;
+    kind: () => TextDocKind;
+    convertTo: (to: TextDocKind) => Promise<boolean>;
     displayName: () => string | null;
     canEdit: () => boolean;
     statusForDoc: () => string;

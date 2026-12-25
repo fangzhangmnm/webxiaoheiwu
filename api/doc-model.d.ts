@@ -10,16 +10,27 @@ export interface ParsedDocName {
     /** 去扩展名的显示名（不含夹）= title。 */
     stem: string;
 }
-/** 身份两档（2.0）：单篇 txt 稿 / zip 工程（ADR-0008 §8 并存）。种类标签 = identifiers.ts 里那张表的 kind。 */
-export type DocKind = "txt" | "project";
+/** 单篇稿的两种。 */
+export type TextDocKind = "txt" | "md";
+/** 单篇稿 / zip 工程（ADR-0008 §8 并存）。种类标签 = identifiers.ts 里那张表的 kind。 */
+export type DocKind = TextDocKind | "project";
 /** 身份 → 种类；不是本 app 的文档 → null。（v2.1.23 起由 store 的种类表推导，此前是三个手写正则。） */
 export declare function docKind(name: string): DocKind | null;
+/** 单篇稿的身份 → 哪一种（认不出的按纯文本算）。 */
+export declare function textKind(name: string): TextDocKind;
+/** 人打的稿名 / 拖进来的文件名 → 主干 + 明着打出来的种类（没打 = null）。「v4.0」「第1.5话」的点后面不是种类，整个算主干。 */
+export declare function splitTypedKind(raw: string): {
+    title: string;
+    kind: TextDocKind | null;
+};
+/** 提示文案里用：全路径去掉单篇稿的扩展名（书的不动）。 */
+export declare function stripTextExt(name: string): string;
 export declare function splitDocPath(path: string): {
     dir: string;
     base: string;
 };
 export declare function joinDocPath(dir: string, base: string): string;
-/** 稿 = 任一夹下的 *.txt（隐藏项由库滤掉；这里再挡一次空段/点头段）。 */
+/** 稿 / 书 = 任一夹下后缀在种类表里的文件（隐藏项由库滤掉；这里再挡一次空段/点头段）。 */
 export declare function isDocName(name: string): boolean;
 export declare function parseDocName(name: string): ParsedDocName;
 export declare function formatDate(ts: number): string;
@@ -27,7 +38,7 @@ export declare function formatDate(ts: number): string;
 export declare function sanitizeTitle(s: string): string;
 /** 4 位随机 hex（无名稿消歧；WeebPaint v217 惯例）。 */
 export declare function hex4(): string;
-/** 有名保名，无名日期：名 → `<名>.txt`；空 → `yyyymmdd-hex4.txt`（日期码）。dir 非空则带夹前缀（不含碰撞后缀）。 */
+/** 有名保名，无名日期：名 → `<名>` + 种类的后缀；空 → `yyyymmdd-hex4` + 后缀（日期码）。dir 非空则带夹前缀（不含碰撞后缀）。 */
 export declare function makeDocName(date: string, title: string, dir?: string, suffix?: string, kind?: DocKind): string;
 /** 是否已是日期码名（`yyyymmdd-hex4`，可带碰撞后缀 ` n`）——加密稿藏标题的出生名；已是则转加密时不再改名。 */
 export declare function isOpaqueStem(stem: string): boolean;

@@ -98,6 +98,7 @@ export function initGalleryHost(d: GalleryHostDeps) {
       tilePlaceholderHtml: (name) => paperHtml(isProjectName(name) ? "book" : "draft"),
       // gallery 0.6.4 起第二参给 TileInfo（size / lastModified；回收站 / 备份箱的卡没有 size → 只印日期，包的那行继续顶在底栏右侧）
       tileOverlayHtml: (name: string, item?: TileInfo) => coverHtml(parseDocName(name).stem, isProjectName(name) ? "book" : "draft", {
+        extText: docKind(name) === "md" ? ".md" : undefined,
         sizeText: item?.size != null ? humanSize(item.size) : undefined,
         editedText: item?.lastModified ? t("gal.editedAt", { time: new Date(item.lastModified).toLocaleString() }) : undefined,
       }),

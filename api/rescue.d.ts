@@ -1,4 +1,4 @@
-/** txt 稿：把编辑器里这一整篇另存成新稿。返回新稿身份。 */
+/** 单篇稿：把编辑器里这一整篇另存成新稿（种类跟着原来那一篇）。返回新稿身份。 */
 export declare function rescueText(sourceName: string, text: string, opts: {
     encrypted: boolean;
 }): Promise<string>;

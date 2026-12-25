@@ -8,10 +8,10 @@ import { requireStore, isCached, isDirty, setActiveFileName, makeDocPeek } from 
 import { isUnlocked, getPassword } from "./crypto-state.ts";
 import { appEncryption } from "./encryption.ts";
 import { neverUploadedIds } from "./cloud-return.ts";
-import { isDocName, docKind, parseDocName, makeDocName, collisionCandidate, compareDocNamesDesc, decodeTextBytes, encodeText, formatDate, splitDocPath, joinDocPath, type TextEncodingName } from "./doc-model.ts";
+import { isDocName, docKind, splitTypedKind, parseDocName, makeDocName, sanitizeTitle, collisionCandidate, compareDocNamesDesc, decodeTextBytes, encodeText, formatDate, splitDocPath, joinDocPath, type TextDocKind, type TextEncodingName } from "./doc-model.ts";
 
 export interface DocListItem {
-  name: string;          // 身份（全路径，含 .txt）
+  name: string;          // 身份（全路径，含 .txt / .md / 书的后缀）
   dir: string;           // 所在夹（"" = 根）
   stem: string;          // 显示名（不含夹）
   title: string;
@@ -40,7 +40,7 @@ async function sealForNewDoc(name: string, plain: Uint8Array | Blob): Promise<Ui
 }
 // 2.0 工程（ADR-0008）：zip 容器走 store.zip()（ZipFile：多 getPeek；是不是 zip 容器由 docKinds 表说，种类不对当场抛）。字节对 store 不透明。
 const zipFile = (name: string, mode: "new" | "existing" = "existing") => requireStore().zip(name, { mode });
-/** 按身份分派句柄（2.0 两档：txt = RawFile、工程 = ZipFile）。身份动词（改名/移动/回收站/判加密）一律走这里，别裸用 file()。 */
+/** 按身份分派句柄（单篇稿 .txt / .md = RawFile、工程 = ZipFile）。身份动词（改名/移动/回收站/判加密）一律走这里，别裸用 file()。 */
 const anyFile = (name: string) => (docKind(name) === "project" ? zipFile(name) : file(name));
 /** 加密稿现在的容器字节（和库里、云上那份同一种，图库「全库备份」也是这么取的）：出门不解密、不重封（规则书 §1 第 5 条出门规则，F-181）。不是加密件 = null。调用方先落盘。 */
 export async function sealedBlobOf(name: string): Promise<Blob | null> {
@@ -73,7 +73,7 @@ export async function createProjectDoc(title: string, blob: Blob, date = formatD
   throw new Error("too many name collisions creating a project");
 }
 
-// ── 列表（唯一列举面 = watchFolder 当前夹；只认 *.txt 直属项 + immediate 子夹）──
+// ── 列表（唯一列举面 = watchFolder 当前夹；只认种类表里的直属项 + immediate 子夹）──
 const _encCache = new Map<string, { key: string; value: boolean }>();   // name → 本地字节是否容器（按 lastModified+size 失效）
 export function invalidateEncryptedFlag(name: string): void { _encCache.delete(name); }
 
@@ -171,9 +171,9 @@ export async function saveDoc(name: string, text: string, opts: { push: boolean 
   return await file(name).save(encodeText(text), { tryPush: opts.push });
 }
 
-/** 新建（惰性物化：编辑器在首次有内容时才调）。撞名自动追加 " 1"…；返回最终身份（全路径）。 */
-export async function createDoc(title: string, text: string, date = formatDate(Date.now()), dir = "", opts: { encrypted?: boolean } = {}): Promise<string> {
-  const base = makeDocName(date, title, dir);
+/** 新建（惰性物化：编辑器在首次有内容时才调）。kind = 纯文本（缺省）/ Markdown。撞名自动追加 `-hex4`；返回最终身份（全路径）。 */
+export async function createDoc(title: string, text: string, date = formatDate(Date.now()), dir = "", opts: { encrypted?: boolean; kind?: TextDocKind } = {}): Promise<string> {
+  const base = makeDocName(date, title, dir, undefined, opts.kind ?? "txt");
   const files = requireStore().files;
   for (let n = 0; n < 200; n++) {
     const cand = collisionCandidate(base, n);
@@ -186,17 +186,25 @@ export async function createDoc(title: string, text: string, date = formatDate(D
   throw new Error("too many name collisions creating a document");
 }
 
-/** 「导出这一支」（ADR-0014 §6，2026-09-10 树 session）：子树 DFS 拼好的正文 → 书库里一篇新 txt（撞名 hex4，同 createDoc）。返回身份。下载那条路走 local-home.triggerDownload，不经 store。 */
-export function exportBranchToLibrary(title: string, text: string, dir = "", opts: { encrypted?: boolean } = {}): Promise<string> { return createDoc(title, text, formatDate(Date.now()), dir, opts); }
+/** 「导出这一支」（ADR-0014 §6，2026-09-10 树 session）：子树 DFS 拼好的正文 → 书库里一篇新稿（撞名 hex4，同 createDoc）。返回身份。下载那条路走 local-home.triggerDownload，不经 store。 */
+export function exportBranchToLibrary(title: string, text: string, dir = "", opts: { encrypted?: boolean; kind?: TextDocKind } = {}): Promise<string> { return createDoc(title, text, formatDate(Date.now()), dir, opts); }
 
 /** cancelled = 人在「旧的怎么办」面里选了取消（store 2.2.2 起）：一个字节没动，身份还是 name。oldKeptByUser = 人选了「留着旧的」（oldKept 同时为真）。 */
 export interface RenameResult { name: string; oldKept?: boolean; oldKeptByUser?: boolean; cloudDeferred?: boolean; cancelled?: boolean }
-/** 改文件名 = 改身份（tryMove；ADR-0007：文件名是管理句柄不是标题）。撞名追加后缀。
+/** 改文件名 = 改身份（tryMove；ADR-0007：文件名是管理句柄不是标题）。撞名追加后缀。**改名不换种类**：留着自己的后缀；单篇稿里人明着打了 .txt / .md 才照打的换（同书里改页名，name-input.ts）。
  *  ⚠ 改名后新名不带日期前缀 → 名字降序排序下这篇会跳位——**user 2026-09-09 拍板「是 feature 不是 bug」**，别「修」（ai-docs/20260909-sync-hardening-round-vs-weebpaint.md §4）。返回 {name(未变 → 原名), oldKept(库把旧名原地留着), cloudDeferred(云端腿待推)}；失败 → null（调用方报错）。 */
 export async function renameDoc(name: string, newTitle: string): Promise<RenameResult | null> {
   const p = parseDocName(name);
   if (!newTitle.trim()) return { name };   // 禁「未命名」：清空 = 不改名（WeebPaint 同约定）
-  return tryMoveWithCollision(name, makeDocName(formatDate(Date.now()), newTitle, p.dir, undefined, docKind(name) ?? "txt"));   // 2.0：工程改名保留 .webxiaoheiwu.zip
+  if (sanitizeTitle(newTitle) === p.stem) return { name };   // 没改（老稿名字里自带「.md」的，原样确定不算换种类）
+  const own = docKind(name) ?? "txt", typed = own === "project" ? null : splitTypedKind(newTitle);
+  return tryMoveWithCollision(name, makeDocName(formatDate(Date.now()), typed?.title ?? newTitle, p.dir, undefined, typed?.kind ?? own));   // 2.0：工程改名保留 .webxiaoheiwu.zip
+}
+/** 单篇稿换种类（.txt ↔ .md，v4.0.3）：同一个主干换后缀，字节不动——就是一次改名（同一个 tryMove、同一套撞名 / 「旧的怎么办」）。书没有种类可换。 */
+export async function convertDoc(name: string, kind: TextDocKind): Promise<RenameResult | null> {
+  if (docKind(name) === "project") throw new Error("convertDoc: not a single-file draft");
+  const p = parseDocName(name);
+  return tryMoveWithCollision(name, makeDocName("", p.stem, p.dir, undefined, kind));
 }
 /** 移到别的夹（身份变 = tryMove，同名撞则追加后缀）。toDir "" = 根。 */
 export async function moveDoc(name: string, toDir: string): Promise<RenameResult | null> {

@@ -361,6 +361,8 @@ html:has(> body.pip-body) { overflow: hidden; height: 100%; }   /* 挡住 body �
 .doc-name:hover,
 .doc-name:focus-visible { color: var(--ink-soft); }
 .doc-name.pending { opacity: 0.6; }
+.doc-ext { flex: none; font-size: 11px; font-weight: 400; color: var(--ink-muted); }   /* Markdown 稿名字后面淡淡的 .md（v4.0.3） */
+.doc-name > .doc-ext { opacity: 0.8; }
 
 .status {
   flex: 0 0 auto;
@@ -1773,8 +1775,10 @@ body[data-edges="1"] .edge-sidebar { display: flex; }
 .edge-orphans { align-self: flex-start; margin: 2px 0 0; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--ink-soft); font: inherit; font-size: 12px; cursor: pointer; }
 .edge-orphans:hover, .edge-orphans:focus-visible { background: color-mix(in srgb, var(--ink) 8%, var(--bg-0)); color: var(--ink); }
 .edge-orphans[hidden] { display: none; }   /* 参考窗入口在 txt 稿上藏（display 规则会盖过 hidden 属性，得点名） */
-.edge-txt { display: flex; }
+.edge-txt { display: flex; flex-direction: column; gap: 6px; }
 .edge-txt[hidden] { display: none; }
+.edge-txt .edge-entry { flex: none; justify-content: flex-start; gap: 8px; padding: 9px 10px; }   /* 单篇稿的动词（变成书 / 换种类）：带字，不跟着顶上那排只留图标 */
+.edge-txt .edge-entry span { position: static; width: auto; height: auto; clip: auto; text-overflow: ellipsis; }
 .edge-pane { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1 1 auto; }
 .edge-pane[hidden] { display: none; }
 .edge-head { display: flex; align-items: center; gap: 6px; }
@@ -2146,6 +2150,9 @@ body.paper-short .mic-button { width: 40px; height: 40px; bottom: calc(var(--she
 /* 底栏（user 2026-09-30「左边是 yyyymmdd，右边是 size」「半透明背景垫底…很窄的一条贴着底部」）：17px 一条贴底、纸色 78% 垫底、不描边 */
 .xhw-cover-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 17px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 6px 0 calc(var(--spine-w) + 8px); font-family: var(--font-ui); font-size: 9px; line-height: 17px; letter-spacing: 0.02em; color: var(--cover-ink-soft); background: color-mix(in srgb, var(--cover-paper) 78%, transparent); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .xhw-cover-size { margin-left: auto; }
+.xhw-cover-ext { margin-left: auto; opacity: 0.75; }
+.xhw-cover-ext + .xhw-cover-size { margin-left: 0; }
+@container (max-width: 124px) { .xhw-cover-date ~ .xhw-cover-ext + .xhw-cover-size { display: none; } }   /* 手机一排三本：日期 + .md + 大小放不下，让大小 */
 .xhw-cover-date { flex: none; }
 
 /* 底下是封面图：书名底下垫一块半透明的纸（和导出封面同一个做法，user 2026-10-01「标题的字下面还是垫一个半透明吧」；09-30 的白描边退役）。

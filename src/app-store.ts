@@ -6,7 +6,7 @@
 //   · 身份 = path/name（`YYYYMMDD 标题.txt`，appfolder 根平铺）；v1 的 itemId(GUID) 身份废弃，本地 IDB 新命名空间从零重建（user 2026-09-03：OneDrive 是 SSoT，本地可丢）。
 //   · persistence:"app-managed"：登录手势 / 首次保存手势时调 requestStoragePersistence()。
 //   · reconcilePolicy:"app-driven"：focus/online/回前台/idle 复查 + 前台轮询由 app 驱动。
-//   · encryption 必填表态（0.7.0）：同一 appEncryption 实例；crypt.ext="txt"，密码源 = crypto-state（非交互）。
+//   · encryption 必填表态（0.7.0）：同一 appEncryption 实例；容器里记的真扩展名由库照身份的后缀取（X.txt → txt、X.md → md；老的 crypt.ext 配置 store 0.16 起没有了），密码源 = crypto-state（非交互）。
 //   · autoCacheOpenedFile:true：写作稿是 Work，开即留本地（离线可读可写）。
 //   · offlineUploadReplay:"auto"：离线新建的稿回线自动补推（草稿本来就该同步，不问）。
 

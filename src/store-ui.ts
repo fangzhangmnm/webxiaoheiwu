@@ -5,6 +5,7 @@
 import type { StoreUI, StoreTextKey, StoreTextParams } from "@internal/store";
 import { withBusy, lockSyncGate, lastGateFaceId, withdrawGateFace, awaitingAnswerUp } from "./sheets.ts";
 import { noteAuthFailure, noteContentFailure, type CloudGate } from "./cloud-gate.ts";
+import { stripTextExt } from "./doc-model.ts";
 import { t, type Key } from "./i18n/index.ts";
 import { reportError } from "./error-badge.ts";
 import { note as diagNote } from "./diag-log.ts";
@@ -29,7 +30,7 @@ const STORE_TEXT_KEYS: Record<StoreTextKey, Key> = {
   "folder.deleting": "st.folderDeleting",
 };
 
-const stripExt = (n: string) => n.replace(/\.txt$/i, "");
+const stripExt = stripTextExt;
 
 // busy 按 key 路由（store 0.11.4，user 2026-09-03「改库」）：推云 / 改名是后台节律（15s 自动推、标题防抖改名），不上全屏遮罩——
 // 状态栏由 editor.pushNow 自己写「正在同步…」；其余（加解密 / 回收站 / 建删夹 / 拉取）是用户动作，遮罩合理。
@@ -100,7 +101,7 @@ export const storeUI: StoreUI = {
 
   // ADR-0018：离线新稿回线自动补推（offlineUploadReplay:"auto"）的进度/撞名 surface（非 busy，走状态行/横幅）。
   onReplayStatus: ({ phase, name, done, total }): void => {
-    const n = name ? name.replace(/\.txt$/i, "") : "";
+    const n = name ? stripExt(name) : "";
     if (phase === "collision") reportError(new Error(t("replay.collision", { name: n })), "warning");
     else if (phase === "done") reportError(t("replay.done", { done, total }), "info");
     else reportError(t("replay.progress", { done, total }), "info");

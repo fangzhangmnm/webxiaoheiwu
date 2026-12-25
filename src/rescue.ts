@@ -6,15 +6,15 @@
 //   = 静默盖掉另一台设备的修改（数据安全词典序第一级：云端不丢 >> 当前操作不丢）。
 //   加密稿的留底先封再存（2026-11-03 Fable 裁定：IndexedDB 里一刻明文都不留）；封不上 = 不写、响亮报错（调用方 rescue.failed）。
 import { createDoc, createProjectDoc } from "./docs.ts";
-import { parseDocName, formatDate } from "./doc-model.ts";
+import { parseDocName, textKind, formatDate } from "./doc-model.ts";
 import { note as diagNote } from "./diag-log.ts";
 import { t } from "./i18n/index.ts";
 
 const titleFor = (sourceName: string): string => t("rescue.title", { name: parseDocName(sourceName).stem });
 
-/** txt 稿：把编辑器里这一整篇另存成新稿。返回新稿身份。 */
+/** 单篇稿：把编辑器里这一整篇另存成新稿（种类跟着原来那一篇）。返回新稿身份。 */
 export async function rescueText(sourceName: string, text: string, opts: { encrypted: boolean }): Promise<string> {
-  const name = await createDoc(titleFor(sourceName), text, formatDate(Date.now()), parseDocName(sourceName).dir, { encrypted: opts.encrypted });
+  const name = await createDoc(titleFor(sourceName), text, formatDate(Date.now()), parseDocName(sourceName).dir, { encrypted: opts.encrypted, kind: textKind(sourceName) });
   diagNote("sync", `rescue copy of "${sourceName}" → "${name}" (${text.length} chars)`);
   return name;
 }

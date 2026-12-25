@@ -25,7 +25,10 @@ export interface EdgeSidebarDeps {
     onMove: (name: string) => Promise<boolean>;
     /** 「导出这一支…」（app 层：问名字 → 落库 / 下载）。 */
     onExportBranch: (name: string) => Promise<void>;
-    /** txt 模式：把这篇草稿变成书（user 2026-09-10）。canLift = 有正文可 lift。 */
+    /** 单篇稿模式：现在这一篇是哪一种（null = 书开着 / 锁着 / 不可用，整块藏）；换成另一种（v4.0.3，只换扩展名）。 */
+    draftKind: () => "txt" | "md" | null;
+    onConvertDraft: () => Promise<boolean>;
+    /** 单篇稿模式：把这篇草稿变成书（user 2026-09-10）。canLift = 有正文可 lift。 */
     onLift: () => Promise<boolean>;
     canLift: () => boolean;
     /** 无地的书：「下载一份」入口（store 的书不显示）。 */

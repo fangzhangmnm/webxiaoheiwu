@@ -70,6 +70,10 @@ describe("ui/book-cover · 两层：纸只有颜色，字在上面那一层", ()
     eq(paperHtml("book"), '<span class="xhw-paper book"></span>');
     eq(paperHtml("draft"), '<span class="xhw-paper draft"></span>');
   });
+  it("Markdown 稿的底栏多一个 .md；没给就不印", () => {
+    const h = coverHtml("雪夜", "draft", { extText: ".md", sizeText: "1.2 KB" });
+    assert(/xhw-cover-ext">\.md<\/span><span class="xhw-cover-size">/.test(h), h); assert(!coverHtml("雪夜", "draft", { sizeText: "1 KB" }).includes("xhw-cover-ext"));
+  });
   it("印字那一层和底下有没有封面图无关：同一个名字永远出同一段 HTML", () => {
     eq(coverHtml("20250127 樱川中学科学部", "book"), coverHtml("20250127 樱川中学科学部", "book"));
     assert(!/xhw-paper/.test(coverHtml("樱川", "book")), "印字层里不带纸");

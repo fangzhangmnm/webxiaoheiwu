@@ -40,7 +40,10 @@ export interface EdgeSidebarDeps {
   onMove: (name: string) => Promise<boolean>;
   /** 「导出这一支…」（app 层：问名字 → 落库 / 下载）。 */
   onExportBranch: (name: string) => Promise<void>;
-  /** txt 模式：把这篇草稿变成书（user 2026-09-10）。canLift = 有正文可 lift。 */
+  /** 单篇稿模式：现在这一篇是哪一种（null = 书开着 / 锁着 / 不可用，整块藏）；换成另一种（v4.0.3，只换扩展名）。 */
+  draftKind: () => "txt" | "md" | null;
+  onConvertDraft: () => Promise<boolean>;
+  /** 单篇稿模式：把这篇草稿变成书（user 2026-09-10）。canLift = 有正文可 lift。 */
   onLift: () => Promise<boolean>;
   canLift: () => boolean;
   /** 无地的书：「下载一份」入口（store 的书不显示）。 */
@@ -93,6 +96,7 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
     </div>
     <div class="edge-txt" id="edgeTxtPane" hidden>
       <button type="button" class="edge-entry edge-lift" id="edgeLift">${icon("book")}<span>${esc(t("lift.entry"))}</span></button>
+      <button type="button" class="edge-entry edge-convert" id="edgeConvert">${icon("file")}<span></span></button>
     </div>
     <div class="edge-pane" id="edgePane" hidden>
       <div class="edge-head">
@@ -227,7 +231,10 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
     closePopupMenu(); closeDatePanel();
     const m = d.mode;
     pane.hidden = !m.active();
-    $("edgeTxtPane").hidden = m.active() || !d.canLift();
+    const dk = d.draftKind();
+    $("edgeTxtPane").hidden = m.active() || !dk;
+    $("edgeLift").hidden = !d.canLift();
+    $("edgeConvert").querySelector("span")!.textContent = t(dk === "md" ? "draft.toPlain" : "draft.toMarkdown");
     $("edgeReference").hidden = !m.active();   // txt 稿没有装参考的地方（参考永远跟着文档走，不做「只在这次有效」——user 2026-09-29）
     if (!m.active()) return;
     { const n = d.orphanCount(); const b = $("edgeOrphans"); b.hidden = n === 0; b.textContent = t("edge.orphans", { n }); }
@@ -310,6 +317,7 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
   $("edgeLibrary").addEventListener("click", () => d.onLibrary());
   $("edgeExport").addEventListener("click", () => d.onExport());   // 一下 = 复制（不弹菜单：导出分享要顺手，user 2026-09-26「方便的导出分享功能其实很重要」）
   $("edgeLift").addEventListener("click", () => { void d.onLift().then((ok) => { if (ok) render(); }); });
+  $("edgeConvert").addEventListener("click", () => { void d.onConvertDraft().then(() => render()); });
   $("edgeReference").addEventListener("click", () => d.onReference());
   $("edgePip").addEventListener("click", () => d.onPip());
   $("edgeAdv").addEventListener("click", () => d.onAdv());

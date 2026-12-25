@@ -11,7 +11,7 @@
 //   · **汉字为主 → 竖排**（从右往左一列一列）；**拉丁字母为主 → 横排**、按词折行。判据：汉字 / 假名 / 谚文的个数 × 2 ≥ 其余非空白字符的个数。
 //   · 竖排里的拉丁字母：一两个字符的小串（AI、12）立起来并排放在一格里（纵中横）；更长的串照竖排惯例侧躺。
 //   · 字号按字数分四档，单位是卡片宽度的百分比（窄屏三列和宽屏大卡片都合适）。
-//   · 书有装订线（左侧一条）；txt 稿是一张纸，没有。
+//   · 书有装订线（左侧一条）；单篇稿是一张纸，没有。Markdown 稿在底栏淡淡写一个 .md（v4.0.3），和同名的 .txt 分得开。
 import { splitDatedName, isCodeTitle } from "../doc-model.ts";
 
 const CJK = /[぀-ヿ㐀-鿿가-힯豈-﫿]/;
@@ -39,14 +39,14 @@ function verticalRuns(title: string): string {
 export function paperHtml(kind: "book" | "draft"): string {
   return `<span class="xhw-paper ${kind}"></span>`;
 }
-/** 印在封面上的那一层（图库包的覆盖层槽）：书名 / 日期 / 装订线。底下是封面图还是纸，印法都一样。kind: book = 书（有装订线）；draft = txt 稿（一张纸）。 */
+/** 印在封面上的那一层（图库包的覆盖层槽）：书名 / 日期 / 装订线。底下是封面图还是纸，印法都一样。kind: book = 书（有装订线）；draft = 单篇稿（一张纸）。 */
 /** 底栏内容（user 2026-09-30「上次编辑我觉的可以不显示，可以做 tooltip，然后左边是 yyyymmdd，右边是 size」「半透明背景垫底…很窄的一条贴着底部」）：
  *  文字由宿主排好给进来（本模块不认识字节数 / 相对时间的格式），没有就不印那一格；editedText 进根元素的 title（悬停 tooltip）。 */
-export interface CoverExtra { sizeText?: string; editedText?: string }
+export interface CoverExtra { sizeText?: string; editedText?: string; extText?: string }
 export function coverHtml(stem: string, kind: "book" | "draft", extra: CoverExtra = {}): string {
   const p = planCover(stem);
   const cls = `xhw-cover ${kind} ${p.vertical ? "v" : "h"} sz-${p.size}${p.coded ? " coded" : ""}`;
   const title = p.vertical ? verticalRuns(p.title) : esc(p.title);
-  const bar = `<span class="xhw-cover-bar${extra.sizeText ? " has-size" : ""}">${p.date ? `<span class="xhw-cover-date">${esc(p.date)}</span>` : "<span></span>"}${extra.sizeText ? `<span class="xhw-cover-size">${esc(extra.sizeText)}</span>` : ""}</span>`;
+  const bar = `<span class="xhw-cover-bar${extra.sizeText ? " has-size" : ""}">${p.date ? `<span class="xhw-cover-date">${esc(p.date)}</span>` : "<span></span>"}${extra.extText ? `<span class="xhw-cover-ext">${esc(extra.extText)}</span>` : ""}${extra.sizeText ? `<span class="xhw-cover-size">${esc(extra.sizeText)}</span>` : ""}</span>`;
   return `<span class="${cls}"${extra.editedText ? ` title="${esc(extra.editedText)}"` : ""}><span class="xhw-cover-title"${p.vertical ? "" : ' lang="en"'}>${title}</span>${bar}</span>`;
 }
