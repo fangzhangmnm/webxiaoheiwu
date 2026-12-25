@@ -78,13 +78,15 @@
 
 同日用户确认，**删除线**沿用第 4 刀的读法，只认 `~~文字~~`，单波浪号 `~文字~` 原样保留。
 
-## 正文里的网址（2026-12-25 讨论）
+## 正文里的网址和邮箱（2026-12-25 决定，尚未改程序）
 
 > GPT-6（小版本、变体未知）· Codex · 2026-12-25，家族根会话。用户谈到裸网址连着中文标点时说「这种确实和cjk一样，值得改」，平时也常用行内链接来照顾编辑器。
 
 第 4 刀现状：[GFM 的裸网址扩展](https://github.github.com/gfm/#autolinks-extension-)没有规定遇到中文逗号就停，小黑屋在 `https://example.com/a，然后继续。` 里只链接到 `a`。作者用 [CommonMark 行内链接](https://spec.commonmark.org/0.31.2/#links)或[尖括号自动链接](https://spec.commonmark.org/0.31.2/#autolinks)写明范围时，地址里的中文标点照留。
 
-同日后续讨论。用户不喜欢自动识别裸邮箱，`@` 另有多种用途，随后说「其实http如果commonmark不支持，也可以拿掉，统一用尖括号」。[CommonMark 0.31.2 例 611、612](https://spec.commonmark.org/0.31.2/#example-611) 的裸网址和裸邮箱都是明文。此前保留裸网址识别的意见重新讨论，尚未改程序。AI 在 `e4e609a` 内存试验中停用裸网址扩展，`http://`、`https://`、`www.` 开头的裸网址仍可读，不能直接点。`<https://www.example.com>`、`<me@example.com>` 和有名称的链接仍可用。`<www.example.com>` 缺协议，不会变成链接。
+用户不喜欢自动识别裸邮箱，`@` 另有多种用途，随后说「其实http如果commonmark不支持，也可以拿掉，统一用尖括号」。核对 [CommonMark 0.31.2 例 611、612](https://spec.commonmark.org/0.31.2/#example-611) 后，用户答「对，程序员的卫生习惯」。
+
+**决定**：停用裸网址扩展。裸邮箱和以 `http://`、`https://`、`www.` 开头的裸网址都显示为普通文字，不改写旧稿。要显示可点击的地址就写 `<https://www.example.com>` 或 `<me@example.com>`，`<www.example.com>` 缺协议，不会变成链接。行内链接和引用式链接照旧。AI 在 `e4e609a` 内存试验中验证了这些例子。
 
 ## HTML 换行和行内代码（2026-12-25 讨论）
 
