@@ -1,6 +1,6 @@
-// 锁着的 Markdown 页的成品：把 compile.ts 编出来的去向用 CodeMirror 6 画出来，只读，不接任何输入。created 2026-12-24 by Claude Code（会话 wxhw-md5）
-//   设计 = ai-docs/workorders/markdown-epoch.md 第 5 刀。
-//   这个文件是单独一个包的入口（scripts/build.sh → dist/markdown-view-<hash>.mjs），打开锁着的 Markdown 页才取；主包只准 `import type` 它，接线在 view-host.ts。
+// Markdown 页怎么画：把 compile.ts 编出来的去向变成 CodeMirror 6 的装饰。锁着的成品（renderFinished，只读）在这里；没锁的「所见即所得」（edit.ts）用同一份画法。created 2026-12-24 by Claude Code（会话 wxhw-md5）
+//   设计 = ai-docs/workorders/markdown-epoch.md 第 5 刀、第 7 刀。
+//   住在单独一个包里（入口 bundle.ts → dist/markdown-view-<hash>.mjs），用到才取；主包只准 `import type`，接线在 view-host.ts。
 //   不认识书、不认识文案、不认识 KaTeX 从哪来：图、公式、要说的话都由 deps 给。
 //   画法：
 //     · 原文一个字不动地放进 CodeMirror，去向变成装饰：属性 = mark，藏 = 空的 replace，盒子 = 带 widget 的 replace。所以选中复制出来的就是 Markdown 原文。
@@ -12,10 +12,11 @@
 //     · 公式块、表格、图：高度要画出来才知道，由下面的 Rows 量了再补；开着 ResizeObserver，图到了、横滚动条出来了、纸变窄了都重新补，而且赶在上屏之前。
 //     · 关着 = 各按自己的高度排，Rows 不建。
 //   滚动不归它：滚的是外面那张纸，CodeMirror 自己认得出外面的滚动容器，只画看得见的那一截。
+//   编辑时（第 7 刀）：光标在哪个东西里，那个东西就不藏、不换，露出原文（decorate 的 reveal）；别的照成品画。
 import { EditorState, type Range as Placed } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, keymap } from "@codemirror/view";
 import { selectAll } from "@codemirror/commands";
-import { compile, type Attr, type Box, type Cell, type Compiled, type Container, type Line, type Span } from "./compile.ts";
+import { compile, type Attr, type Box, type Cell, type Compiled, type Container, type Line, type Range, type Span } from "./compile.ts";
 
 /** KaTeX 用到的那一个口。 */
 export interface MathEngine { render(tex: string, into: HTMLElement, options: Record<string, unknown>): void }
@@ -52,16 +53,22 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text?
   if (text != null) node.textContent = text;
   return node;
 }
+/** 画出来的一件。key 说清楚画的是什么：编辑时每改一个字整篇重编，key 没变的（公式、图、表格）沿用已经画好的 DOM，不重画。 */
 class Drawn extends WidgetType {
+  private readonly ink: Ink;
+  private readonly key: string;
   private readonly draw: () => HTMLElement;
   private readonly guess: number;
   /** guess = 没画之前估的高度（px），-1 = 当一行。 */
-  constructor(draw: () => HTMLElement, guess = -1) { super(); this.draw = draw; this.guess = guess; }
+  constructor(ink: Ink, key: string, draw: () => HTMLElement, guess = -1) { super(); this.ink = ink; this.key = key; this.draw = draw; this.guess = guess; }
+  override eq(other: Drawn): boolean { return other.key === this.key && other.ink.tools === this.ink.tools; }
   toDOM(): HTMLElement { return this.draw(); }
   override get estimatedHeight(): number { return this.guess; }
+  /** 成品里点画出来的东西归浏览器；编辑时归 CodeMirror（点一下 = 光标过去）。 */
+  override ignoreEvent(): boolean { return !this.ink.tools.editing; }
 }
 const GONE = Decoration.replace({});
-const swap = (draw: () => HTMLElement): Decoration => Decoration.replace({ widget: new Drawn(draw) });
+const swap = (ink: Ink, key: string, draw: () => HTMLElement): Decoration => Decoration.replace({ widget: new Drawn(ink, key, draw) });
 /** 能点的只有这三种；别的（书里的页、file: 之类）只显示样子。 */
 const clickable = (href: string): boolean => /^(https?:\/\/|mailto:)/i.test(href);
 const LINK_ATTRS = { target: "_blank", rel: "noopener noreferrer" };
@@ -77,13 +84,13 @@ const widthOf = (c: Container): number => (c.type === "quote" ? QUOTE_WIDTH : c.
 const indentOf = (line: Line): number => line.in.reduce((sum, c) => sum + widthOf(c), 0);
 const BULLETS = ["•", "◦", "▪"];
 
-const checkbox = (done: boolean): HTMLElement => {
+const checkbox = (done: boolean, editing: boolean): HTMLElement => {
   const box = el("span", `md-check${done ? " is-done" : ""}`);
-  box.setAttribute("role", "checkbox"); box.setAttribute("aria-checked", String(done)); box.setAttribute("aria-disabled", "true");
+  box.setAttribute("role", "checkbox"); box.setAttribute("aria-checked", String(done)); if (!editing) box.setAttribute("aria-disabled", "true");
   return box;
 };
 /** 这一行左边的竖线和记号。check = 任务列表：方框画在圆点的位置上。 */
-function prefix(line: Line, check: boolean | null): HTMLElement {
+function prefix(line: Line, check: boolean | null, editing: boolean): HTMLElement {
   const total = indentOf(line), root = el("span", "md-prefix");
   root.style.left = ems(-total); root.style.width = ems(total);
   let x = 0, depth = 0;
@@ -95,7 +102,7 @@ function prefix(line: Line, check: boolean | null): HTMLElement {
         const mark = el("span", "md-marker");
         mark.style.left = ems(x); mark.style.width = ems(width);
         if (c.number != null) mark.textContent = `${c.number}${c.marker.slice(-1)}`;   // 数出来的第几 + 原文写的 . 或 )
-        else if (check != null && !line.in.slice(i + 1).some((next) => next.type === "item" && next.first)) mark.append(checkbox(check));
+        else if (check != null && !line.in.slice(i + 1).some((next) => next.type === "item" && next.first)) mark.append(checkbox(check, editing));
         else mark.textContent = BULLETS[depth % BULLETS.length]!;
         root.append(mark);
       }
@@ -121,7 +128,7 @@ const TOUCHING = 5;
 interface Held { frame: HTMLElement; place(inner: HTMLElement): Fitted; now?: Fitted }
 interface Fitted { rows: number; top: number }
 /** 把一块装进整数行高的外框里。量和写都排进 CodeMirror 自己的量尺周期（同一帧、上屏之前，先全量完再写）；ResizeObserver 只报信（图到了、字体到了、纸宽变了），不在通知里改版面。 */
-class Rows {
+export class Rows {
   readonly line: number;
   private readonly base: number;
   private readonly rule: number;
@@ -200,7 +207,9 @@ class Rows {
 
 // ── 盒子 ──
 
-interface Ink { source: string; math: MathEngine | null; deps: ViewDeps; rows: Rows | null; settled(): void }
+/** 画的时候用的东西。换了一套（公式引擎到了、行高变了、图换了）= 已经画好的都不作数。 */
+export interface Tools { math: MathEngine | null; deps: ViewDeps; rows: Rows | null; editing: boolean; settled(): void }
+export interface Ink { source: string; tools: Tools }
 
 /** 上下对行时每一块（KaTeX 的 .base）旁边垫一个零宽的占位，由它撑行（整像素，样式按 --above / --below 算占几行），公式自己不撑：em 折成像素有零头，几块一叠行就对不上格子了。 */
 function giveRoom(node: HTMLElement): void {
@@ -222,24 +231,24 @@ function sealEnds(node: HTMLElement): void {
 }
 function mathNode(ink: Ink, span: Span, box: Extract<Box, { type: "math" }>): HTMLElement {
   const node = el(box.block ? "div" : "span", box.block ? "md-math-block" : "md-math");
-  const raw = (): HTMLElement => el("span", "md-raw", ink.source.slice(span.from, span.to));
-  if (!ink.math) { node.append(raw()); return node; }
+  const { math, rows, deps } = ink.tools, raw = (): HTMLElement => el("span", "md-raw", ink.source.slice(span.from, span.to));
+  if (!math) { node.append(raw()); return node; }
   try {
     // strict 关掉 = 公式里写中文不算错；trust 关掉 = \href、\includegraphics 这类不生效
-    ink.math.render(box.tex, node, { displayMode: box.display, throwOnError: true, strict: false, trust: false, maxSize: 40, maxExpand: 1000 });
+    math.render(box.tex, node, { displayMode: box.display, throwOnError: true, strict: false, trust: false, maxSize: 40, maxExpand: 1000 });
     if (!box.block) {
-      if (ink.rows) giveRoom(node);
+      if (rows) giveRoom(node);
       sealEnds(node);
     }
   } catch (e) {
     node.classList.add("is-wrong");
-    node.replaceChildren(raw(), el(box.block ? "div" : "span", "md-why", ink.deps.mathError((e instanceof Error ? e.message : String(e)).replace(/^KaTeX parse error:\s*/, ""))));
+    node.replaceChildren(raw(), el(box.block ? "div" : "span", "md-why", deps.mathError((e instanceof Error ? e.message : String(e)).replace(/^KaTeX parse error:\s*/, ""))));
   }
   return node;
 }
 function imageNode(ink: Ink, box: Extract<Box, { type: "image" }>): HTMLElement {
-  const found = ink.deps.image(box.src), root = el("span", box.block ? "md-image is-block" : "md-image"), inner = ink.rows ? el("span", "md-image-inner") : root;
-  if (ink.rows) { root.append(inner); ink.rows.picture(root, inner); }
+  const { deps, rows, editing, settled } = ink.tools, found = deps.image(box.src), root = el("span", box.block ? "md-image is-block" : "md-image"), inner = rows ? el("span", "md-image-inner") : root;
+  if (rows) { root.append(inner); rows.picture(root, inner); }
   const note = (text: string, external?: string): void => {
     const card = el("span", "md-image-note");
     if (box.alt) card.append(el("span", "md-image-alt", box.alt));
@@ -250,8 +259,9 @@ function imageNode(ink: Ink, box: Extract<Box, { type: "image" }>): HTMLElement 
   if (found.kind === "note") { note(found.text, found.external); return root; }
   const img = el("img");
   img.alt = box.alt; if (box.title) img.title = box.title;
-  img.onload = () => ink.settled();
-  img.onerror = () => { note(ink.deps.brokenImage(box.src)); ink.settled(); };
+  if (editing) img.draggable = false;
+  img.onload = () => settled();
+  img.onerror = () => { note(deps.brokenImage(box.src)); settled(); };
   img.src = found.url;
   inner.append(img);
   return root;
@@ -265,7 +275,7 @@ function link(href: string, text = ""): HTMLElement {
 function inlineBox(ink: Ink, span: Span & { kind: "box" }): HTMLElement {
   const { box } = span;
   const node = box.type === "math" ? mathNode(ink, span, box) : box.type === "image" ? imageNode(ink, box)
-    : box.type === "check" ? checkbox(box.done) : box.type === "break" ? el("br") : box.type === "char" ? el("span", "", box.text)
+    : box.type === "check" ? checkbox(box.done, ink.tools.editing) : box.type === "break" ? el("br") : box.type === "char" ? el("span", "", box.text)
     : box.type === "rule" ? el("span", "md-rule-line") : el("span", "md-raw", ink.source.slice(span.from, span.to));
   if (!span.attrs) return node;
   const wrap = span.href != null ? link(span.href) : el("span");
@@ -291,7 +301,8 @@ function inline(ink: Ink, cell: Cell): DocumentFragment {
   plain(cell.to);
   return out;
 }
-function tableNode(ink: Ink, box: Extract<Box, { type: "table" }>): HTMLElement {
+/** base = 这张表在原文里的开头：格子上记着自己离开头多远（data-at），编辑时点哪一格，光标就去哪一格。 */
+function tableNode(ink: Ink, box: Extract<Box, { type: "table" }>, base: number): HTMLElement {
   const columns = Math.max(box.align.length, box.head.length, ...box.rows.map((r) => r.length));   // 多出来的格子也画，不丢字
   const row = (cells: Cell[], tag: "th" | "td"): HTMLElement => {
     const tr = el("tr");
@@ -299,7 +310,7 @@ function tableNode(ink: Ink, box: Extract<Box, { type: "table" }>): HTMLElement 
       const node = el(tag), align = box.align[i], cell = cells[i];
       if (align) node.style.textAlign = align;
       const row = el("div", "md-cell"), text = el("span", "md-cell-text");
-      if (cell) text.append(inline(ink, cell));
+      if (cell) { text.append(inline(ink, cell)); node.dataset.at = String(cell.from - base); }
       row.append(text); node.append(row); tr.append(node);
     }
     return tr;
@@ -325,9 +336,36 @@ function keepTogether(source: string, s: Span): Placed<Decoration>[] {
   return from < s.from || to > s.to ? [Decoration.mark({ class: "md-keep", inclusive: true }).range(from, to)] : [];
 }
 
-function decorate(ink: Ink, { lines, spans }: Compiled, { lineHeight }: Layout): Placed<Decoration>[] {
-  const { source } = ink;
+/** 编辑时哪些东西露原文：看光标（选区的两头）在不在里面。成品里没有这一项，什么都不露。 */
+export interface Reveal {
+  /** 挨着边也算（写完 **字** 停在后面，还露着）。 */
+  touches(r: Range): boolean;
+  /** 光标停在它后面不算：行首的前缀用。一般写字、按 Home 都停在那里，一露一收整行字会左右跳。 */
+  enters(r: Range): boolean;
+}
+const PREFIX: ReadonlySet<string> = new Set(["quote", "list", "indent"]);
+/** 这一行开头的前缀（> 、- 、缩进、任务的方框），从外到里一段一段；没有 = 空。mine = 这一行的去向。 */
+export function prefixPieces(source: string, line: Line, mine: readonly Span[]): (Range & { kind: "quote" | "list" | "indent" | "check" })[] {
+  const out: (Range & { kind: "quote" | "list" | "indent" | "check" })[] = [];
+  let at = line.from;
+  for (const s of mine) {
+    if (s.from !== at) break;
+    if (s.kind === "hide" && PREFIX.has(s.mark)) { out.push({ from: s.from, to: s.to, kind: s.mark as "quote" | "list" | "indent" }); at = s.to; continue; }
+    if (s.kind === "box" && s.box.type === "check" && out.at(-1)?.kind === "list") out.push({ from: s.from, to: source[s.to] === " " ? s.to + 1 : s.to, kind: "check" });
+    break;
+  }
+  return out;
+}
+const blockOf = (mine: readonly Span[]): (Span & { kind: "box" }) | undefined => mine.find((s): s is Span & { kind: "box" } => s.kind === "box" && (s.box.type === "table" || (s.box.type === "math" && s.box.block)));
+
+/** 画的时候顺手记下的位置，编辑时挪光标要用：整块换掉的（公式块、表格）；藏着的行首前缀，一段一段。 */
+export interface Places { blocks: Range[]; prefixes: Range[] }
+
+/** 去向 → 装饰。 */
+export function decorate(ink: Ink, { lines, spans }: Compiled, { lineHeight }: Layout, reveal: Reveal | null = null, places: Places | null = null): Placed<Decoration>[] {
+  const { source } = ink, { rows, editing } = ink.tools;
   const out: Placed<Decoration>[] = [];
+  const key = (kind: string, span: Range & { attrs?: Attr[]; href?: string }): string => `${kind}\u0000${source.slice(span.from, span.to)}\u0000${span.attrs ?? ""}\u0000${span.href ?? ""}`;
   let next = 0;   // 下一个还没画的 span
   const pictures = new Set(spans.filter(isPicture).map((s) => source.lastIndexOf("\n", s.from - 1) + 1));   // 独占一行的图在哪几行（记行首的位置）
   const standsAlone = (line: Line | undefined): boolean => !!line && (ALONE.includes(line.role.type) || pictures.has(line.from));
@@ -336,18 +374,28 @@ function decorate(ink: Ink, { lines, spans }: Compiled, { lineHeight }: Layout):
     while (next < spans.length && spans[next]!.from <= line.to) mine.push(spans[next++]!);
 
     // 公式块、表格：从这一行的行首换到它最后一行的行尾
-    const block = mine.find((s): s is Span & { kind: "box" } => s.kind === "box" && (s.box.type === "table" || (s.box.type === "math" && s.box.block)));
+    const block = blockOf(mine);
     if (block) {
-      const { box } = block;
+      const { box } = block, top = l;
       while (l + 1 < lines.length && lines[l + 1]!.from <= block.to) l++;
-      const end = lines[l]!.to, guess = box.type === "table" ? (box.rows.length + 1) * lineHeight * (ink.rows ? 1 : 1.1) : lineHeight * (ink.rows ? 2 : 2.4);
+      const end = lines[l]!.to, guess = box.type === "table" ? (box.rows.length + 1) * lineHeight * (rows ? 1 : 1.1) : lineHeight * (rows ? 2 : 2.4);
       while (next < spans.length && spans[next]!.from <= end) next++;
-      out.push(Decoration.replace({ block: true, widget: new Drawn(() => {
+      const whole = { from: line.from, to: end };
+      if (reveal?.touches(whole)) {   // 光标在里面：几行原文，连行首的前缀
+        for (const at of lines.slice(top, l + 1)) {
+          out.push(Decoration.line({ class: "md-source" }).range(at.from));
+          if (at.to > at.from) out.push(Decoration.mark({ class: "md-text" }).range(at.from, at.to));
+        }
+        continue;
+      }
+      places?.blocks.push(whole);
+      out.push(Decoration.replace({ block: true, widget: new Drawn(ink, `${key(box.type, whole)}${JSON.stringify(line.in)}`, () => {
         const root = el("div", "md-block"), indent = indentOf(line);
-        if (indent) { root.style.marginLeft = ems(indent); root.append(prefix(line, null)); }
-        const inner = box.type === "table" ? tableNode(ink, box) : mathNode(ink, block, box as Extract<Box, { type: "math" }>);
+        if (indent) { root.style.marginLeft = ems(indent); root.append(prefix(line, null, editing)); }
+        const inner = box.type === "table" ? tableNode(ink, box, line.from) : mathNode(ink, block, box as Extract<Box, { type: "math" }>);
+        if (box.type === "math") root.dataset.at = String(block.from - line.from + /^\S{2}\s*/.exec(source.slice(block.from, block.to))![0].length);   // 编辑时点公式：光标到定界符后面
         root.append(inner);
-        if (box.type === "table") ink.rows?.table(root, inner, box.rows.length + 1); else ink.rows?.math(root, inner);
+        if (box.type === "table") rows?.table(root, inner, box.rows.length + 1); else rows?.math(root, inner);
         return root;
       }, guess) }).range(line.from, end));
       continue;
@@ -356,49 +404,93 @@ function decorate(ink: Ink, { lines, spans }: Compiled, { lineHeight }: Layout):
     // 任务列表的方框挪到圆点的位置：原文里的 [ ] 和后面那一格不再占地方
     const innermost = line.in.filter((c) => c.type === "item").pop(), first = innermost?.type === "item" && innermost.first && innermost.number == null;
     const check = first ? mine.find((s) => s.kind === "box" && s.box.type === "check") : undefined;
+    // 光标走进行首的前缀：整个前缀露原文，这一行不再往里让
+    const lead = reveal ? prefixPieces(source, line, mine).filter((p) => p.kind !== "check" || check) : [], whole = { from: line.from, to: lead.at(-1)?.to ?? line.from };
+    const bare = lead.length > 0 && (/\s/.test(source[whole.to - 1]!) ? reveal!.enters(whole) : reveal!.touches(whole));   // 记号后面还没有空格（刚打了一个 -）：说不定不是列表，先露着
+    if (lead.length && !bare) places?.prefixes.push(...lead);
 
     const role = line.role, classes: string[] = [];
-    if (role.type === "blank" && (standsAlone(lines[l - 1]) || standsAlone(lines[l + 1]))) classes.push("md-gap");
+    const ruled = role.type === "rule" ? mine.find((s) => s.kind === "box" && s.box.type === "rule") : undefined, open = (s: Span): boolean => !!reveal?.touches(s.kind === "hide" ? s.of : s);
+    if (!editing && role.type === "blank" && (standsAlone(lines[l - 1]) || standsAlone(lines[l + 1]))) classes.push("md-gap");   // 编辑时空行都是整行：光标要待得住
     if (role.type === "heading") classes.push("md-heading", `md-h${role.level}`);
-    if (role.type === "rule") classes.push("md-rule");
-    if (pictures.has(line.from)) classes.push("md-picture");
+    if (role.type === "rule" && !(ruled && open(ruled))) classes.push("md-rule");
+    if (pictures.has(line.from) && !mine.some((s) => isPicture(s) && open(s))) classes.push("md-picture");
     if (role.type === "html" || role.type === "definition") classes.push("md-aside");
     if (role.type === "code") {
-      classes.push("md-codeblock", `is-${role.part}`);
+      classes.push("md-codeblock", `is-${editing ? "body" : role.part}`);   // 编辑时围栏那两行也各占一行，光标进出不会多两行少两行
       const before = lines[l - 1]?.role, after = lines[l + 1]?.role;
       if (role.part === "open" || before?.type !== "code" || before.part === "close") classes.push("is-first");
       if (role.part === "close" || after?.type !== "code" || after.part === "open") classes.push("is-last");
     }
-    const indent = indentOf(line), attributes: Record<string, string> = {};
+    const indent = bare ? 0 : indentOf(line), attributes: Record<string, string> = {};
     if (indent) attributes.style = `margin-left: ${ems(indent)}`;
     if (classes.length || indent) out.push(Decoration.line({ ...(classes.length ? { class: classes.join(" ") } : {}), attributes }).range(line.from));
-    if (indent) out.push(Decoration.widget({ side: -1, widget: new Drawn(() => prefix(line, check?.kind === "box" && check.box.type === "check" ? check.box.done : null)) }).range(line.from));
+    if (indent) {
+      const done = check?.kind === "box" && check.box.type === "check" ? check.box.done : null;
+      out.push(Decoration.widget({ side: -1, widget: new Drawn(ink, `prefix ${done} ${JSON.stringify(line.in)}`, () => prefix(line, done, editing)) }).range(line.from));
+    }
 
-    if ((role.type === "heading" || (role.type === "code" && role.part === "body")) && line.to > line.from) out.push(Decoration.mark({ class: "md-text" }).range(line.from, line.to));   // 字号、字体和正文不一样的行：字单独包一层，上下对行时行还是正文的行
+    if ((role.type === "heading" || (role.type === "code" && (editing || role.part === "body"))) && line.to > line.from) out.push(Decoration.mark({ class: "md-text" }).range(line.from, line.to));   // 字号、字体和正文不一样的行：字单独包一层，上下对行时行还是正文的行
     for (const s of mine) {
+      if (bare && s.from < whole.to) { out.push(Decoration.mark({ class: "md-mark" }).range(s.from, s.to)); continue; }
       if (s === check) { out.push(GONE.range(s.from, source[s.to] === " " ? s.to + 1 : s.to)); continue; }
       if (s.kind === "hide") {
+        if (!PREFIX.has(s.mark) && open(s)) { out.push(Decoration.mark({ class: "md-mark" }).range(s.from, s.to)); continue; }
         const lang = s.mark === "fence" && role.type === "code" && role.part === "open" ? role.lang : "";
-        out.push((lang ? swap(() => el("span", "md-lang", lang)) : GONE).range(s.from, s.to));
+        out.push((lang ? swap(ink, `lang ${lang}`, () => el("span", "md-lang", lang)) : GONE).range(s.from, s.to));
       } else if (s.kind === "box") {
-        out.push(swap(() => inlineBox(ink, s)).range(s.from, s.to));
+        if (open(s)) {
+          out.push(Decoration.mark({ class: s.box.type === "math" ? "md-tex" : "md-mark" }).range(s.from, s.to));
+          if (isPicture(s)) out.push(Decoration.widget({ side: 1, block: true, widget: new Drawn(ink, key("picture below", s), () => { const root = el("div", "md-block md-picture"); root.append(inlineBox(ink, s)); return root; }) }).range(line.to));   // 图留在原文下面，光标经过时整页不会跳一大截
+          continue;
+        }
+        out.push(swap(ink, key(s.box.type, s), () => inlineBox(ink, s)).range(s.from, s.to));
         if (s.box.type === "math") out.push(...keepTogether(source, s));
       }
-      else if (s.href != null && clickable(s.href)) out.push(Decoration.mark({ tagName: "a", class: attrClass(s.attrs), attributes: { href: s.href, title: s.href, ...LINK_ATTRS } }).range(s.from, s.to));
-      else out.push(Decoration.mark({ class: attrClass(s.attrs) + (s.href != null ? " is-inert" : ""), ...(s.href ? { attributes: { title: s.href } } : {}) }).range(s.from, s.to));
+      else if (s.href != null && clickable(s.href) && !(reveal && mine.some((m) => m.kind === "hide" && m.mark === "link" && m.of.from <= s.from && m.of.to >= s.to && open(m)))) out.push(Decoration.mark({ tagName: "a", class: attrClass(s.attrs), attributes: { href: s.href, title: s.href, ...LINK_ATTRS, ...(editing ? { draggable: "false" } : {}) } }).range(s.from, s.to));
+      else out.push(Decoration.mark({ class: attrClass(s.attrs) + (s.href != null && !clickable(s.href) ? " is-inert" : ""), ...(s.href ? { attributes: { title: s.href } } : {}) }).range(s.from, s.to));
     }
   }
   return out;
 }
 
-const hasMath = (spans: readonly Span[]): boolean => spans.some((s) => s.kind === "box" && (s.box.type === "math" || (s.box.type === "table" && [s.box.head, ...s.box.rows].some((r) => r.some((c) => hasMath(c.spans))))));
+export const hasMath = (spans: readonly Span[]): boolean => spans.some((s) => s.kind === "box" && (s.box.type === "math" || (s.box.type === "table" && [s.box.head, ...s.box.rows].some((r) => r.some((c) => hasMath(c.spans))))));
+
+/** 屏上的位置 ↔ 原文第几个字：成品和编辑面共用。layout = 现在照什么尺寸排的。 */
+export function geometry(view: EditorView, layout: () => Layout): Pick<FinishedPage, "top" | "offsetAt" | "reveal"> & { lineTop(offset: number): number } {
+  const measured = (): Promise<void> => new Promise((done) => view.requestMeasure({ read: () => undefined, write: () => done() }));
+  /** 第 offset 个字那一行的上沿。coordsAtPos 给的是字的上沿，行比字高，差的那一半补回来；对着行的时候，落在第几行就是第几行。 */
+  const lineTop = (offset: number): number => {
+    const { lineHeight, rows } = layout(), block = view.lineBlockAt(offset), glyph = offset > block.from ? view.coordsAtPos(offset, 1) : null;
+    if (glyph && rows) return view.documentTop + Math.floor(((glyph.top + glyph.bottom) / 2 - view.documentTop) / lineHeight) * lineHeight;
+    return glyph ? glyph.top - Math.max(0, lineHeight - (glyph.bottom - glyph.top)) / 2 : view.documentTop + block.top;
+  };
+  return {
+    lineTop,
+    top: () => view.contentDOM.getBoundingClientRect().top,
+    offsetAt: (clientY) => {
+      const block = view.lineBlockAtHeight(clientY - view.documentTop), x = view.contentDOM.getBoundingClientRect().left + 1;
+      const inside = view.posAtCoords({ x, y: clientY }, false);
+      return inside >= block.from && inside <= block.to ? inside : block.from;
+    },
+    reveal: async (offset, clientY, scroller) => {
+      const at = Math.min(offset, view.state.doc.length);
+      for (let turn = 0, still = 0; turn < 12 && still < 2 && view.dom.isConnected; turn++) {
+        await measured();
+        const off = lineTop(at) - clientY;
+        if (Math.abs(off) < 1) { still++; continue; }
+        still = 0; scroller.scrollTop += off;
+      }
+    },
+  };
+}
 
 /** 把一页画进 host。等公式引擎的这一下里要是用不着了（stale），什么都不画，返回 null。 */
 export async function renderFinished(host: HTMLElement, source: string, deps: ViewDeps, layout: Layout, stale: () => boolean): Promise<FinishedPage | null> {
   const compiled = compile(source), math = hasMath(compiled.spans) ? await deps.loadMath() : null;
   if (stale()) return null;
-  const { lineHeight } = layout, settled = (): void => view.requestMeasure();
-  const rows = layout.rows ? new Rows(layout, layout.rows) : null, ink: Ink = { source, math, deps, rows, settled };
+  const settled = (): void => view.requestMeasure();
+  const rows = layout.rows ? new Rows(layout, layout.rows) : null, ink: Ink = { source, tools: { math, deps, rows, editing: false, settled } };
   host.classList.toggle("md-rows", !!rows);
   const view: EditorView = new EditorView({
     parent: host,
@@ -416,31 +508,6 @@ export async function renderFinished(host: HTMLElement, source: string, deps: Vi
   });
   rows?.attach(view);
   void document.fonts?.ready.then(() => { if (view.dom.isConnected) view.requestMeasure(); });   // 公式的字体晚到一步，高度会变
-
-  const measured = (): Promise<void> => new Promise((done) => view.requestMeasure({ read: () => undefined, write: () => done() }));
-  /** 第 offset 个字那一行的上沿。coordsAtPos 给的是字的上沿，行比字高，差的那一半补回来；对着行的时候，落在第几行就是第几行。 */
-  const lineTop = (offset: number): number => {
-    const block = view.lineBlockAt(offset), glyph = offset > block.from ? view.coordsAtPos(offset, 1) : null;
-    if (glyph && rows) return view.documentTop + Math.floor(((glyph.top + glyph.bottom) / 2 - view.documentTop) / lineHeight) * lineHeight;
-    return glyph ? glyph.top - Math.max(0, lineHeight - (glyph.bottom - glyph.top)) / 2 : view.documentTop + block.top;
-  };
-  return {
-    top: () => view.contentDOM.getBoundingClientRect().top,
-    offsetAt: (clientY) => {
-      const block = view.lineBlockAtHeight(clientY - view.documentTop), x = view.contentDOM.getBoundingClientRect().left + 1;
-      const inside = view.posAtCoords({ x, y: clientY }, false);
-      return inside >= block.from && inside <= block.to ? inside : block.from;
-    },
-    reveal: async (offset, clientY, scroller) => {
-      const at = Math.min(offset, view.state.doc.length);
-      for (let turn = 0, still = 0; turn < 12 && still < 2 && view.dom.isConnected; turn++) {
-        await measured();
-        const off = lineTop(at) - clientY;
-        if (Math.abs(off) < 1) { still++; continue; }
-        still = 0; scroller.scrollTop += off;
-      }
-    },
-    focus: (options) => view.contentDOM.focus(options),
-    destroy: () => { rows?.destroy(); view.destroy(); },
-  };
+  const { top, offsetAt, reveal } = geometry(view, () => layout);
+  return { top, offsetAt, reveal, focus: (options) => view.contentDOM.focus(options), destroy: () => { rows?.destroy(); view.destroy(); } };
 }
