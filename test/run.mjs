@@ -37,6 +37,7 @@ import "./z-index.test.mjs";
 import "./formula-edit.test.mjs";   // 2026-12-24 公式编辑的动作和光标
 import "./formula-dress.test.mjs";   // 2026-12-24 排好的式子里每个字归原文哪一项
 import "./formula-keys.test.mjs";   // 2026-12-24 公式键盘的表、实体键盘的映射、修饰键
+import "./code-keys.test.mjs";   // 2026-12-25 写代码的键：语言数据、开块收块、候选（工单 keyboard 第 11 刀）
 import "./image.test.mjs";
 import "./book-cover.test.mjs";   // 2026-09-29 书库封面印书名 + 日期前缀两种写法
 import "./long-image.test.mjs";   // 2026-09-30 长图排版：折行 / 避头尾 / 切片（纯函数）

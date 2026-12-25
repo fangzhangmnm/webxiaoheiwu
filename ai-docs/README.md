@@ -10,7 +10,7 @@
 | --- | --- |
 | 一行为什么属于这一段、缩进、回车、Tab、退格 | [稿纸重审](workorders/markdown-paper.md)的读法、八行样稿和施工要求。产品选择的依据见 [Markdown 纪元](workorders/markdown-epoch.md)「编辑原则」及后续修订 |
 | 成品和编辑面、原文切换、纸纹、对格、像素屏和导出 | [Markdown 纪元](workorders/markdown-epoch.md)。行首和归属的后续改动查稿纸重审 |
-| 公式输入、键面、中文选字、两种键盘切换 | [新键盘](workorders/keyboard.md)及[设计稿](20261224-wxhw-keyboard-design.md)。与稿纸重审的前置要核对两张单的题头 |
+| 公式输入、键面、中文选字、两种键盘切换 | [新键盘](workorders/keyboard.md)及[设计稿](20261224-wxhw-keyboard-design.md)，Markdown 记号和写代码看[写代码的键面](20261225-code-keyboard-design.md)。与稿纸重审的前置要核对两张单的题头 |
 | 口述写作、回听、校字 | [录音纪元](workorders/voice-origin.md)。识别方式与录音去向分别看 [ADR-0020](adr/0020-voice-policy.md) 和[现行外接范围](20261225-standing-rules.md#黄线区) |
 | 浏览器后退 | [浏览器的后退](workorders/browser-back.md) |
 | 还没排的想法 | [愿望单](20261001-wishlist.md)。按每条自己的状态读 |
@@ -23,6 +23,7 @@
 | --- | --- | --- |
 | 稿纸读法和显示 | `src/markdown/` 下 `compile.ts` 调 `blocks.ts` 和 `dialect.ts`。宽度在 `lead.ts`，四个键的规则在 `indent.ts`，原文那边接在 `source-keys.ts`，切换在 `view-host.ts`，画在 `view.ts` 和 `edit.ts`。查 `test/markdown-{compile,view,indent}.test.mjs` 和 `probe/md-*` | [原 7–21](20261225-claude-md-archive.md#L7) |
 | 公式 | `src/formula/` 的 `edit.ts`、`field.ts`、`keys.ts`、`keyboard.ts` 分管动作、单条编辑、键位和键面。接稿纸看 `src/markdown/edit-formula.ts`、`math-source.ts`。查 `probe/formula-*`、`probe/md-formula/` | [原 8](20261225-claude-md-archive.md#L8) · [原 11–15](20261225-claude-md-archive.md#L11) |
+| 写代码的键 | `src/code/languages.ts` 是每种语言一份的数据，`keys.ts` 算落什么字。还没接进界面。查 `test/code-keys.test.mjs` | [写代码的键面](20261225-code-keyboard-design.md) |
 | 按键、组字和候选 | `src/input/` 的 `field.ts`、`pipeline.ts`、`dock.ts`、`soft-keyboard.ts`。RIME 看 `src/ime.ts`，单行输入看 `src/ui/text-field.ts`。记得覆盖 Quest 和触屏 | [原 84–92](20261225-claude-md-archive.md#L84) · [原 99–110](20261225-claude-md-archive.md#L99) · [原 128–131](20261225-claude-md-archive.md#L128) |
 | 纸张、字形和液晶屏 | `src/ui/paper.ts` 量纸，`pixel-layout.ts` 算字宽与折行，`lcd.ts` 画，`styles.css` 管样式。查 `test/pixel-layout.test.mjs` | [纸面决定](20260929-paper-sheet-proposal.md) · [像素排版复盘](20261208-handoff-typesetting-engine-rewrite.md) · [原 22–30](20261225-claude-md-archive.md#L22) |
 | 逐段、小窗、参考窗 | `src/adv/`、`src/pip.ts`、`src/reference-host.ts`。逐段已取代打字机方案。参考窗用共享库，书内引用跟着页路径走 | [逐段](20261026-adv-dialog-box.md) · [小窗设计](20261024-mini-window-proposal.md) · [ADR-0016](adr/0016-references-directory-in-book-zip.md) · [原 67](20261225-claude-md-archive.md#L67) |

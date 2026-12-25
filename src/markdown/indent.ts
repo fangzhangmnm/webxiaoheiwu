@@ -1,21 +1,21 @@
 // Markdown 页的四个键：回车、退格、Tab、Shift+Tab。纯函数，不碰 DOM：原文、选区进去，要改的那一截和改完的选区出来。
 //   created 2026-12-25 by Claude Code（会话 wxhw-paper2；工单 ai-docs/workorders/markdown-paper.md 第 2 刀）· 四个键齐 = 第 3 刀，会话 wxhw-paper3
 //   只看行首的空白，不问编译。照 VS Code 的 Monaco（读的是 getDeleteRange、_enter、getCommands、_replaceJumpToNextIndent、ShiftCommand、_pushEditOperations）。
-//   两处在用：所见即所得 edit.ts，原文 source-keys.ts。
+//   两处在用：所见即所得 edit.ts，原文 source-keys.ts。下面几个小函数写代码的键（src/code/keys.ts）也用。
 export interface Edit { from: number; to: number; insert: string }
 /** start、end = 改完之后的选区（新稿子里的位置，小的在前）。
  *  blank = 改完之后，光标所在的这一行只有程序刚补的空白：这一行的开头。人没在上面打字就走了，下一次改别处时顺手删掉（leftBehind）。 */
 export interface KeyEdit extends Edit { start: number; end: number; blank: number | null }
 
-const STEP = 4;
-const startOf = (source: string, at: number): number => source.lastIndexOf("\n", at - 1) + 1;
-const endOf = (source: string, at: number): number => { const n = source.indexOf("\n", at); return n < 0 ? source.length : n; };
-const lead = (line: string): string => /^[ \t]*/.exec(line)![0];
-const isBlank = (line: string): boolean => lead(line).length === line.length;
+export const STEP = 4;
+export const startOf = (source: string, at: number): number => source.lastIndexOf("\n", at - 1) + 1;
+export const endOf = (source: string, at: number): number => { const n = source.indexOf("\n", at); return n < 0 ? source.length : n; };
+export const lead = (line: string): string => /^[ \t]*/.exec(line)![0];
+export const isBlank = (line: string): boolean => lead(line).length === line.length;
 const spaces = (n: number): string => " ".repeat(n);
 /** 全角字、emoji 占两列（同 VS Code），制表符到下一个 4 的倍数。 */
 const WIDE = /[⺀-힯豈-﫿！-～]|\p{Extended_Pictographic}/u;
-function columns(text: string): number {
+export function columns(text: string): number {
   let n = 0;
   for (const ch of text) n += ch === "\t" ? STEP - (n % STEP) : /[\p{M}‍]/u.test(ch) ? 0 : ch > "ÿ" && WIDE.test(ch) ? 2 : 1;
   return n;
