@@ -1,11 +1,10 @@
-// 排好版的 Markdown 页（锁着的成品 v4.0.4、所见即所得 v4.0.9）：地址认页、行首多宽和回车的纯函数 + 「两个包用到才取」「两个编辑面不同时活着」的结构守卫。
-//   画出来的样子和真的打字在 probe/md-locked、probe/md-wysiwyg。created 2026-12-24 by Claude Code（会话 wxhw-md5；编辑面 = wxhw-md7；行首、回车 = wxhw-paper2）
+// 排好版的 Markdown 页（锁着的成品 v4.0.4、所见即所得 v4.0.9）：地址认页、行首多宽的纯函数 + 「两个包用到才取」「两个编辑面不同时活着」的结构守卫。
+//   画出来的样子和真的打字在 probe/md-locked、probe/md-wysiwyg。created 2026-12-24 by Claude Code（会话 wxhw-md5；编辑面 = wxhw-md7；行首 = wxhw-paper2；四个键在 markdown-indent.test.mjs）
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it, eq, assert } from "./runner.mjs";
 import { relativeAddress, resolvePageTarget } from "../src/markdown/page-target.ts";
 import { compile } from "../src/markdown/compile.ts";
-import { newline } from "../src/markdown/indent.ts";
 import { leadAt, textStart } from "../src/markdown/lead.ts";
 
 const PAGES = ["序.md", "册.md", "册/图 页.md", "册/甲.png", "册/图 页/乙(1).png", "丙.png", "100%.png", "Photo.PNG", "左/同名.png", "右/同名.png"];
@@ -50,18 +49,6 @@ describe("markdown 行首画多宽", () => {
     const at = (text) => text.slice(textStart(text, compile(text), 0));
     eq(at("    甲"), "甲"); eq(at("- 甲"), "甲"); eq(at("> - [x] 甲"), "甲"); eq(at("# 标题"), "# 标题"); eq(at("    "), "");
   });
-});
-
-// 「|」= 光标（两个 = 选中的一段）。按一下回车之后的样子
-const enter = (marked) => {
-  const from = marked.indexOf("|"), rest = marked.slice(0, from) + marked.slice(from + 1), second = rest.indexOf("|"), to = second < 0 ? from : second, text = second < 0 ? rest : rest.slice(0, second) + rest.slice(second + 1);
-  const e = newline(text, from, to);
-  return text.slice(0, e.from) + e.insert + "|" + text.slice(e.to);
-};
-describe("markdown 所见即所得里按回车", () => {
-  it("换一行；选中的换掉", () => { eq(enter("甲|乙"), "甲\n|乙"); eq(enter("# 标题|"), "# 标题\n|"); eq(enter("|- 甲"), "\n|- 甲"); eq(enter("甲|乙|丙"), "甲\n|丙"); });
-  it("照抄这一行开头的空白，Tab 也照抄；不续记号", () => { eq(enter("    甲|"), "    甲\n    |"); eq(enter("\t甲|乙"), "\t甲\n\t|乙"); eq(enter("    - 甲|"), "    - 甲\n    |"); eq(enter("> 甲|"), "> 甲\n|"); eq(enter("上\n  下|"), "上\n  下\n  |"); });
-  it("光标停在空白中间：只抄左边的", () => { eq(enter("  |  甲"), "  \n  |  甲"); eq(enter("|    甲"), "\n|    甲"); });
 });
 
 const sources = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? sources(join(dir, e.name)) : e.name.endsWith(".ts") ? [join(dir, e.name)] : []));
@@ -119,6 +106,11 @@ describe("输入管线只认 Field", () => {
     const host = read("src/markdown/view-host.ts");
     assert(/registerField\(fresh\.page\.field\);[\s\S]{0,200}d\.onSwitched\(\);\s*if \(focus\)/.test(host), "register the surface, let the app set the input mode, then focus");
     for (const f of ["view.ts", "edit.ts", "edit-formula.ts", "math-preview.ts", "bundle.ts"]) assert(!/^import (?!type\b)[^;]*\/input\//m.test(read(`src/markdown/${f}`)), `src/markdown/${f} must import src/input/ as types only`);
+  });
+  it("原文的四个键：正文框登记自己的一份，改字只经 replaceRange；规则只有 indent.ts 一份", () => {
+    const keys = code("src/markdown/source-keys.ts"), edit = code("src/markdown/edit.ts");
+    assert(/registerField\(\{/.test(keys) && !/\.value\s*=(?!=)|setRangeText|execCommand/.test(keys), "source-keys.ts must register a Field and write through replaceRange");
+    for (const [name, text] of [["source-keys.ts", keys], ["edit.ts", edit]]) assert(/import \{[^}]*backspace[^}]*indent[^}]*newline[^}]*outdent[^}]*\} from "\.\/indent\.ts"/.test(text), `${name} must take the four keys from indent.ts`);
   });
   it("安卓上也走普通的 contenteditable：EditContext 的组字事件不到页面上来", () => assert(/\.EDIT_CONTEXT = false;/.test(read("src/markdown/edit.ts")), "EditorView.EDIT_CONTEXT must stay off"));
 });

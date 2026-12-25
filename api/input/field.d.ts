@@ -17,6 +17,9 @@ export interface Field {
     insert(text: string): void;
     backspace(): void;
     enter(): void;
+    /** 缩进、退一级（= 实体键的 Tab、Shift+Tab）。几个空格由编辑面定，发动作的人不管。没有缩进可言的框：什么都不做。 */
+    indent(): void;
+    outdent(): void;
     /** 左右挪一个字；有选区 → 收到选区那一头。 */
     move(dir: -1 | 1): void;
     /** 系统输入法刚上屏了 text（compositionend 当场叫）：等这几个字读得到了，叫 then，给出它在哪。光标前面不是它 = 不叫。 */

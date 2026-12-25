@@ -52,6 +52,8 @@ export interface DeskDeps {
     onFormula(face: Field | null): void;
 }
 /** 这一条露原文（起点）。画的人是 edit.ts。 */
+/** 这一下补出了一行空白，人还没在上面打字：那一行的开头（indent.ts 的 blank）；null = 没有。 */
+export declare const carried: import("@codemirror/state").AnnotationType<number | null>;
 export declare const bareAt: import("@codemirror/state").StateEffectType<number>;
 /** 这次改动是这里发的，不是人在正文里打的字。 */
 export declare const fromDesk: (effects: readonly StateEffect<unknown>[]) => boolean;

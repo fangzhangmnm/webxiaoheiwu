@@ -74,6 +74,7 @@ import { createLcd } from "./ui/lcd.ts";
 import { enableDragReorder } from "./ui/drag-reorder.ts";
 import { createAdvBox, type AdvBox } from "./adv/box.ts";
 import { createMarkdownDisplay, type MarkdownDisplay } from "./markdown/view-host.ts";
+import { createSourceKeys } from "./markdown/source-keys.ts";
 import { createSourcePreview, type SourcePreview } from "./markdown/preview-host.ts";
 import { resolvePageTarget } from "./markdown/page-target.ts";
 import type { Split } from "./adv/paragraphs.ts";
@@ -665,6 +666,8 @@ mdPage = createMarkdownDisplay({
 });
 /** 现在开着的是哪一页：换一页 / 换一篇就换一个字符串。 */
 function pageKey(): string { return project.active() ? `book\u0000${project.displayName() ?? ""}\u0000${project.current() ?? ""}` : `txt\u0000${editor.state.name ?? editor.state.pendingDate ?? ""}`; }
+// 照原文写 Markdown 时，回车、退格、Tab、Shift+Tab 和所见即所得一样（工单 markdown-paper 第 3 刀）。逐段那个框照旧
+createSourceKeys(editorEl, () => (markdownOpen() === "write" && !mdPage?.shown() ? `${pageKey()}\u0000${textSeat}` : null));
 // ── 在 Markdown 原文里写公式（v4.0.7，工单 markdown-epoch 第 6 刀）：光标落在公式里，候选条那一带就画出它；离开就收。正文框一点不动。小窗里不画。──
 mathPreview = createSourcePreview({
   root: $("mathPreview"), editor: editorEl,
@@ -3133,4 +3136,4 @@ window.addEventListener("unhandledrejection", (event) => {
 void boot();
 
 // 供 boot smoke / 调试台探针（非 API）
-(window as unknown as { __xhw?: unknown }).__xhw = { gateTune, focusWriting, encDict, rimeEncDict, encContainer: ENC_CONTAINER, exportSheet: exportSheetFlow, importDropped: importDroppedFiles, gate, cloudOnline, newProject: newProjectFlow, liftDraft: liftDraftToBook, looksEncrypted: (b: Blob | Uint8Array) => appEncryption.looksEncryptedContainer(b), version: APP_VERSION, fontReady, setExportFont, exportFontPref, editorFontPref, setPartCover, partCoverOf, setExportEmbed, exportEmbedPref, editor, drawer, project, reference: refHost, sidebar: edgeSidebar, setSidebar, sidebarOpen, openAny, copyPage: copyCurrentPage, exportLongImage: renderLongImageFiles, exportPdf: renderPdfFile, exportTxt: renderTxtFile, renderPageKin, openLocalBook: openLocalHome, exportBranchFlow, store: requireStore, hasVerifier, parseDocName, choice: openChoiceSheet, confirm: openConfirmSheet, asr, models: MODELS, factoryReset, changePassword: changePasswordFlow, verifyDocPassword, forgetFilePassword, deleteFolder, snapshotFolders, ime, setImeEnabled, voiceBackspace: deleteBeforeCaret, lockNow: lockCryptoNow, isUnlocked, remember: { until: rememberedUntil, forget: forgetRemembered }, smartSave, idle, resumeSync, setPassword: setCurrentPassword, newDraft: openNewDraft, setVoiceMode: (on: boolean) => { voiceMode = on; renderMicVisibility(); }, recoverEditorFocus, followCaret, pip: () => pip, shieldDocument, formula: { enable: (on: boolean) => mdPage?.enableFormula(on), desk: () => mdPage?.formula() ?? null } };
+(window as unknown as { __xhw?: unknown }).__xhw = { gateTune, focusWriting, encDict, rimeEncDict, encContainer: ENC_CONTAINER, exportSheet: exportSheetFlow, importDropped: importDroppedFiles, gate, cloudOnline, newProject: newProjectFlow, liftDraft: liftDraftToBook, looksEncrypted: (b: Blob | Uint8Array) => appEncryption.looksEncryptedContainer(b), version: APP_VERSION, fontReady, setExportFont, exportFontPref, editorFontPref, setPartCover, partCoverOf, setExportEmbed, exportEmbedPref, editor, drawer, project, reference: refHost, sidebar: edgeSidebar, setSidebar, sidebarOpen, openAny, copyPage: copyCurrentPage, exportLongImage: renderLongImageFiles, exportPdf: renderPdfFile, exportTxt: renderTxtFile, renderPageKin, openLocalBook: openLocalHome, exportBranchFlow, store: requireStore, hasVerifier, parseDocName, choice: openChoiceSheet, confirm: openConfirmSheet, asr, models: MODELS, factoryReset, changePassword: changePasswordFlow, verifyDocPassword, forgetFilePassword, deleteFolder, snapshotFolders, ime, setImeEnabled, voiceBackspace: deleteBeforeCaret, lockNow: lockCryptoNow, isUnlocked, remember: { until: rememberedUntil, forget: forgetRemembered }, smartSave, idle, resumeSync, setPassword: setCurrentPassword, newDraft: openNewDraft, pressKey: (key: string) => input.press(key), setVoiceMode: (on: boolean) => { voiceMode = on; renderMicVisibility(); }, recoverEditorFocus, followCaret, pip: () => pip, shieldDocument, formula: { enable: (on: boolean) => mdPage?.enableFormula(on), desk: () => mdPage?.formula() ?? null } };

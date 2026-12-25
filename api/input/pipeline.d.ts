@@ -22,7 +22,7 @@ export interface InputPipeline {
     target(): Field | null;
     /** 只看不动（画候选用）：焦点所在的框。 */
     focused(): Field | null;
-    /** 按一个键（KeyboardEvent.key 词汇："a" / "Backspace" / "Enter" / " " / "ArrowLeft"）：先问输入法，它不要就做默认动作。 */
+    /** 按一个键（KeyboardEvent.key 词汇："a" / "Backspace" / "Enter" / " " / "ArrowLeft" / "Tab" = 缩进；退一级 = "Shift+Tab"）：先问输入法，它不要就做默认动作。 */
     press(key: string): Promise<void>;
     /** 原样落字（符号层 / 大写字母）：组字中先把首选上屏，再落字；不经输入法。 */
     literal(text: string): Promise<void>;

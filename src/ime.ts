@@ -577,6 +577,7 @@ export class NaturalCodeIME {
     if (k === "Escape") { event.preventDefault(); this.temp = null; return { type: "clear" }; }
     if (k === " ") { event.preventDefault(); return this.takeTemp(" "); }
     if (k === "Enter") { event.preventDefault(); return this.takeTemp(""); }
+    if (k === "Tab") { event.preventDefault(); return { type: "composing" }; }
     const p = this.punctOverride(k, false);
     if (p != null) { event.preventDefault(); return this.takeTemp(p); }
     if (isRoutedPunct(event)) {   // 中文标点照旧（RIME 出全角）：先把原样那段收掉，再落标点
@@ -629,6 +630,7 @@ export class NaturalCodeIME {
     // 回车 = 原样上屏、不换行（v2.3.33，user「和ios对齐」：iOS 回车键此时是「确认」，微软拼音 / 搜狗 / macOS 同；再按一次才换行）。
     //   以前是「上首选 + 换行」，而且走空格那条路——拼不成字的尾巴在时既不换行也没上完。中文态里打一个英文词：打完回车即可，不用切中英。
     if (event.key === "Enter") { event.preventDefault(); return await this.backend.commitRaw(); }
+    if (event.key === "Tab") { event.preventDefault(); return { type: "composing" }; }   // 组着字不缩进、不把焦点让出去：先选完或者取消
     if (event.key === "PageDown" || event.key === "]" || event.key === "=") { event.preventDefault(); return await this.backend.changePage(false); }
     if (event.key === "PageUp" || event.key === "[" || event.key === "-") { event.preventDefault(); return await this.backend.changePage(true); }
     return { type: "passthrough" };

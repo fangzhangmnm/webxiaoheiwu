@@ -36,7 +36,7 @@ export interface InputPipeline {
   target(): Field | null;
   /** 只看不动（画候选用）：焦点所在的框。 */
   focused(): Field | null;
-  /** 按一个键（KeyboardEvent.key 词汇："a" / "Backspace" / "Enter" / " " / "ArrowLeft"）：先问输入法，它不要就做默认动作。 */
+  /** 按一个键（KeyboardEvent.key 词汇："a" / "Backspace" / "Enter" / " " / "ArrowLeft" / "Tab" = 缩进；退一级 = "Shift+Tab"）：先问输入法，它不要就做默认动作。 */
   press(key: string): Promise<void>;
   /** 原样落字（符号层 / 大写字母）：组字中先把首选上屏，再落字；不经输入法。 */
   literal(text: string): Promise<void>;
@@ -221,6 +221,8 @@ export function createInputPipeline(d: PipelineDeps): InputPipeline {
   function defaultAction(f: Field, key: string): void {
     if (key === "Backspace") f.backspace();
     else if (key === "Enter") f.enter();
+    else if (key === "Tab") f.indent();
+    else if (key === "Shift+Tab") f.outdent();
     else if (key === "ArrowLeft") f.move(-1);
     else if (key === "ArrowRight") f.move(1);
     else if ([...key].length === 1) f.insert(key);
@@ -230,7 +232,7 @@ export function createInputPipeline(d: PipelineDeps): InputPipeline {
     let done: Promise<void> = Promise.resolve();
     return enqueue(async (f) => {
       if (usesIme(f)) {
-        const fake = new KeyboardEvent("keydown", { key, cancelable: true });
+        const back = key === "Shift+Tab", fake = new KeyboardEvent("keydown", { key: back ? "Tab" : key, shiftKey: back, cancelable: true });
         const pending = ime.onKeydown(fake);
         if (fake.defaultPrevented) { done = queueApply(f, await pending); return; }
       }

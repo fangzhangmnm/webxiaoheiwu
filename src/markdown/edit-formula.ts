@@ -5,7 +5,7 @@
 //   · 开着时稿纸的选区停在公式右边，焦点在公式的编辑面里。
 //   · 撤销只有稿纸那一条：每次改字带着前后两个状态（turned），撤的时候照着画回去；公式已经关了就只改字。
 //   · 开关 enable 缺省关：关着时光标走进公式照旧露 LaTeX，一条旧的行为都不变。开着时接不了手的公式（读不准、KaTeX 画不出、在表格或者链接里）也照旧露 LaTeX。
-import { EditorSelection, EditorState, Prec, RangeSet, RangeValue, StateEffect, StateField, type Extension } from "@codemirror/state";
+import { Annotation, EditorSelection, EditorState, Prec, RangeSet, RangeValue, StateEffect, StateField, type Extension } from "@codemirror/state";
 import { EditorView, type KeyBinding, type ViewUpdate } from "@codemirror/view";
 import { invertedEffects, isolateHistory, redo, undo } from "@codemirror/commands";
 import { diffEdit } from "../adv/paragraphs.ts";
@@ -75,6 +75,8 @@ const sit = StateEffect.define<Sat | null>();
 /** 这一次改动是在公式里改的。 */
 const turned = StateEffect.define<Turn>({ map: (t, changes) => ({ ...t, from: changes.mapPos(t.from, -1) }) });
 /** 这一条露原文（起点）。画的人是 edit.ts。 */
+/** 这一下补出了一行空白，人还没在上面打字：那一行的开头（indent.ts 的 blank）；null = 没有。 */
+export const carried = Annotation.define<number | null>();
 export const bareAt = StateEffect.define<number>();
 /** 改了正文，但不是人在手写公式（走进公式之前先删掉夹着的空行）。 */
 const swept = StateEffect.define<null>();
@@ -285,7 +287,7 @@ export function createFormulaDesk(doc: Document, d: DeskDeps): {
     if (next < 1 || next > doc.lines) {
       if (way !== "leave") return false;
       const edit = newline(doc.toString(), right, right);   // 公式在稿子最后：回车接着写下一行
-      view.dispatch({ changes: edit, selection: { anchor: edit.from + edit.insert.length }, effects: sit.of(null), scrollIntoView: true, userEvent: "input" });
+      view.dispatch({ changes: { from: edit.from, to: edit.to, insert: edit.insert }, selection: { anchor: edit.from + edit.insert.length }, effects: sit.of(null), annotations: carried.of(edit.blank), scrollIntoView: true, userEvent: "input" });
       return true;
     }
     if (vertical) { to(back ? line.from : line.to, goal); d.strike(way === "up" ? "ArrowUp" : "ArrowDown"); return true; }
@@ -324,6 +326,7 @@ export function createFormulaDesk(doc: Document, d: DeskDeps): {
       insert,
       backspace: () => hit("Backspace"),
       enter: () => hit("Enter"),
+      indent: () => undefined, outdent: () => undefined,   // 公式里没有缩进
       move: (dir) => hit(dir < 0 ? "ArrowLeft" : "ArrowRight"),
       composed: () => undefined,
     };

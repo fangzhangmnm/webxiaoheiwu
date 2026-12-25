@@ -13,9 +13,9 @@ import { diffEdit } from "../adv/paragraphs.ts";
 import type { Field } from "../input/field.ts";
 import { EDITABLE_ATTRS } from "../no-browser-assist.ts";
 import { compile, type Compiled, type Range, type Span } from "./compile.ts";
-import { bareAt, createFormulaDesk, fromDesk, type FormulaDesk } from "./edit-formula.ts";
+import { bareAt, carried, createFormulaDesk, fromDesk, type FormulaDesk } from "./edit-formula.ts";
 import { createMathPreview, type MathPreview } from "./math-preview.ts";
-import { newline } from "./indent.ts";
+import { backspace, indent, leftBehind, newline, outdent, withLeftBehind, type KeyEdit } from "./indent.ts";
 import { textStart as startOf } from "./lead.ts";
 import { Rows, decorate, geometry, hasMath, type FinishedPage, type Layout, type Places, type Reveal, type Seat, type Tools, type ViewDeps } from "./view.ts";
 
@@ -144,12 +144,37 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
 
   // ── 键 ──
 
-  const enter = (v: EditorView): boolean => {
+  /** 程序补出来、人还没打字的那一行空白的开头。那一行动过、撤销过就不算了。 */
+  const blankLine = StateField.define<number | null>({
+    create: () => null,
+    update: (at, tr) => {
+      const made = tr.annotation(carried);
+      if (made !== undefined) return made;
+      if (at === null || !tr.docChanged) return at;
+      if (tr.isUserEvent("undo") || tr.isUserEvent("redo")) return null;
+      const next = tr.changes.mapPos(at, 1), line = tr.newDoc.lineAt(next);
+      return line.from === next && line.text === tr.startState.doc.lineAt(at).text ? next : null;
+    },
+  });
+  /** 人离开那行空白、在别处改字了：同一步里删掉它。组着字的时候不动别的行，等下一次；带着位置的改动（公式）也等下一次。 */
+  const tidy = EditorState.transactionFilter.of((tr) => {
+    const at = tr.startState.field(blankLine);
+    if (at === null || !tr.docChanged || composing || tr.effects.length || tr.annotation(external) || tr.annotation(carried) !== undefined || tr.isUserEvent("undo") || tr.isUserEvent("redo")) return tr;
+    let from = Infinity, to = 0, end = 0;
+    tr.changes.iterChangedRanges((fromA, toA, _fromB, toB) => { from = Math.min(from, fromA); to = toA; end = toB; });
+    const gone = leftBehind(tr.startState.doc.toString(), at, { from, to, insert: tr.newDoc.sliceString(from, end) });
+    return gone ? [tr, { changes: { from: tr.changes.mapPos(gone.from, 1), to: tr.changes.mapPos(gone.to, -1) }, sequential: true }] : tr;
+  });
+  /** 回车、退格、Tab、Shift+Tab：规则在 indent.ts，每按一次是撤销的一步。它说不归它 = otherwise。 */
+  const keyed = (key: (source: string, from: number, to: number) => KeyEdit | null, otherwise: (v: EditorView) => boolean = () => true) => (v: EditorView): boolean => {
     if (v.state.readOnly) return true;
-    const { from, to } = v.state.selection.main, edit = newline(v.state.doc.toString(), from, to);
-    v.dispatch({ changes: edit, selection: { anchor: edit.from + edit.insert.length }, scrollIntoView: true, userEvent: "input" });
+    const { main } = v.state.selection, source = v.state.doc.toString(), edit = key(source, main.from, main.to);
+    if (!edit) return otherwise(v);
+    const { from, to, insert, start, end, blank } = withLeftBehind(source, v.state.field(blankLine), edit);
+    v.dispatch({ changes: { from, to, insert }, selection: main.head < main.anchor ? { anchor: end, head: start } : { anchor: start, head: end }, annotations: [carried.of(blank), isolateHistory.of("full")], scrollIntoView: true, userEvent: "input" });
     return true;
   };
+  const enter = keyed(newline), erase = keyed(backspace, deleteCharBackwardStrict);
   const go = (v: EditorView, main: SelectionRange, head: number, extend: boolean): true => { v.dispatch({ selection: EditorSelection.single(extend ? main.anchor : head, head), scrollIntoView: true, userEvent: "select" }); return true; };
   /** 上下走：收起来的公式块、表格，CodeMirror 会整个跨过去；这里停进去，它就露出原文。 */
   const vertical = (forward: boolean, extend: boolean) => (v: EditorView): boolean => {
@@ -171,7 +196,8 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
   const keys: KeyBinding[] = [
     ...desk.keys,
     { key: "Enter", run: enter, shift: enter },
-    { key: "Backspace", run: deleteCharBackwardStrict, shift: deleteCharBackwardStrict },   // 缺省那个会把行首的空格几个一删
+    { key: "Backspace", run: erase, shift: erase },
+    { key: "Tab", run: keyed(indent), shift: keyed(outdent) },
     { key: "ArrowUp", run: vertical(false, false), shift: vertical(false, true) },
     { key: "ArrowDown", run: vertical(true, false), shift: vertical(true, true) },
     { key: "Home", run: home(false), shift: home(true) },
@@ -224,8 +250,8 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
   // ── 输入管线那一面 ──
 
   let quiet = false;   // 点进来不叫出系统的软键盘
-  /** 软键盘上的退格、回车、左右 = 按了实体键：走同一份键位。 */
-  const strike = (key: string): void => { runScopeHandlers(view, new KeyboardEvent("keydown", { key, cancelable: true }), "editor"); };
+  /** 软键盘上的退格、回车、缩进、左右 = 按了实体键：走同一份键位。 */
+  const strike = (key: string, shiftKey = false): void => { runScopeHandlers(view, new KeyboardEvent("keydown", { key, shiftKey, cancelable: true }), "editor"); };
   const range = (): [number, number] => { const { from, to } = view.state.selection.main; return [from, to]; };
   const replace = (from: number, to: number, insert: string): void => {
     if (view.state.readOnly) return;
@@ -307,7 +333,7 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
   const extensions = (): Extension => [
     EditorState.lineSeparator.of("\n"),   // 编译只认 \n；CodeMirror 缺省还认 \r，两边的位置会对不上
     readOnly.of(EditorState.readOnly.of(frozen)),
-    history(), keymap.of(keys), EditorView.lineWrapping, drawing,
+    history(), keymap.of(keys), EditorView.lineWrapping, drawing, blankLine, tidy,
     EditorView.contentAttributes.of(() => ({ ...EDITABLE_ATTRS, "aria-label": hooks.label, ...(quiet ? { inputmode: "none" } : {}) })),
     EditorView.clipboardInputFilter.of((text) => text.replace(/\r\n?/g, "\n")),
     EditorView.scrollHandler.of(() => { follow(); return true; }),
@@ -345,6 +371,8 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
       insert: (text) => replace(...range(), text),
       backspace: () => strike("Backspace"),
       enter: () => strike("Enter"),
+      indent: () => strike("Tab"),
+      outdent: () => strike("Tab", true),
       move: (dir) => strike(dir < 0 ? "ArrowLeft" : "ArrowRight"),
       composed: composedText,
     },
