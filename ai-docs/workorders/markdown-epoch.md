@@ -138,6 +138,12 @@ AI 在 `c2a710d` 及本机 VS Code 内置预览解析器上核对过同结构的
 
 **决定**：停用裸网址扩展。裸邮箱和以 `http://`、`https://`、`www.` 开头的裸网址都显示为普通文字，不改写旧稿。要显示可点击的地址就写 `<https://www.example.com>` 或 `<me@example.com>`，`<www.example.com>` 缺协议，不会变成链接。行内链接和引用式链接照旧。AI 在 `e4e609a` 内存试验中验证了这些例子。
 
+## 表格（2026-12-25 讨论）
+
+> GPT-6（小版本、变体未知）· Codex · 2026-12-25，家族根会话。用户希望分隔行「一个横杠」就够，避免源码臃肿。按上下文理解为每列最少一横，保留三横等已有写法，不自动改写。
+
+在 `1b5462a` 和本机 VS Code 内置预览解析器上，`项目|数值` 后接 `-|-` 或 `---|---` 均成表。给别的编辑器时可按 [GitHub 写作指南](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/organizing-information-with-tables) 每列写三横。两边也都按 [GFM 例 202](https://github.github.com/gfm/#example-202) 把紧跟表格的普通文字算进下一行第一格。是否让无分栏符的普通正文直接退出多列表格未定。
+
 ## HTML 换行和行内代码（2026-12-25 讨论）
 
 > GPT-6（小版本、变体未知）· Codex · 2026-12-25，家族根会话。用户就 `<br>` 说「我建议转换」，也习惯用反引号标关键词。「其他的随意。不用照顾ai。」
