@@ -225,7 +225,7 @@
 - 加密稿开着时词库只进内存那一套（`src/ime.ts`）不看编辑面，照旧。
 - 验收：`node tools/kb-audit.mjs`；真 RIME 的无头探针；小窗的有头探针先问 user。
 
-**做了（2026-12-25，Claude Code，v4.0.11）**：所见即所得里能用内置输入法、软键盘、语音、打字时规整标点、按住说话。`src/input/field.ts` 改成接口 `Field`，输入管线（`pipeline.ts`）和软键盘（`dock.ts`）只认它：文本框、输入框一份实现，编辑面一份（`src/markdown/edit.ts`，由 `view-host.ts` 登记）。以后再有别的编辑面，写一份 `Field` 登记上就有这几样。小窗照旧是逐段，逐段照旧是原文；从所见即所得里开小窗、收回来，各项输入照常。
+**做了（2026-12-25，Claude Code，v4.0.11，提交 0ad6b88）**：所见即所得里能用内置输入法、软键盘、语音、打字时规整标点、按住说话。`src/input/field.ts` 改成接口 `Field`，输入管线（`pipeline.ts`）和软键盘（`dock.ts`）只认它：文本框、输入框一份实现，编辑面一份（`src/markdown/edit.ts`，由 `view-host.ts` 登记）。以后再有别的编辑面，写一份 `Field` 登记上就有这几样。小窗照旧是逐段，逐段照旧是原文；从所见即所得里开小窗、收回来，各项输入照常。
 - 测试。升版本号之前的同一份源码上跑过：`npm run check` 673；smoke；`tools/kb-audit.mjs`；`e2e:no-assist`；探针 `md-input`（新，真 RIME）、`md-wysiwyg`、`md-preview`、`md-locked`；`e2e:sync -- --changed` 96 个场景 660 项，第一轮红一项（「离线时真打了字的 txt → 网通后推上去了」），单跑三次和整轮重跑都绿，那几次计时里见到这台机器的墙上钟往回拨。升到 v4.0.11、重新构建之后：`npm run check` 673、smoke、探针 `md-input`（104 项）又跑了一遍，都绿。没测的：iPad（本机没有 WebKit）、Quest 和安卓真机、真的麦克风和识别（探针只替掉这两样，后面的插入是真的）、真的小窗（用同源弹窗顶替，没开有头的浏览器）。
 - 施工定的（user 没说过）：
   - 关掉了 CodeMirror 在安卓 Chrome 上缺省用的 EditContext（`EditorView.EDIT_CONTEXT = false`）：用它的时候，组字和不带按键的落字不经过页面事件，规整标点和内置输入法都看不见。
