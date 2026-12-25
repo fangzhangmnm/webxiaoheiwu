@@ -66,7 +66,7 @@
 
 验收触屏点按与键鼠各走一遍相同动作，核对输出和光标。试两指交叠、按住修饰键再打、拖出取消、换面后松手，不能掉字、重字或乱序。不开上下滑也能写全验收题。别让公式快捷键抢中文组字、语音或应用快捷键。
 
-**做了（2026-12-24，Claude Code，v4.0.8，提交 71917dc、f5ee9a7）**：`src/formula/keys.ts`（键位表、实体键盘的映射、修饰键的规则，纯函数）、`src/formula/keyboard.ts`（画键、认手指、接实体键盘）、`styles.css` 末尾「公式键盘」一节。app 里还没有地方用它。跑过：`npm run check` 621 全绿（这一刀 16 条）、smoke 全过，都在 f5ee9a7 上；探针 `node probe/formula-keyboard/formula-keyboard.mjs [截图目录]` 75 / 75，在 71917dc 上。没跑 `kb-audit`、`ui-audit`、`e2e:sync`（没碰原来的键盘、界面和落盘）。
+**做了（2026-12-24，Claude Code，v4.0.8，提交 71917dc、f5ee9a7）**：`src/formula/keys.ts`（键位表、实体键盘的映射、修饰键的规则，纯函数）、`src/formula/keyboard.ts`（画键、认手指、接实体键盘）、`styles.css` 末尾「公式键盘」一节。app 里还没有地方用它。跑过：`npm run check` 621 全绿（这一刀 17 条）、smoke 全过，都在 f5ee9a7 上；探针 `node probe/formula-keyboard/formula-keyboard.mjs [截图目录]` 75 / 75，在 71917dc 上。没跑 `kb-audit`、`ui-audit`、`e2e:sync`（没碰原来的键盘、界面和落盘）。
 - 验收题：手指、鼠标、实体键盘各写一遍，输出和光标一样，手指和鼠标走的是同一串动作，没用上下滑。两指交叠、按住修饰键、拖出、换面后松手、没抬手就收键盘，都没有掉字、重字、乱序。
 - 键盘高：手机竖 324、手机横 226、iPad mini 竖 398、横 354、桌面 292。
 - 没测到：iOS 的原生手势（探针只有 Chromium）；真 RIME 组字，只拿合成的组字按键核过会放行。
