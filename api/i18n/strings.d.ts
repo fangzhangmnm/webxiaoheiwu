@@ -605,12 +605,12 @@ export declare const S: {
         readonly en: "Grid";
     };
     readonly "ui.reading.rowAlign": {
-        readonly zh: "Markdown 成品上下对行";
+        readonly zh: "排好版的 Markdown 上下对行";
         readonly en: "Keep formatted Markdown on the lines";
     };
     readonly "ui.reading.rowAlignHint": {
-        readonly zh: "锁着的 Markdown 页里，标题、公式、表格、图都占整数行，字始终落在稿纸的线上。关掉 = 各按自己的高度排，更紧一点，画着线时线会从字中间过去。跟账号走。";
-        readonly en: "On a locked Markdown page, headings, formulas, tables and pictures take whole rows, so the text always sits on the paper’s lines. Off: everything keeps its own height and the page is a little tighter; if the paper has lines, they will cut through the text. Follows your account.";
+        readonly zh: "Markdown 页排好版的时候（锁着的成品、所见即所得），标题、公式、表格、图都占整数行，字始终落在稿纸的线上。关掉 = 各按自己的高度排，更紧一点，画着线时线会从字中间过去。跟账号走。";
+        readonly en: "When a Markdown page is shown formatted (locked, or in live preview), headings, formulas, tables and pictures take whole rows, so the text always sits on the paper’s lines. Off: everything keeps its own height and the page is a little tighter; if the paper has lines, they will cut through the text. Follows your account.";
     };
     readonly "ui.reading.wordCount": {
         readonly zh: "字数统计";
@@ -659,6 +659,30 @@ export declare const S: {
     readonly "md.imageBroken": {
         readonly zh: "这张图打不开：{src}";
         readonly en: "Cannot open this image: {src}";
+    };
+    readonly "md.imageDraft": {
+        readonly zh: "单篇稿没有放图的地方，这张图显示不了：{src}";
+        readonly en: "A single draft has nowhere to keep images: {src}";
+    };
+    readonly "md.wysiwyg": {
+        readonly zh: "所见即所得";
+        readonly en: "Live preview";
+    };
+    readonly "md.editAria": {
+        readonly zh: "正文（所见即所得）";
+        readonly en: "Text (live preview)";
+    };
+    readonly "md.wysiwygIme": {
+        readonly zh: "这里先用系统输入法：内置的还没接进来";
+        readonly en: "Use the system input method here: the built-in one is not connected yet";
+    };
+    readonly "md.wysiwygNoPixel": {
+        readonly zh: "像素字体照原文显示。换成别的字体才有所见即所得";
+        readonly en: "Pixel fonts show the source. Switch to another font for live preview";
+    };
+    readonly "md.wysiwygNoAdv": {
+        readonly zh: "逐段里照原文写。回到整页才有所见即所得";
+        readonly en: "Paragraph mode shows the source. Go back to the full page for live preview";
     };
     readonly "md.viewFailed": {
         readonly zh: "Markdown 的排版没取到，先照原文显示";
