@@ -46,6 +46,12 @@ export interface EditingPage extends FinishedPage {
         bottom: number;
         below: number | null;
     } | null;
+    /** 光标在代码块里（围栏那两行不算）：围栏上写的语言，这种语言的全部代码连在一起，光标在它里面的第几个字。same = 两个名字是不是同一种语言。不在 = null。 */
+    code(same: (a: string, b: string) => boolean): {
+        lang: string;
+        text: string;
+        at: number;
+    } | null;
 }
 /** 把一页开成能写的，画进 host。read = 现在的字和选区（等公式引擎的那一下里还可能在变，所以装上去的那一刻才读）。等的时候用不着了（stale）返回 null。 */
 export declare function openEditing(host: HTMLElement, read: () => {

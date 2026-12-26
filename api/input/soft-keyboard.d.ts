@@ -1,3 +1,4 @@
+import { type Language } from "../code/languages.ts";
 export type KeyboardMode = "zh" | "en";
 export type KeyboardForm = "phone" | "tablet";
 export interface SoftKeyboardDeps {
@@ -22,6 +23,8 @@ export interface SoftKeyboardDeps {
         backspace: string;
         shift: string;
         hide: string;
+        tab: string;
+        tabBack: string;
         mic?: string;
         confirm?: string;
     };
@@ -36,6 +39,10 @@ export interface SoftKeyboard {
     setForm(form: KeyboardForm): void;
     /** 这个方案把哪些标点当字母用（微软双拼的 `;`）：字母层多给一个键。 */
     setExtraLetters(keys: string[]): void;
+    /** 底排摆 ⇤ ⇥（平板才有）。 */
+    setTab(on: boolean): void;
+    /** 光标在这种语言的代码块里：换成写代码的键面（平板才有）。null = 平常的。 */
+    setCode(lang: Language | null): void;
     /** 回到字母层、放开上档（换了文本框 / 收起键盘时）。 */
     reset(): void;
     /** 话筒键的样子：absent = 这台设备 / 这一页没有语音（空格吃掉那格）；其余照纸面话筒钮的 data-state。 */

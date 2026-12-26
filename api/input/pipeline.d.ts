@@ -26,6 +26,8 @@ export interface InputPipeline {
     press(key: string): Promise<void>;
     /** 原样落字（符号层 / 大写字母）：组字中先把首选上屏，再落字；不经输入法。 */
     literal(text: string): Promise<void>;
+    /** 排在前面的键都落好之后，在框上做一件别的改动（代码里点的候选要看那时候光标前面是什么）。 */
+    edit(op: (f: Field) => void): Promise<void>;
     /** 点第 index 个候选（当前页，0 起）；index < 0 = 首选上屏。 */
     pick(index: number): Promise<void>;
     /** 候选翻页。 */

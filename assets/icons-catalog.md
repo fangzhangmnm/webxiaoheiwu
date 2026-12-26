@@ -1,6 +1,6 @@
 # 本 app 的图标
 
-59 icons · 提取自家族图标库 `../20260708 SVG Icons/icons.svg` · 由 `extract-icons.py` 生成，别手改。
+63 icons · 提取自家族图标库 `../../../../20260708 SVG Icons/icons.svg` · 由 `extract-icons.py` 生成，别手改。
 
 用法：把 sprite 整段内联到 `<body>` 顶部，然后按 id 引用；
 ⚠ sprite 根自带的隐藏样式（1×1 + `opacity:0`）别换成 `display:none`——
@@ -12,7 +12,7 @@
 <svg width="24" height="24"><use href="#move-to-file"/></svg>
 ```
 
-> 👁 **待过目**（AI 自画、未经人类审阅，`data-review="pending"`）：`book`、`bookshelf`、`wysiwyg`、`forward`、`chevron-left`、`chevron-right`、`one-to-one`、`mini-window`、`microphone`、`backspace`、`key-shift`、`key-enter`、`dialog-box`
+> 👁 **待过目**（AI 自画、未经人类审阅，`data-review="pending"`）：`book`、`bookshelf`、`wysiwyg`、`forward`、`chevron-left`、`chevron-right`、`one-to-one`、`mini-window`、`microphone`、`backspace`、`key-shift`、`key-enter`、`dialog-box`、`key-tab`、`key-tab-back`、`key-up`、`key-down`
 > 见库 `index.html` 的「待过目」栏；过目后进库/打回归库 session。
 
 
@@ -114,3 +114,7 @@
 | `keyboard` | 键盘:圆点加大收紧+空格上移不压框(与 shortcut 不同语义) |
 | `archive-box` | 归档箱:顶盖条 + 箱体 + 中间把手横线(与 collection 同形, 均出自 lucide:archive) |
 | `dialog-box` 👁待过目 | 逐段:对话气泡(圆角框 + 左下尾巴) + 两行字 + 右下实心 ▼(galgame「点一下看下一句」) = 一次只露一段、写完一段接下一段；与 mini-window(小一圈的窗口 + 标题栏)分工【WebXiaoHeiWu ☰ 侧栏顶行「逐段」入口（Alt+T，v3.0.3 起；替掉 stopgap「框」）；2026-10-26 Claude Opus 5.5 自画未过目（渲过亮 / 暗底 16 / 24 / 60 px）】 |
+| `key-tab` 👁待过目 | Tab 键 ⇥:向右的箭头顶到一道竖线；和 key-tab-back 成对【WebXiaoHeiWu 软键盘底排的 Tab】 |
+| `key-tab-back` 👁待过目 | Shift+Tab 键 ⇤:key-tab 的水平镜像【WebXiaoHeiWu 软键盘底排的 Shift+Tab】 |
+| `key-up` 👁待过目 | 上方向键 ˄:裸 chevron，和 chevron-left / chevron-right 同一粗细；chevron-up 带竿、是「上移」，不是这个【WebXiaoHeiWu 写代码的键面底排，光标往上一行】 |
+| `key-down` 👁待过目 | 下方向键 ˅:key-up 的竖直镜像；chevron-down 带竿、是「下移」和「收起键盘」，不是这个【WebXiaoHeiWu 写代码的键面底排，光标往下一行】 |

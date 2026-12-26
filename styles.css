@@ -1932,6 +1932,20 @@ body.ime-docked .gallery-full { bottom: var(--dock-h, 0px); }
 /* 半角记号键（v4.0.18）：和字母键一个颜色，它落字。手机一条 325px 要放下五个记号和四个工具：字小一号、挨紧 */
 .ime-tool.mark { flex: 1 1 0; max-width: 54.5px; padding: 0; background: var(--key-bg); color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 20px; touch-action: none; }
 .ime-dock:has(.ime-keys[data-form="phone"]) .ime-tools { gap: 3px; padding: 0 3px; }
+/* 写代码的键面（v4.0.19，平板）：候选那一行左半 = 六个不动的词，右半 = 候选，和字母键一样高；符号、数字两排等宽字 */
+.ime-code { flex: 1 1 0; min-width: 0; height: var(--strip-cand-h); display: flex; align-items: center; gap: 8px; }
+.ime-code[hidden] { display: none; }
+.ime-words, .ime-guess { display: flex; align-items: center; gap: 6px; height: 100%; }
+.ime-words { flex: none; }
+.ime-words:empty { display: none; }
+.ime-guess { flex: 1 1 0; min-width: 0; padding-left: 8px; border-left: 1px solid color-mix(in srgb, var(--line-strong) 60%, transparent); overflow-x: auto; scrollbar-width: none; touch-action: pan-x; overscroll-behavior: contain; }
+.ime-guess::-webkit-scrollbar { display: none; }
+.ime-words:empty + .ime-guess { border-left: 0; }
+.ime-word { flex: none; min-width: 48px; height: calc(var(--strip-cand-h) - 6px); padding: 0 9px; border: 0; border-radius: 8px; background: var(--key-bg); color: var(--ink); box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 28%, transparent); font: 18px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; cursor: pointer; }
+.ime-words .ime-word { touch-action: none; }
+.ime-word.guess { background: transparent; box-shadow: none; }
+.ime-word:active { background: var(--key-pressed); }
+.ime-key.code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .ime-dock:has(.ime-keys[data-form="phone"]) .ime-tool:not(.mark) { flex: none; padding: 0 3px; font-size: 12px; }
 /* 正在改公式：字母键和候选条让开，换上公式键面 */
 .ime-dock.formula > .ime-strip, .ime-dock.formula > .ime-keys { display: none; }

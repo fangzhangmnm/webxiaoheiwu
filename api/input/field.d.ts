@@ -22,11 +22,15 @@ export interface Field {
     outdent(): void;
     /** 左右挪一个字；有选区 → 收到选区那一头。 */
     move(dir: -1 | 1): void;
+    /** 上下挪一行（= 实体键的 ↑ ↓）；没有上下行可言的框：什么都不做。 */
+    line(dir: -1 | 1): void;
     /** 系统输入法刚上屏了 text（compositionend 当场叫）：等这几个字读得到了，叫 then，给出它在哪。光标前面不是它 = 不叫。 */
     composed(text: string, then: (from: number, to: number) => void): void;
 }
 /** 登记一个不是文本框的编辑面。元素没了自己就没了，不用注销。 */
 export declare function registerField(field: Field): void;
+/** 上一行 / 下一行的同一个位置；那一行短 = 行尾，没有那一行 = 稿子的头 / 尾。 */
+export declare function lineAway(text: string, at: number, dir: -1 | 1): number;
 /** x（事件的 target、activeElement）在哪个能打字的地方里；不在 = null。编辑面里点到的是里头的小块，所以往外找。 */
 export declare function fieldAt(x: unknown): Field | null;
 /** 这个 keydown 是不是本模块自己发的（软键盘的回车在单行框里 = 合成一次 Enter 让框自己的处理器去提交）。输入管线据此不再路由它。 */

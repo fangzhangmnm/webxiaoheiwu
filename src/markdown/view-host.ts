@@ -66,6 +66,8 @@ export interface MarkdownDisplay {
   focus(options?: FocusOptions): void;
   /** 编辑面里光标那一行（视口坐标）；below = 底下那块公式预览的下沿。没在显示编辑面 = null。 */
   caretRow(): ReturnType<EditingPage["caretRow"]>;
+  /** 编辑面里光标在哪种语言的代码里（edit.ts 的 code）。没在显示编辑面、不在代码里 = null。 */
+  code: EditingPage["code"];
 }
 
 type Up = { edit: false; page: FinishedPage } | { edit: true; page: EditingPage };
@@ -259,5 +261,6 @@ export function createMarkdownDisplay(d: MarkdownDisplayDeps): MarkdownDisplay {
     enableFormula: (on) => { formulaOn = on; live()?.formula.enable(on); },
     focus: (options) => { live()?.select(caretNow()); up?.page.focus(options); },
     caretRow: () => live()?.caretRow() ?? null,
+    code: (same) => live()?.code(same) ?? null,
   };
 }

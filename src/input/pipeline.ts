@@ -40,6 +40,8 @@ export interface InputPipeline {
   press(key: string): Promise<void>;
   /** 原样落字（符号层 / 大写字母）：组字中先把首选上屏，再落字；不经输入法。 */
   literal(text: string): Promise<void>;
+  /** 排在前面的键都落好之后，在框上做一件别的改动（代码里点的候选要看那时候光标前面是什么）。 */
+  edit(op: (f: Field) => void): Promise<void>;
   /** 点第 index 个候选（当前页，0 起）；index < 0 = 首选上屏。 */
   pick(index: number): Promise<void>;
   /** 候选翻页。 */
@@ -227,6 +229,8 @@ export function createInputPipeline(d: PipelineDeps): InputPipeline {
     else if (key === "Shift+Tab") f.outdent();
     else if (key === "ArrowLeft") f.move(-1);
     else if (key === "ArrowRight") f.move(1);
+    else if (key === "ArrowUp") f.line(-1);
+    else if (key === "ArrowDown") f.line(1);
     else if ([...key].length === 1) f.insert(key);
   }
   // 返回的 promise = 这个键连同它的改字都做完（键盘道本身不等它：下一个键照常进输入法）
@@ -247,6 +251,10 @@ export function createInputPipeline(d: PipelineDeps): InputPipeline {
       if (usesIme(f) && ime.isComposing()) void queueApply(f, await ime.commitFirst());
       done = queueText(f, () => f.insert(text));
     }).then(() => done);
+  }
+  function edit(op: (f: Field) => void): Promise<void> {
+    let done: Promise<void> = Promise.resolve();
+    return enqueue((f) => { done = queueText(f, () => op(f)); }).then(() => done);
   }
   function pick(index: number): Promise<void> {
     let done: Promise<void> = Promise.resolve();
@@ -284,6 +292,6 @@ export function createInputPipeline(d: PipelineDeps): InputPipeline {
   bind(window);
   window.addEventListener("pagehide", drainText);
   document.addEventListener("visibilitychange", drainText);
-  const api = { target, focused, press, literal, pick, page, toggleMode, routeHardwareKey, settled: () => chain.then(drainText), flushText: drainText, attachWindow: bind, /** CapsLock 是语音键时开：实体键盘单字母折回小写（见 routeHardwareKey）。 */ foldCapsLock: false, autoTidy: true };
+  const api = { target, focused, press, literal, edit, pick, page, toggleMode, routeHardwareKey, settled: () => chain.then(drainText), flushText: drainText, attachWindow: bind, /** CapsLock 是语音键时开：实体键盘单字母折回小写（见 routeHardwareKey）。 */ foldCapsLock: false, autoTidy: true };
   return api;
 }

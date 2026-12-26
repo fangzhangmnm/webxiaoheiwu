@@ -9,6 +9,7 @@ await buildBundle();
 const server = await startServer(), w = await createWorld(), J = JSON.stringify;
 const part = (name) => !ONLY || name.startsWith(ONLY);
 const MARKS = "-,*,>,#,`", RICH = `${MARKS},indent,outdent,formula,formulaBlock`, SOURCE = `${MARKS},indent,outdent`;
+const PAD = `${MARKS},formula,formulaBlock`;   // 平板：Tab、Shift+Tab 在键盘最下一排（工单 keyboard 第 12 刀），条上不重复
 const TOUCH = { hasTouch: true, isMobile: true, deviceScaleFactor: 2, permissions: ["clipboard-read", "clipboard-write"] };
 
 async function start(tag, text, { face = "new", kind = "md", ...opts } = {}) {
@@ -53,7 +54,7 @@ const word = async (D, pinyin) => { await abc(D, ...pinyin); await until(D, (s) 
 try {
   if (part("触")) for (const [tag, width, height] of [["phone", 390, 844], ["tablet", 744, 1133]]) {
     const T = await start(tag, "", { width, height, context: TOUCH }); T.touch = true; let s = await until(T, (x) => x.abc);
-    check(`${tag}：候选条空着：五个记号、四个工具`, s.abc && s.tools === RICH, J(s)); const h0 = s.dockH; await shot(T, `${tag}-tools`);
+    check(`${tag}：候选条空着：五个记号；手机四个工具，平板两个（缩进在底排）`, s.abc && s.tools === (tag === "phone" ? RICH : PAD), J(s)); const h0 = s.dockH; await shot(T, `${tag}-tools`);
     await abc(T, "s"); s = await until(T, (x) => x.cands > 0); check(`${tag}：一打拼音，工具让给候选，条不变高`, s.cands > 0 && s.tools === "" && s.dockH === h0, J(s)); await abc(T, "h", "e"); await until(T, (x) => x.buffer.replace(/ /g, "") === "she"); await hit(T, ...(await spot(T, "#imeDock .cand"))); s = await until(T, (x) => x.value.length > 0 && x.tools !== ""); check(`${tag}：选完字，工具回来`, /^[一-鿿]+$/.test(s.value) && s.tools !== "", J(s)); const zh = s.value;
     await tool(T, "formula"); s = await look(T); check(`${tag}：点「公式」：换成公式键面，展开着，稿子没变`, inside(s) && s.open && s.value === zh, J(s)); await shot(T, `${tag}-formula-empty`);
     await fk(T, "上档", "J", "下标", "m", "退出一层", "上标", "a"); s = await look(T); check(`${tag}：按出 J_m^a`, s.value === `${zh}$J_m^a$` && inside(s), J(s)); await shot(T, `${tag}-formula`);
@@ -83,8 +84,8 @@ try {
 
   if (part("记")) for (const [tag, width, height] of [["375", 375, 667], ["390", 390, 844], ["ipad", 744, 1133]]) {
     const T = await start(`marks-${tag}`, "", { width, height, context: TOUCH }); T.touch = true; let s = await until(T, (x) => x.abc);
-    const box = await T.eval(() => { const strip = document.querySelector("#imeDock .ime-tools"), r = strip.getBoundingClientRect(), b = [...strip.querySelectorAll(".ime-tool")].map((n) => { const q = n.getBoundingClientRect(); return [n.textContent, Math.round(q.width), n.scrollWidth <= n.clientWidth + 1, q.left >= r.left - 0.5 && q.right <= r.right + 0.5]; }); return b; });
-    check(`${tag}：九个键都放得下，记号键不窄于 28`, box.every(([, , fits, inside]) => fits && inside) && box.slice(0, 5).every(([, w]) => w >= 28), J(box)); await shot(T, `marks-${tag}`);
+    const box = await T.eval(() => { const strip = document.querySelector("#imeDock .ime-tools"), r = strip.getBoundingClientRect(), b = [...strip.querySelectorAll(".ime-tool")].filter((n) => n.getClientRects().length).map((n) => { const q = n.getBoundingClientRect(); return [n.textContent, Math.round(q.width), n.scrollWidth <= n.clientWidth + 1, q.left >= r.left - 0.5 && q.right <= r.right + 0.5]; }); return b; });
+    check(`${tag}：键都放得下（平板没有缩进、退一级），记号键不窄于 28`, box.length === (tag === "ipad" ? 7 : 9) && box.every(([, , fits, inside]) => fits && inside) && box.slice(0, 5).every(([, w]) => w >= 28), J(box)); await shot(T, `marks-${tag}`);
     await tool(T, "#"); await tool(T, "#"); await abc(T, "空格"); await word(T, "biaoti"); s = await look(T); check(`${tag}：中文状态里打 ## 标题：半角，一直没切英文`, /^## [一-鿿]+$/.test(s.value) && !s.ascii && s.focus === "rich", J(s.value)); await abc(T, "换行 / 确定");
     const above = (await look(T)).value; await tool(T, "-"); s = await look(T); check(`${tag}：点一下 - 只落一个 -，空格自己打`, s.value === `${above}-`, J(s.value)); await abc(T, "空格"); await word(T, "xiang"); await tool(T, "*"); await tool(T, "*"); s = await look(T); check(`${tag}：点两下 * 落两个，不补另一半`, /- [一-鿿]+\*\*$/.test(s.value), J(s.value)); await word(T, "zhong"); await tool(T, "*"); await tool(T, "*"); s = await look(T); check(`${tag}：粗体成对`, /- [一-鿿]+\*\*[一-鿿]+\*\*$/.test(s.value), J(s.value));
     await abc(T, "换行 / 确定"); s = await look(T); check(`${tag}：回车不续记号`, s.value.endsWith("**\n"), J(s.value)); await tool(T, ">"); await abc(T, "空格"); await tool(T, "`"); s = await look(T); check(`${tag}：> 和反引号`, s.value.endsWith("\n> `"), J(s.value));

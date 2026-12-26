@@ -2048,6 +2048,14 @@ export declare const S: {
         readonly zh: "这个位置插不了公式";
         readonly en: "A formula cannot be inserted here";
     };
+    readonly "kb.tab": {
+        readonly zh: "Tab（缩进）";
+        readonly en: "Tab (indent)";
+    };
+    readonly "kb.tabBack": {
+        readonly zh: "Shift+Tab（退一级）";
+        readonly en: "Shift+Tab (outdent)";
+    };
     readonly "kb.mark.dash": {
         readonly zh: "减号";
         readonly en: "Hyphen";

@@ -1,3 +1,4 @@
+import type { Language } from "../code/languages.ts";
 import type { NaturalCodeIME } from "../ime.ts";
 import type { InputPipeline } from "./pipeline.ts";
 import { createSoftKeyboard, type SoftKeyboardDeps } from "./soft-keyboard.ts";
@@ -26,6 +27,12 @@ export interface ImeDockDeps {
     /** 候选条空着的时候摆哪几个记号键、哪几个正文工具；一个都不摆 = 空的（wxhw 原版就是空的）。 */
     tools(): readonly (Mark | DockTool)[];
     onTool(tool: DockTool): void;
+    /** 光标在代码块里：哪种语言，这种语言的全部代码，光标在里面第几个字。不在、或者不该换键面 = null。平板才换（手机后做）。 */
+    code(): {
+        lang: Language;
+        text: string;
+        at: number;
+    } | null;
     /** 软键盘现在该不该露（设置 + 设备 + 有没有见过实体键盘，app 说了算）。 */
     keyboardWanted(): boolean;
     /** 用户按了「收起键盘」。 */

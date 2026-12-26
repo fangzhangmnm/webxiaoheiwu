@@ -59,5 +59,7 @@ export interface MarkdownDisplay {
     focus(options?: FocusOptions): void;
     /** 编辑面里光标那一行（视口坐标）；below = 底下那块公式预览的下沿。没在显示编辑面 = null。 */
     caretRow(): ReturnType<EditingPage["caretRow"]>;
+    /** 编辑面里光标在哪种语言的代码里（edit.ts 的 code）。没在显示编辑面、不在代码里 = null。 */
+    code: EditingPage["code"];
 }
 export declare function createMarkdownDisplay(d: MarkdownDisplayDeps): MarkdownDisplay;

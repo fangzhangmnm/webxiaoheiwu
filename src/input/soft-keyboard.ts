@@ -21,6 +21,11 @@
 //     · 中文符号层按 user 自己的小说统计的频率排（tmp/migration 三本、排除 AI 页与 Journal，每千汉字：，51 。40 “”各18 ？6.4 ！2.5 ——1.3 ……1.2 ：2.0 、1.0 ‘’各0.6 （）0.4 ～0.4 《》0.2 ·0.1），全角。
 //     · 引号四格跟设置的引号风格：curly = “ ” ‘ ’、corner = 「 」 『 』；另一套整组在 #+= 层第一排，同样四个挨着。
 //     · 在符号层点了数字以外的字 → 自动回字母层（数字常连打，不回）。
+//   写代码（v4.0.19，2026-12-25 Claude Code，会话 wxhw-kb5；工单 keyboard 第 12 刀，ai-docs/20261225-code-keyboard-design.md）：
+//     · 平板在代码块里（setCode）：字母层上面多两排，符号在上、数字在下挨着字母（仓主「数字应该在符号下面，这个比较符合人类常识」）；底排换成 中英 ⇤ ⇥ 空格 ← → ↑ ↓ 收起，不再有 123。
+//     · 平板的 Markdown 页（setTab）：底排左边的 123 换成 ⇤ ⇥，和代码块里同一个位置，右边的 123 留着。Tab 只是 Tab（onKey "Tab" / "Shift+Tab"），缩进几格归编辑面。
+//     · 方向键按住连走。
+import { DIGITS, POINTS, type Cell, type Language } from "../code/languages.ts";
 import { iconHtml } from "../ui/icon.ts";
 
 export type KeyboardMode = "zh" | "en";
@@ -36,7 +41,7 @@ export interface SoftKeyboardDeps {
   /** 引号风格（设置项；缺省 curly）：符号层第一层放哪对引号。 */
   quoteStyle?(): "curly" | "corner";
   /** 键帽上的字（界面语言）。 */
-  labels: { space: string; symbols: string; letters: string; more: string; zh: string; en: string; enter: string; backspace: string; shift: string; hide: string; mic?: string; confirm?: string };
+  labels: { space: string; symbols: string; letters: string; more: string; zh: string; en: string; enter: string; backspace: string; shift: string; hide: string; tab: string; tabBack: string; mic?: string; confirm?: string };
 }
 export interface SoftKeyboard {
   el: HTMLElement;
@@ -48,6 +53,10 @@ export interface SoftKeyboard {
   setForm(form: KeyboardForm): void;
   /** 这个方案把哪些标点当字母用（微软双拼的 `;`）：字母层多给一个键。 */
   setExtraLetters(keys: string[]): void;
+  /** 底排摆 ⇤ ⇥（平板才有）。 */
+  setTab(on: boolean): void;
+  /** 光标在这种语言的代码块里：换成写代码的键面（平板才有）。null = 平常的。 */
+  setCode(lang: Language | null): void;
   /** 回到字母层、放开上档（换了文本框 / 收起键盘时）。 */
   reset(): void;
   /** 话筒键的样子：absent = 这台设备 / 这一页没有语音（空格吃掉那格）；其余照纸面话筒钮的 data-state。 */
@@ -96,6 +105,7 @@ export function createSoftKeyboard(d: SoftKeyboardDeps): SoftKeyboard {
   let shift: "off" | "once" | "lock" = "off", lastShiftTap = 0;
   let extra: string[] = [];
   let mic: MicKeyState = "absent", composing = false;
+  let tab = false, code: Language | null = null;
   let keys: K[] = [];   // 当前画在屏上的键（下标 = data-i）
 
   const effMode = (): KeyboardMode => (masked ? "en" : mode);
@@ -116,7 +126,12 @@ export function createSoftKeyboard(d: SoftKeyboardDeps): SoftKeyboard {
     // 最下一排（各层同一排）。iPad 实测（mini 竖屏，格 = 键宽 + 缝）：地球 1.05 / .?123 1.05 / 空格 6 / .?123 1.55 / 收起 余下 ≈ 1.35——
     //   ← → 各 0.75 从空格右端切（空格 4.5）。iPhone 实测：123 1.25 / 地球 1.25 / 话筒 1 / 空格 4 / 回车 余下 ≈ 2.3——各层同一排（v2.3.31 照原样）；没有语音时空格吃掉话筒那格。
     const arrows: K[] = [{ act: "key", v: "ArrowLeft", icon: "chevron-left", cls: "fn", slot: 0.75 }, { act: "key", v: "ArrowRight", icon: "chevron-right", cls: "fn", slot: 0.75 }];
-    const bottom: K[] = tablet ? [s(modeKey, 1.05), s(sym, 1.05), s(space, 4.5), ...arrows, s(sym, 1.55), fill(hide)]
+    const tabs: K[] = [{ act: "key", v: "Shift+Tab", icon: "key-tab-back", cls: "fn", slot: 1, aria: d.labels.tabBack }, { act: "key", v: "Tab", icon: "key-tab", cls: "fn", slot: 1, aria: d.labels.tab }];
+    const upDown: K[] = [{ act: "key", v: "ArrowUp", icon: "key-up", cls: "fn", slot: 0.75 }, { act: "key", v: "ArrowDown", icon: "key-down", cls: "fn", slot: 0.75 }];
+    const coding = tablet && code && layer === "letters" ? code : null;
+    const bottom: K[] = coding ? [s(modeKey, 1.05), ...tabs, s(space, 3.6), ...arrows, ...upDown, fill(hide)]
+      : tablet && tab ? [s(modeKey, 1.05), ...tabs, s(space, 3.55), ...arrows, s(sym, 1.55), fill(hide)]
+      : tablet ? [s(modeKey, 1.05), s(sym, 1.05), s(space, 4.5), ...arrows, s(sym, 1.55), fill(hide)]
       : mic === "absent" ? [s(sym, 1.25), s(modeKey, 1.25), s(space, 5), fill(enter)]
       : [s(sym, 1.25), s(modeKey, 1.25), s(micKey, 1), s(space, 4), fill(enter)];
     if (layer === "letters") {
@@ -128,7 +143,9 @@ export function createSoftKeyboard(d: SoftKeyboardDeps): SoftKeyboard {
       const one = (k: K): K => s(k, 1);
       const punct = (v: string, alt: string): K => ({ act: "literal", v, alt, slot: 1, aria: v });
       const row2 = r2.map(one); if (!extra.length) row2[0] = { ...row2[0]!, lead: 0.5 };
-      return [[...r1.map(one), fill(bksp)], [...row2, fill(enter)], [one(sh), ...r3.map(one), zh ? punct("，", "！") : punct(",", "!"), zh ? punct("。", "？") : punct(".", "?"), fill(sh)], bottom];
+      const cell = ([v, alt]: Cell, i: number): K => ({ act: "literal", v, ...(alt ? { alt } : {}), slot: 1, ...(i === 10 ? { fill: true } : {}), cls: "code", aria: v });
+      const points = coding ? POINTS.map(([v, alt]) => punct(v, alt)) : zh ? [punct("，", "！"), punct("。", "？")] : [punct(",", "!"), punct(".", "?")];
+      return [...(coding ? [coding.symbols.map(cell), DIGITS.map(cell)] : []), [...r1.map(one), fill(bksp)], [...row2, fill(enter)], [one(sh), ...r3.map(one), ...points, fill(sh)], bottom];
     }
     const corner = d.quoteStyle?.() === "corner";
     const table = tablet ? (layer === "sym1" ? (zh ? TAB1_ZH(corner) : TAB1_EN) : zh ? TAB2_ZH(corner) : TAB2_EN)
@@ -159,7 +176,7 @@ export function createSoftKeyboard(d: SoftKeyboardDeps): SoftKeyboard {
       html.push(`</div>`);
     }
     el.innerHTML = html.join("");
-    el.dataset.form = form; el.dataset.layer = layer;
+    el.dataset.form = form; el.dataset.layer = layer; el.toggleAttribute("data-code", !!code && form === "tablet" && layer === "letters");
   }
   const esc = (x: string): string => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 
@@ -185,7 +202,7 @@ export function createSoftKeyboard(d: SoftKeyboardDeps): SoftKeyboard {
   }
 
   // ── 手指 ──
-  const pending = new Map<number, { i: number; node: HTMLElement }>();   // pointerId → 按着还没抬的键
+  const pending = new Map<number, { i: number; node: HTMLElement; repeated?: boolean }>();   // pointerId → 按着还没抬的键；repeated = 按住连走过，抬手不再算一下
   let repeatTimer: ReturnType<typeof setTimeout> | null = null;
   const stopRepeat = (): void => { if (repeatTimer) { clearTimeout(repeatTimer); repeatTimer = null; } };
   /** 按在哪个键上。落在缝里、排头排尾空着的半格里，算离得最近的那个键（先认排，再认左右）；键盘外面 = null。 */
@@ -205,20 +222,24 @@ export function createSoftKeyboard(d: SoftKeyboardDeps): SoftKeyboard {
     pending.delete(id); p.node.classList.remove("pressed");
     try { el.releasePointerCapture(id); } catch { /* 已经放了 */ }
     const k = keys[p.i];
-    if (commit && k && !(k.act === "key" && k.v === "Backspace")) fire(k);   // 退格在按下时已经删过
+    if (commit && k && !p.repeated && !(k.act === "key" && k.v === "Backspace")) fire(k);   // 退格在按下时已经删过
     if (!pending.size && renderDue) render();
   };
   const settle = (): void => { stopRepeat(); for (const id of [...pending.keys()]) release(id, true); };
   el.addEventListener("pointerdown", (e: PointerEvent) => {
-    const node = keyAt(e.target, e.clientX, e.clientY); if (!node) return;
+    if (!keyAt(e.target, e.clientX, e.clientY)) return;
     e.preventDefault();
     settle();   // 前一根手指还按着的键先算数
+    // 再找这一下按的是哪个键：上面那一步可能重画了键盘（上档只管一个字），先找好的键已经不在屏上，抬手就落空——打得快时大写后面那个字母会丢（v4.0.19 查出来的）
+    const node = keyAt(document.elementFromPoint(e.clientX, e.clientY), e.clientX, e.clientY); if (!node) return;
     const i = Number(node.dataset.i), k = keys[i]; if (!k) return;
     pending.set(e.pointerId, { i, node }); node.classList.add("pressed");
     try { el.setPointerCapture(e.pointerId); } catch { /* 合成事件 / 老浏览器：没有捕获也能用，只是滑出键盘再抬手收不到 */ }
-    if (k.act === "key" && k.v === "Backspace") {
-      d.onKey("Backspace"); stopRepeat();
-      const tick = (): void => { d.onKey("Backspace"); repeatTimer = setTimeout(tick, 70); };
+    if (k.act === "key" && (k.v === "Backspace" || k.v.startsWith("Arrow"))) {
+      const back = k.v === "Backspace", held = pending.get(e.pointerId)!;
+      if (back) d.onKey(k.v);
+      stopRepeat();
+      const tick = (): void => { held.repeated = true; d.onKey(k.v); repeatTimer = setTimeout(tick, 70); };
       repeatTimer = setTimeout(tick, 420);
     }
   });
@@ -245,6 +266,8 @@ export function createSoftKeyboard(d: SoftKeyboardDeps): SoftKeyboard {
     reset() { stopRepeat(); pending.clear(); if (layer !== "letters" || shift !== "off" || renderDue) { layer = "letters"; shift = "off"; render(); } },
     refresh() { invalidate(); },
     settle,
+    setTab(on) { if (tab !== on) { tab = on; if (form === "tablet") invalidate(); } },
+    setCode(lang) { if (code !== lang) { code = lang; if (form === "tablet") invalidate(); } },
     setComposing(on) { if (composing !== on) { composing = on; invalidate(); } },
     setMic(m) { if (mic !== m) { const relayout = (mic === "absent") !== (m === "absent"); mic = m; if (relayout || form === "phone") invalidate(); } },
   };

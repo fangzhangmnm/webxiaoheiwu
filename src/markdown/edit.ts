@@ -52,6 +52,8 @@ export interface EditingPage extends FinishedPage {
   renew(layout: Layout): void;
   /** 光标那一行的上下沿（视口坐标）；公式预览露着时 below = 它的下沿。 */
   caretRow(): { top: number; bottom: number; below: number | null } | null;
+  /** 光标在代码块里（围栏那两行不算）：围栏上写的语言，这种语言的全部代码连在一起，光标在它里面的第几个字。same = 两个名字是不是同一种语言。不在 = null。 */
+  code(same: (a: string, b: string) => boolean): { lang: string; text: string; at: number } | null;
 }
 
 /** 组字上屏之后等这么久再换样子：CodeMirror 自己要用 50 ms 收尾。 */
@@ -377,6 +379,7 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
       indent: () => strike("Tab"),
       outdent: () => strike("Tab", true),
       move: (dir) => strike(dir < 0 ? "ArrowLeft" : "ArrowRight"),
+      line: (dir) => strike(dir < 0 ? "ArrowUp" : "ArrowDown"),
       composed: composedText,
     },
     formula: desk.desk,
@@ -396,6 +399,13 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
       const old = rows;
       layout = next; rows = next.rows ? new Rows(next, next.rows) : null; tools = { ...tools, rows };
       host.classList.toggle("md-rows", !!rows); rows?.attach(view); refresh(); old?.destroy(); view.requestMeasure();
+    },
+    code: (same) => {
+      const { head } = view.state.selection.main, { lines } = compiledNow(view.state), here = lines.find((l) => head >= l.from && head <= l.to)?.role;
+      if (here?.type !== "code" || here.part !== "body") return null;
+      let text = "", at = 0;
+      for (const l of lines) if (l.role.type === "code" && l.role.part === "body" && same(l.role.lang, here.lang)) { if (head >= l.from && head <= l.to) at = text.length + head - l.from; text += view.state.sliceDoc(l.from, l.to) + "\n"; }
+      return { lang: here.lang, text, at };
     },
     caretRow: () => {
       const bar = desk.field()?.caretRect();

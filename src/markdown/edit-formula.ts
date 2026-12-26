@@ -330,6 +330,7 @@ export function createFormulaDesk(doc: Document, d: DeskDeps): {
       enter: () => hit("Enter"),
       indent: () => undefined, outdent: () => undefined,   // 公式里没有缩进
       move: (dir) => hit(dir < 0 ? "ArrowLeft" : "ArrowRight"),
+      line: (dir) => hit(dir < 0 ? "ArrowUp" : "ArrowDown"),
       composed: () => undefined,
     };
   }

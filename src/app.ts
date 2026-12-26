@@ -66,6 +66,7 @@ import { replaceRange } from "./text-edit.ts";
 import { createInputPipeline } from "./input/pipeline.ts";
 import { createImeDock, MARKS, type DockTool, type Mark } from "./input/dock.ts";
 import { createFormulaPanel } from "./input/formula-panel.ts";
+import { languageOf, type Language } from "./code/languages.ts";
 import { loadKatex } from "./markdown/packages.ts";
 import type { MicKeyState } from "./input/soft-keyboard.ts";
 import { fieldAt, type Field } from "./input/field.ts";
@@ -2092,6 +2093,13 @@ function dockTools(): readonly (Mark | DockTool)[] {
   if (!f || !isBody(f) || !canEditNow()) return [];
   return mdPage?.editing() ? [...MARKS, "indent", "outdent", "formula", "formulaBlock"] : [...MARKS, "indent", "outdent"];
 }
+const sameLanguage = (a: string, b: string): boolean => languageOf(a) === languageOf(b);
+/** 光标在代码块里：换写代码的键面。所见即所得的 Markdown 页才有；照原文写的页还没接。 */
+function codeNow(): { lang: Language; text: string; at: number } | null {
+  const f = formulaKeyboardOn() && markdownOpen() === "write" && canEditNow() ? input.focused() : null;
+  const code = f && f === mdPage?.field() ? mdPage.code(sameLanguage) : null;
+  return code && { ...code, lang: languageOf(code.lang) };
+}
 /** 在光标处插一条公式，光标进去。手上还没处理完的键先做完；拼音没选完就不插，也不替人选。 */
 async function insertFormula(display: boolean): Promise<void> {
   if (!formulaKeyboardOn() || !mdPage?.editing() || mdPage.formula()?.state()) return;
@@ -2104,10 +2112,10 @@ async function insertFormula(display: boolean): Promise<void> {
 }
 const imeDock = createImeDock({
   ime, pipeline: input, dock: $("imeDock"), floating: $("candidateBar"),
-  labels: { space: t("kb.space"), symbols: t("kb.symbols"), letters: t("kb.letters"), more: t("kb.more"), zh: t("ime.modeZh"), en: t("ime.modeEn"), enter: t("kb.enter"), backspace: t("ui.voiceBackspace"), shift: t("kb.shift"), hide: t("kb.hide"), mic: t("voice.mic"), confirm: t("kb.confirm"), prevPage: t("kb.prevPage"), nextPage: t("kb.nextPage"), toggleMode: t("ime.clickToToggle"),
+  labels: { space: t("kb.space"), symbols: t("kb.symbols"), letters: t("kb.letters"), more: t("kb.more"), zh: t("ime.modeZh"), en: t("ime.modeEn"), enter: t("kb.enter"), backspace: t("ui.voiceBackspace"), shift: t("kb.shift"), hide: t("kb.hide"), tab: t("kb.tab"), tabBack: t("kb.tabBack"), mic: t("voice.mic"), confirm: t("kb.confirm"), prevPage: t("kb.prevPage"), nextPage: t("kb.nextPage"), toggleMode: t("ime.clickToToggle"),
     formula: t("fk.tool.formula"), formulaBlock: t("fk.tool.block"), outdent: t("fk.tool.outdent"), indent: t("fk.tool.indent"),
     marks: { "-": t("kb.mark.dash"), "*": t("kb.mark.star"), ">": t("kb.mark.quote"), "#": t("kb.mark.hash"), "`": t("kb.mark.tick") } },
-  formulaKeys: () => formulaPanel.sync(), tools: dockTools,
+  formulaKeys: () => formulaPanel.sync(), tools: dockTools, code: codeNow,
   onTool: (tool) => { if (tool === "indent" || tool === "outdent") void input.press(tool === "indent" ? "Tab" : "Shift+Tab"); else void insertFormula(tool === "formulaBlock"); },
   keyboardWanted,
   onHideRequest: () => { kbHiddenBy = "user"; kbSummoned = false; },
@@ -2118,6 +2126,9 @@ const imeDock = createImeDock({
   },
 });
 imeDockReady = true;
+// 光标挪了（点别处、方向键、点了候选）：进没进代码块、正在打的词跟着变。一帧一次，只在所见即所得的页里
+let caretLook = 0;
+document.addEventListener("selectionchange", () => { if (!caretLook && imeDock.keyboardShown() && mdPage?.editing()) caretLook = requestAnimationFrame(() => { caretLook = 0; imeDock.render(); }); });
 // 触屏点文本框：按「收起」收掉的键盘回来（实体键盘让位的不回来，见 kbHiddenBy）
 onTap(document, (e) => e.pointerType !== "mouse" && kbHiddenBy === "user" && !!fieldAt(e.target), () => {   // 划动滚动不算「点」（v2.1.34）
   // 等这一下点完、光标落好了再露：键盘一露纸就滚去光标那一行，露早了这一点会落到别的行上（v4.0.11）。没有 click 来（长按、手势被系统拿走）就到点再露

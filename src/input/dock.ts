@@ -10,6 +10,8 @@
 //     pointerdown 当场上屏并立刻消失——手指还没抬，底下露出来的就是正文；iOS 的原生文字手势在抬手时才认「点了一下」，认的是那一刻手指底下的东西 → 光标被挪到屏幕底部那一行。
 //     无头 Chromium 复现不了 iOS 的原生手势（2026-09-29 探针：上屏位置正确），所以修法不靠复现、靠结构：点选一律在 click（整个触摸序列的最后一个事件）才算数；
 //     常驻的那块不消失；悬浮的那条晚一拍收。
+import type { Language } from "../code/languages.ts";
+import { complete, typing } from "../code/words.ts";
 import type { NaturalCodeIME } from "../ime.ts";
 import type { InputPipeline } from "./pipeline.ts";
 import { createSoftKeyboard, type SoftKeyboardDeps, type KeyboardForm } from "./soft-keyboard.ts";
@@ -18,6 +20,7 @@ import { iconHtml } from "../ui/icon.ts";
 const FLOAT_LINGER_MS = 350;   // 悬浮候选条被触屏点过之后多留这么久（空着）：等手指抬起、原生手势判完
 const HIDE_DELAY_MS = 120;     // 焦点离开文本框后晚这么久才收键盘：点按钮那一下别让版面在手指底下跳
 
+const GUESSES = 12;   // 代码里的候选最多给几个（一眼看得到三四个，多的横着划）
 const DOCK_PAGE_SIZE = 40, FLOAT_PAGE_SIZE = 5;   // 悬浮条（实体键盘）5 个：数字选词盲打够用、眼睛不用扫（user 2026-09-30「硬键盘候选还是只有五个吧，方便盲打」；此前 9）
 export type DockTool = "formula" | "formulaBlock" | "outdent" | "indent";
 /** Markdown 的记号：半角，键帽写什么就落什么，一下一个字。中文状态也是它——符号层里那几个是全角的，当不了记号。 */
@@ -39,6 +42,8 @@ export interface ImeDockDeps {
   /** 候选条空着的时候摆哪几个记号键、哪几个正文工具；一个都不摆 = 空的（wxhw 原版就是空的）。 */
   tools(): readonly (Mark | DockTool)[];
   onTool(tool: DockTool): void;
+  /** 光标在代码块里：哪种语言，这种语言的全部代码，光标在里面第几个字。不在、或者不该换键面 = null。平板才换（手机后做）。 */
+  code(): { lang: Language; text: string; at: number } | null;
   /** 软键盘现在该不该露（设置 + 设备 + 有没有见过实体键盘，app 说了算）。 */
   keyboardWanted(): boolean;
   /** 用户按了「收起键盘」。 */
@@ -72,7 +77,7 @@ export function createImeDock(d: ImeDockDeps): ImeDock {
   // v2.1.33：拼音以小字回到候选条（user 2026-09-30「拼音还是用比较小的字体显示一下吧」）——贴在条的左上角一行 11px，不占候选的宽度
   // v2.3.31：手机的「收起」回到候选条右端（user 2026-10-04「手机侧可以也学苹果放在候选栏的旁边」，iPhone 截图里候选条右端那枚 ⌄ + 一道竖线）；
   //   平板的「收起」在键盘最右下（iPad），条上这枚藏着。翻的是 v2.1.24 的「吃掉了候选词需要的宝贵的横向空间」——user 自己提的。
-  d.dock.innerHTML = `<div class="ime-strip"><div class="ime-preedit ime-preedit-small" aria-hidden="true"></div><div class="ime-cands" role="listbox"></div><div class="ime-tools" role="toolbar" hidden>${MARKS.map((m) => `<button type="button" class="ime-tool mark" data-tool="${esc(m)}" aria-label="${esc(d.labels.marks[m])}">${esc(m)}</button>`).join("")}${TOOLS.map((id) => `<button type="button" class="ime-tool" data-tool="${id}">${esc(d.labels[id])}</button>`).join("")}</div><button type="button" class="ime-strip-hide" aria-label="${esc(d.labels.hide)}" title="${esc(d.labels.hide)}">${iconHtml("chevron-down", { cls: "ico" })}</button></div>`;
+  d.dock.innerHTML = `<div class="ime-strip"><div class="ime-preedit ime-preedit-small" aria-hidden="true"></div><div class="ime-cands" role="listbox"></div><div class="ime-code" hidden><div class="ime-words" role="toolbar"></div><div class="ime-guess"></div></div><div class="ime-tools" role="toolbar" hidden>${MARKS.map((m) => `<button type="button" class="ime-tool mark" data-tool="${esc(m)}" aria-label="${esc(d.labels.marks[m])}">${esc(m)}</button>`).join("")}${TOOLS.map((id) => `<button type="button" class="ime-tool" data-tool="${id}">${esc(d.labels[id])}</button>`).join("")}</div><button type="button" class="ime-strip-hide" aria-label="${esc(d.labels.hide)}" title="${esc(d.labels.hide)}">${iconHtml("chevron-down", { cls: "ico" })}</button></div>`;
   d.dock.appendChild(keyboard.el);
   d.dock.setAttribute("data-ime-ui", ""); d.floating.setAttribute("data-ime-ui", "");   // 输入管线：在这两块上按手指不算「去点别处」（不提前落 app 道里的改字）
   const cands = d.dock.querySelector<HTMLElement>(".ime-cands")!, dPreedit = d.dock.querySelector<HTMLElement>(".ime-preedit")!;
@@ -82,6 +87,39 @@ export function createImeDock(d: ImeDockDeps): ImeDock {
   const mark = (m: Mark): void => { keyboard.settle(); void pipeline.literal(m); };
   tools.addEventListener("pointerdown", (e) => { const id = toolAt(e); if (isMark(id) && e.button === 0) mark(id); });
   tools.addEventListener("click", (e) => { const id = toolAt(e); if (!id) return; if (!isMark(id)) d.onTool(id as DockTool); else if (e.detail === 0) mark(id); });   // detail 0 = 读屏点的，没有 pointerdown
+  // 写代码（v4.0.19）：左半是六个位置不动的词，按下就落；右半没在打词时摆别的常用词，打了字母换成候选。候选只有点了才落，换掉正在打的那几个字母
+  const codeStrip = d.dock.querySelector<HTMLElement>(".ime-code")!, words = codeStrip.querySelector<HTMLElement>(".ime-words")!, guess = codeStrip.querySelector<HTMLElement>(".ime-guess")!;
+  const wordAt = (e: Event): string => (e.target as Element).closest<HTMLElement>(".ime-word")?.dataset.word ?? "";
+  const wordKey = (w: string, cls = ""): string => `<button type="button" class="ime-word${cls}" data-word="${esc(w)}">${esc(w.trimEnd())}</button>`;
+  const write = (w: string): void => { keyboard.settle(); void pipeline.literal(w); };
+  words.addEventListener("pointerdown", (e) => { const w = wordAt(e); if (w && e.button === 0) write(w); });
+  words.addEventListener("click", (e) => { const w = wordAt(e); if (w && e.detail === 0) write(w); });
+  guess.addEventListener("click", (e) => {   // 这半边能横着划，所以抬手才算
+    const w = wordAt(e); if (!w) return;
+    if (!(e.target as Element).closest(".guess")) { write(w); return; }
+    keyboard.settle();
+    void pipeline.edit((f) => {
+      const [s, end] = f.range(), before = f.slice(Math.max(0, s - 200), s), from = typing(before, before.length), typed = from === null ? "" : before.slice(from);
+      if (s === end && typed && w.toLowerCase().startsWith(typed.toLowerCase())) f.replace(s - typed.length, s, w);   // 这时候光标前面已经不是那几个字母了 = 候选过时了，不落
+    });
+  });
+  let lastWords: Language | null = null, lastGuess = "";
+  function renderCode(now: ReturnType<ImeDockDeps["code"]>): void {
+    if (!now) return;
+    const { lang, text, at } = now;
+    if (lang !== lastWords) { lastWords = lang; words.innerHTML = lang.words.map((w) => wordKey(w)).join(""); }
+    const html = typing(text, at) === null ? lang.idle.map((w) => wordKey(w)).join("") : complete(text, at, lang, GUESSES).map((w) => wordKey(w, " guess")).join("");
+    if (html !== lastGuess) { lastGuess = html; guess.innerHTML = html; guess.scrollLeft = 0; }
+  }
+  /** 进代码块是英文；出来恢复原样。人在里面按「中」照样打中文。拼音没选完、焦点不在框里的时候先不切，等下一次。 */
+  let wasAscii: boolean | null = null, wantAscii: boolean | null = null;
+  function codeMode(inside: boolean, s: ReturnType<NaturalCodeIME["getState"]>): void {
+    if (inside && wasAscii === null) { wasAscii = s.asciiMode; wantAscii = true; }
+    else if (!inside && wasAscii !== null && pipeline.focused()) { wantAscii = wasAscii; wasAscii = null; }
+    if (wantAscii === null || s.buffer || !pipeline.focused()) return;
+    const flip = wantAscii !== s.asciiMode; wantAscii = null;
+    if (flip) void pipeline.toggleMode();
+  }
   const stripHide = d.dock.querySelector<HTMLButtonElement>(".ime-strip-hide")!;
   stripHide.addEventListener("click", (e) => { e.preventDefault(); d.onHideRequest(); render(); });
   // PC 式悬浮条（v2.1.26）：左端一枚「中 / 英」芯片（原顶栏那一字搬来；user 2026-09-30「输入法也许可以收到悬浮框里面」），点 = 切中 / 英；右边拼音行 + 候选行。
@@ -140,16 +178,23 @@ export function createImeDock(d: ImeDockDeps): ImeDock {
     if (want) { if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; } setFace(face); setShown(true); }   // 要收的时候不换面：收掉之前这一小会儿还是原来那一块
     else if (shown && !hideTimer) hideTimer = setTimeout(() => { hideTimer = null; if (!wanted(ime.getState().enabled ? d.formulaKeys() : null)) setShown(false); renderFloating(); }, HIDE_DELAY_MS);
     const composing = s.enabled && !!s.buffer && !!field && !masked;
+    const tablet = form() === "tablet", code = shown && tablet && !formulaKeys && s.enabled && !masked ? d.code() : null;
+    codeMode(!!code, s);
     if (shown) {
+      const all = formulaKeys ? [] : d.tools(), tabs = tablet && all.includes("indent");   // 平板的 Tab 在底排，条上不重复
+      keyboard.setCode(code?.lang ?? null); keyboard.setTab(tabs);
       keyboard.setForm(form()); keyboard.setMasked(masked); keyboard.setMode(s.asciiMode ? "en" : "zh"); keyboard.setComposing(composing);
       stripHide.hidden = form() !== "phone";
       // 打字热路径（v2.3.31，user 2026-10-04「软键盘不应该被app卡」）：没变就不碰 DOM——render 每个键、每次焦点变化都会来；
       //   以前每次都重写 40 个候选 + 当场读 scrollWidth（逼一次排版）+ 读整块的高度，CPU ×4 量到摊到每个键 ≈ 14 ms。
       //   块的高度由 ResizeObserver 盯着（setShown / 字号档 / 换布局都会触发），这里不再每次读。
       const html = composing ? candHtml(s, false) : "";
-      const offer = composing || formulaKeys ? [] : d.tools();
+      const coding = !!code && !composing, offer = composing || coding ? [] : tabs ? all.filter((x) => x !== "indent" && x !== "outdent") : all;
+      if (coding) renderCode(code);
+      if (codeStrip.hidden !== !coding) codeStrip.hidden = !coding;
       for (const b of tools.children) { const off = !offer.includes((b as HTMLElement).dataset.tool as Mark | DockTool); if ((b as HTMLElement).hidden !== off) (b as HTMLElement).hidden = off; }
-      if (tools.hidden !== !offer.length) { tools.hidden = !offer.length; cands.hidden = !tools.hidden; }
+      if (tools.hidden !== !offer.length) tools.hidden = !offer.length;
+      if (cands.hidden !== (coding || !!offer.length)) cands.hidden = coding || !!offer.length;
       if (html !== lastCandHtml) { lastCandHtml = html; cands.innerHTML = html; }
       const pre = composing ? s.buffer : "";
       if (dPreedit.textContent !== pre) { dPreedit.textContent = pre; if (pre && !preeditRaf) preeditRaf = requestAnimationFrame(() => { preeditRaf = 0; dPreedit.scrollLeft = dPreedit.scrollWidth; }); }   // 拼音太长时看末尾：在下一帧里读（那一帧本来就要排版）

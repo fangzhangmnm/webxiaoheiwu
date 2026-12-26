@@ -547,6 +547,8 @@ export const S = {
   "fk.pasteUnread": { zh: "这段粘不进公式：读不成一条完整的 LaTeX", en: "Cannot paste this into the formula: it does not read as complete LaTeX" },
   "fk.composing": { zh: "先把正在打的拼音选完或取消，再进公式", en: "Finish or cancel the pinyin you are typing, then enter the formula" },
   "fk.cantInsert": { zh: "这个位置插不了公式", en: "A formula cannot be inserted here" },
+  "kb.tab":        { zh: "Tab（缩进）", en: "Tab (indent)" },
+  "kb.tabBack":    { zh: "Shift+Tab（退一级）", en: "Shift+Tab (outdent)" },
   "kb.mark.dash":  { zh: "减号", en: "Hyphen" },
   "kb.mark.star":  { zh: "星号", en: "Asterisk" },
   "kb.mark.quote": { zh: "大于号", en: "Greater-than" },

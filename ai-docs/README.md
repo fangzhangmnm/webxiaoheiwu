@@ -23,7 +23,7 @@
 | --- | --- | --- |
 | 稿纸读法和显示 | `src/markdown/` 下 `compile.ts` 调 `blocks.ts` 和 `dialect.ts`。宽度在 `lead.ts`，四个键的规则在 `indent.ts`，原文那边接在 `source-keys.ts`，切换在 `view-host.ts`，画在 `view.ts` 和 `edit.ts`。查 `test/markdown-{compile,view,indent}.test.mjs` 和 `probe/md-*` | [原 7–21](20261225-claude-md-archive.md#L7) |
 | 公式 | `src/formula/` 的 `edit.ts`、`field.ts`、`keys.ts`、`keyboard.ts` 分管动作、单条编辑、键位和键面。接稿纸看 `src/markdown/edit-formula.ts`、`math-source.ts`。查 `probe/formula-*`、`probe/md-formula/` | [原 8](20261225-claude-md-archive.md#L8) · [原 11–15](20261225-claude-md-archive.md#L11) |
-| 写代码的键 | `src/code/languages.ts` 是每种语言一份的数据，`keys.ts` 算落什么字。还没接进界面。查 `test/code-keys.test.mjs` | [写代码的键面](20261225-code-keyboard-design.md) |
+| 写代码的键 | `src/code/languages.ts` 是每种语言一份的数据，`words.ts` 找候选词。接在 `src/input/dock.ts`、`soft-keyboard.ts`。查 `test/code-words.test.mjs`、`probe/code-keys/` | [写代码的键面](20261225-code-keyboard-design.md) |
 | 按键、组字和候选 | `src/input/` 的 `field.ts`、`pipeline.ts`、`dock.ts`、`soft-keyboard.ts`。RIME 看 `src/ime.ts`，单行输入看 `src/ui/text-field.ts`。记得覆盖 Quest 和触屏 | [原 84–92](20261225-claude-md-archive.md#L84) · [原 99–110](20261225-claude-md-archive.md#L99) · [原 128–131](20261225-claude-md-archive.md#L128) |
 | 纸张、字形和液晶屏 | `src/ui/paper.ts` 量纸，`pixel-layout.ts` 算字宽与折行，`lcd.ts` 画，`styles.css` 管样式。查 `test/pixel-layout.test.mjs` | [纸面决定](20260929-paper-sheet-proposal.md) · [像素排版复盘](20261208-handoff-typesetting-engine-rewrite.md) · [原 22–30](20261225-claude-md-archive.md#L22) |
 | 逐段、小窗、参考窗 | `src/adv/`、`src/pip.ts`、`src/reference-host.ts`。逐段已取代打字机方案。参考窗用共享库，书内引用跟着页路径走 | [逐段](20261026-adv-dialog-box.md) · [小窗设计](20261024-mini-window-proposal.md) · [ADR-0016](adr/0016-references-directory-in-book-zip.md) · [原 67](20261225-claude-md-archive.md#L67) |

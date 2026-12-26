@@ -10,12 +10,6 @@ export interface KeyEdit extends Edit {
     end: number;
     blank: number | null;
 }
-export declare const STEP = 4;
-export declare const startOf: (source: string, at: number) => number;
-export declare const endOf: (source: string, at: number) => number;
-export declare const lead: (line: string) => string;
-export declare const isBlank: (line: string) => boolean;
-export declare function columns(text: string): number;
 /** 回车：换一行，照抄这一行开头的空白。光标停在空白中间：只抄光标左边的那些。不续记号。 */
 export declare function newline(source: string, from: number, to: number): KeyEdit;
 /** 退格：光标前面只有空白 → 退到上一个 4 的倍数。null = 不归这里，照常删一个字（或者选中的）。 */

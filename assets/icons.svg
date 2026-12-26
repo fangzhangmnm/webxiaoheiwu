@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none">
 <!--
-  59 icons extracted from the family icon library (../20260708 SVG Icons/icons.svg) by extract-icons.py — do not hand-edit; re-run the script instead.
+  63 icons extracted from the family icon library (../../../../20260708 SVG Icons/icons.svg) by extract-icons.py — do not hand-edit; re-run the script instead.
   Family SVG Icons — MITNC-1.0 (MIT + NO CLAUDE), Copyright (c) 2026 fangzhangmnm.
   Contains work derived from (per-icon provenance in data-src):
     Bootstrap Icons — MIT License, Copyright (c) 2019-2024 The Bootstrap Authors · https://github.com/twbs/icons
@@ -131,4 +131,12 @@
   <symbol id="archive-box" data-cat="ui" data-src="lucide:archive" data-note="归档箱:顶盖条 + 箱体 + 中间把手横线(与 collection 同形, 均出自 lucide:archive)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v4H3z"/> <path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/> <path d="M10 13h4"/></symbol>
   <!-- dialog-box — 逐段:对话气泡(圆角框 + 左下尾巴) + 两行字 + 右下实心 ▼(galgame「点一下看下一句」) = 一次只露一段、写完一段接下一段；与 mini-window(小一圈的窗口 + 标题栏)分工【WebXiaoHeiWu ☰ 侧栏顶行「逐段」入口（Alt+T，v3.0.3 起；替掉 stopgap「框」）；2026-10-26 Claude Opus 5.5 自画未过目（渲过亮 / 暗底 16 / 24 / 60 px）】 -->
   <symbol id="dialog-box" data-cat="ui" data-src="own" data-note="逐段:对话气泡(圆角框 + 左下尾巴) + 两行字 + 右下实心 ▼(galgame「点一下看下一句」) = 一次只露一段、写完一段接下一段；与 mini-window(小一圈的窗口 + 标题栏)分工【WebXiaoHeiWu ☰ 侧栏顶行「逐段」入口（Alt+T，v3.0.3 起；替掉 stopgap「框」）；2026-10-26 Claude Opus 5.5 自画未过目（渲过亮 / 暗底 16 / 24 / 60 px）】" data-review="pending" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5 H19 A2.5 2.5 0 0 1 21.5 7.5 V14.5 A2.5 2.5 0 0 1 19 17 H10.5 L6.5 20.5 V17 H5 A2.5 2.5 0 0 1 2.5 14.5 V7.5 A2.5 2.5 0 0 1 5 5 Z"/><path d="M6.5 9.3h9M6.5 12.7h5.5"/><path d="M15.4 12.1h3.4l-1.7 2.1z" fill="currentColor" stroke-width="1.1"/></symbol>
+  <!-- key-tab — Tab 键 ⇥:向右的箭头顶到一道竖线；和 key-tab-back 成对【WebXiaoHeiWu 软键盘底排的 Tab】 -->
+  <symbol id="key-tab" data-cat="ui" data-src="own" data-note="Tab 键 ⇥:向右的箭头顶到一道竖线；和 key-tab-back 成对【WebXiaoHeiWu 软键盘底排的 Tab】" data-review="pending" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12 H16.5"/><polyline points="11.5 7 16.5 12 11.5 17"/><path d="M20.5 6 V18"/></symbol>
+  <!-- key-tab-back — Shift+Tab 键 ⇤:key-tab 的水平镜像【WebXiaoHeiWu 软键盘底排的 Shift+Tab】 -->
+  <symbol id="key-tab-back" data-cat="ui" data-src="own" data-note="Shift+Tab 键 ⇤:key-tab 的水平镜像【WebXiaoHeiWu 软键盘底排的 Shift+Tab】" data-review="pending" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12 H7.5"/><polyline points="12.5 7 7.5 12 12.5 17"/><path d="M3.5 6 V18"/></symbol>
+  <!-- key-up — 上方向键 ˄:裸 chevron，和 chevron-left / chevron-right 同一粗细；chevron-up 带竿、是「上移」，不是这个【WebXiaoHeiWu 写代码的键面底排，光标往上一行】 -->
+  <symbol id="key-up" data-cat="ui" data-src="own" data-note="上方向键 ˄:裸 chevron，和 chevron-left / chevron-right 同一粗细；chevron-up 带竿、是「上移」，不是这个【WebXiaoHeiWu 写代码的键面底排，光标往上一行】" data-review="pending" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 14.5 12 9 18 14.5" stroke-width="2.4"/></symbol>
+  <!-- key-down — 下方向键 ˅:key-up 的竖直镜像；chevron-down 带竿、是「下移」和「收起键盘」，不是这个【WebXiaoHeiWu 写代码的键面底排，光标往下一行】 -->
+  <symbol id="key-down" data-cat="ui" data-src="own" data-note="下方向键 ˅:key-up 的竖直镜像；chevron-down 带竿、是「下移」和「收起键盘」，不是这个【WebXiaoHeiWu 写代码的键面底排，光标往下一行】" data-review="pending" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9.5 12 15 18 9.5" stroke-width="2.4"/></symbol>
 </svg>

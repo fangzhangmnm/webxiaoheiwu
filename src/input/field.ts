@@ -29,6 +29,8 @@ export interface Field {
   outdent(): void;
   /** 左右挪一个字；有选区 → 收到选区那一头。 */
   move(dir: -1 | 1): void;
+  /** 上下挪一行（= 实体键的 ↑ ↓）；没有上下行可言的框：什么都不做。 */
+  line(dir: -1 | 1): void;
   /** 系统输入法刚上屏了 text（compositionend 当场叫）：等这几个字读得到了，叫 then，给出它在哪。光标前面不是它 = 不叫。 */
   composed(text: string, then: (from: number, to: number) => void): void;
 }
@@ -40,6 +42,13 @@ const isTextBox = (x: unknown): x is TextBox => x instanceof HTMLTextAreaElement
 const fields = new WeakMap<Element, Field>();
 /** 登记一个不是文本框的编辑面。元素没了自己就没了，不用注销。 */
 export function registerField(field: Field): void { fields.set(field.el, field); }
+/** 上一行 / 下一行的同一个位置；那一行短 = 行尾，没有那一行 = 稿子的头 / 尾。 */
+export function lineAway(text: string, at: number, dir: -1 | 1): number {
+  const head = (i: number): number => (i ? text.lastIndexOf("\n", i - 1) + 1 : 0), start = head(at), end = text.indexOf("\n", at);
+  if (dir < 0 ? !start : end < 0) return dir < 0 ? 0 : text.length;
+  const from = dir < 0 ? head(start - 1) : end + 1, stop = text.indexOf("\n", from);
+  return Math.min(from + at - start, stop < 0 ? text.length : stop);
+}
 /** x（事件的 target、activeElement）在哪个能打字的地方里；不在 = null。编辑面里点到的是里头的小块，所以往外找。 */
 export function fieldAt(x: unknown): Field | null {
   if (isTextBox(x)) {
@@ -106,6 +115,12 @@ function textBox(el: TextBox): Field {
     move: (dir) => {
       const [s, e] = range(), to = s !== e ? (dir < 0 ? s : e) : dir < 0 ? prevBoundary(el.value, s) : nextBoundary(el.value, s);
       try { el.setSelectionRange(to, to); } catch { /* 某些 input 类型不支持选区 */ }
+    },
+    // 原文里的行，不是折出来的行：文本框不告诉人折在哪
+    line: (dir) => {
+      if (oneLine) return;
+      const [s, e] = range(), to = lineAway(el.value, dir < 0 ? s : e, dir);
+      el.setSelectionRange(to, to);
     },
     composed: (text, then) => { const to = range()[1], from = to - text.length; if (from >= 0 && el.value.slice(from, to) === text) then(from, to); },
   };
