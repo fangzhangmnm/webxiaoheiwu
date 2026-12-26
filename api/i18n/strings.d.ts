@@ -3000,6 +3000,10 @@ export declare const S: {
         readonly zh: "按住拖动可以排序";
         readonly en: "Drag to reorder";
     };
+    readonly "edge.addressesFollowed": {
+        readonly zh: "正文里 {n} 处图和链接的地址跟着改了";
+        readonly en: "Updated {n} image and link addresses in the text";
+    };
     readonly "edge.archived": {
         readonly zh: "已归档「{name}」";
         readonly en: "Filed “{name}”";

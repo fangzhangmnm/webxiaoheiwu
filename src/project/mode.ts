@@ -21,7 +21,8 @@ import { parseDocName } from "../doc-model.ts";
 import { isValidNodeName, nodeKind, nodeExt, IMAGE_MIME, type NodeKind } from "./format.ts";
 import { normalizeNodeName, renamedNodeName } from "./name-input.ts";
 import { nodeDisplayName, naturalCompare } from "./naming.ts";
-import { pathName, pageStem, isTextPage, type TextExt } from "./page-path.ts";
+import { childDir, joinPath, pathName, pageStem, isTextPage, type TextExt } from "./page-path.ts";
+import { readdress } from "../markdown/readdress.ts";
 import { NameTakenError } from "./graph.ts";
 import { withPageDate, dateSortKey } from "./page-date.ts";
 import type { SyncKind } from "../editor.ts";
@@ -107,7 +108,20 @@ export function createProjectMode(d: ProjectModeDeps) {
   const pushBack = (n: string) => { back.push(n); if (back.length > 50) back.shift(); forward = []; syncBack(); };   // 新导航 = 前进栈作废
   const popBack = (): string | undefined => { const v = back.pop(); syncBack(); return v; };
   /** 树操作换了谁的路径（改名 / 搬家 / 废弃，子树里每页一条）：回退 / 前进栈和参考窗的链接卡跟着改。每个会动树的动作做完都调一次。 */
-  const applyMoved = (): void => { for (const m of session?.drainMoved() ?? []) if (m.from !== m.to) { renameInBack(m.from, m.to); d.references?.pageRenamed(m.from, m.to); } };
+  const applyMoved = (): void => {
+    const moves = (session?.drainMoved() ?? []).filter((m) => m.from !== m.to);
+    for (const m of moves) { renameInBack(m.from, m.to); d.references?.pageRenamed(m.from, m.to); }
+    if (!moves.length || !session!.canMutate()) return;
+    const old = session!.current() ? session!.currentText() : "", { pages, count } = session!.followMoves(moves);   // 正文里图和链接的地址跟着改（v4.0.24）
+    for (const p of pages.keys()) d.references?.pageChanged(p);
+    const cur = session!.current(), at = cur ? pages.get(cur) : undefined;
+    if (at && d.editorEl.value === old) {   // 开着的就是这一页：框里换上改好的字，光标还在原来那个字后面
+      const { selectionStart: a, selectionEnd: b } = d.editorEl;
+      d.editorEl.value = session!.currentText(); d.onTextLoaded?.();
+      try { d.editorEl.setSelectionRange(at(a), at(b)); } catch { /* ignore */ }
+    }
+    if (count) d.setStatus(t("edge.addressesFollowed", { n: count }));
+  };
   /** 报错翻成人话：那个位置已有同名的页 = 界面文案；别的照原样。 */
   const sayErr = (e: unknown): string => (e instanceof NameTakenError ? t("edge.nameTaken") : errMsg(e));
   const renameInBack = (from: string, to: string) => { let hit = false; back = back.map((n) => (n === from ? (hit = true, to) : n)); if (hit) syncBack(); forward = forward.map((n) => (n === from ? to : n)); };
@@ -179,6 +193,7 @@ export function createProjectMode(d: ProjectModeDeps) {
     if (!nn) { d.setStatus(t("edge.badName"), { error: true }); return false; }
     if (nn === pathName(cur)) { syncTitle(); return true; }
     if (session!.siblingTaken(cur, nn)) { d.setStatus(t("edge.nameTaken"), { error: true }); return false; }   // 只和同一层的兄弟比（不带扩展名）
+    commitTextarea();   // 框里的字先收进书：下面要照着它改地址
     try { session!.rename(cur, nn); } catch (e) { d.setStatus(sayErr(e), { error: true }); return false; }
     applyMoved();
     syncTitle(); scheduleLocalSave(); d.onChanged();
@@ -580,10 +595,11 @@ export function createProjectMode(d: ProjectModeDeps) {
     const nn = normalizeNodeName(raw, currentTextExt());   // 分裂出去的字和原来那页是同一种写法
     if (!nn) { d.setStatus(t("edge.badName"), { error: true }); return false; }
     if (session!.childTaken(session!.current()!, nn)) { d.setStatus(t("edge.nameTaken"), { error: true }); return false; }
+    const from = session!.current()!, pages = [...session!.project.contents.keys()];
+    const moving = nodeKind(from) === "md" ? readdress(sel, { was: from, now: joinPath(childDir(from), nn), moved: new Map(), before: pages, after: pages }).text : sel;   // 搬到下一层文件夹，相对地址跟着换
     replaceRange(el, start, end, "");   // 源稿分裂：这段字移走（input 事件 → 本地节律）
     commitTextarea();
-    const from = session!.current();
-    session!.spawn(nn, sel);
+    session!.spawn(nn, moving);
     if (from) pushBack(from);
     scheduleLocalSave();
     loadCurrentIntoEditor(); d.onChanged();

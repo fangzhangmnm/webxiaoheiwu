@@ -94,7 +94,7 @@ export function createMarkdownDisplay(d: MarkdownDisplayDeps): MarkdownDisplay {
     for (const one of ["pending", "finished", "editing"]) document.body.classList.toggle(`md-${one}`, name === one);
     host.hidden = name === "" || name === "pending";
   };
-  const free = (list: string[]): void => { for (const u of list) URL.revokeObjectURL(u); };
+  const free = (list: string[]): void => { setTimeout(() => { for (const u of list) URL.revokeObjectURL(u); }, 10_000); };   // 晚一点收：刚换下去的那张图可能还在读，当场收掉会报一条读不到（v4.0.24）
   const has = (el: Node): boolean => { const a = doc.activeElement; return !!a && el.contains(a); };
 
   // ── 停在哪 ──

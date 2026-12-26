@@ -111,6 +111,25 @@ try {
   await A.eval(() => window.__xhw.project.jump("设定.txt")); await A.type("改一下"); await A.wait(500); z = await saved();
   const names = (o) => Object.keys(o).filter((k) => k.startsWith("pages/")).sort().join(); check("带 .md 页的 3.0 书：改别的页、存回去，页一张不少、.md 页字节相同", names(z) === names(before) && b64(z["pages/设定/公式.md"]) === b64(before["pages/设定/公式.md"]), names(z));
   check("没有页面报错", A.errors.length === 0, A.errors.join(" / "));
+  // ── 页改名、分裂：正文里的图还指着同一张（v4.0.24，2026-12-25 Claude Code，会话 wxhw-kb5）──
+  {
+    const N = await w.device("N"); await N.boot(server.url); await N.type("起头"); await N.wait(400);
+    await N.eval(() => window.__xhw.setSidebar(true)); await N.wait(300); await N.page.click("#edgeLift"); await N.wait(300); await N.page.click("#sheetConfirm"); await N.wait(1200); await N.eval(() => window.__xhw.setSidebar(false));
+    await N.eval(() => { window.__xhw.project.newChild("第三章", "md"); }); await N.wait(400);
+    const at = () => N.eval(() => window.__xhw.project.current()), text = () => N.text();
+    const page = await at(), dir = page.replace(/\.md$/, ""), own = dir.split("/").at(-1);
+    await N.eval(async () => { const c = document.createElement("canvas"); c.width = c.height = 40; c.getContext("2d").fillRect(0, 0, 40, 40); const b = await new Promise((r) => c.toBlob(r, "image/png")); window.__xhw.project.addImagePages([{ name: "图.png", bytes: new Uint8Array(await b.arrayBuffer()) }], { as: "child" }); }); await N.wait(400);
+    await N.eval((p) => window.__xhw.project.jump(p), page); await N.wait(500);
+    await N.eval(() => window.__xhw.focusWriting()); await N.page.keyboard.type(`甲乙\n![图](${own}/图.png)\n丙丁`); await N.wait(900);
+    const drawn = () => N.eval(() => [...document.querySelectorAll("#markdownPage .md-picture img")].filter((i) => i.naturalWidth === 40).length);
+    check("改名前：图画出来了", (await drawn()) === 1, JSON.stringify([await text(), await drawn()]));
+    await N.page.click("#nodeTitle"); await N.wait(200); await N.page.keyboard.press("Control+a"); await N.page.keyboard.type("终章 二"); await N.page.keyboard.press("Enter"); await N.wait(900);
+    check("改名：正文里的地址跟着改，别的字没动", (await text()) === "甲乙\n![图](<终章 二/图.png>)\n丙丁", JSON.stringify(await text()));
+    check("图还画着，状态行说了改几处", (await drawn()) === 1 && /1 处图和链接/.test(await N.eval(() => document.getElementById("toast")?.textContent ?? "")), await N.eval(() => document.getElementById("toast")?.textContent ?? ""));
+    await N.page.keyboard.type("戊"); await N.wait(500); check("接着打字：光标还在原来那个字后面", (await text()).endsWith("丙丁戊"), JSON.stringify(await text()));
+    await N.eval(() => window.__xhw.project.flushLocal()); check("存下去的就是改好的", (await N.eval(() => window.__xhw.project.session().currentText())).includes("<终章 二/图.png>"));
+    check("这一段零页面错误", N.errors.length === 0, N.errors.join("\n")); await N.close();
+  }
 } finally { await w.close?.(); await server.close?.(); }
 console.log(failed() ? `${failed()} failed` : "all passed");
 process.exit(failed() ? 1 : 0);

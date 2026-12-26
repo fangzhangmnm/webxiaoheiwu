@@ -795,6 +795,7 @@ export const S = {
   "edge.dateDone":          { zh: "立项日期 → {date}（写在页名开头）", en: "Start date → {date} (written at the front of the page name)" },
   "edge.dateCannotClear":   { zh: "这一页的名字只有日期，去掉就没有名字了；先在章节名框里起个名字", en: "This page's name is only a date; give it a name in the title box first" },
   "edge.dragTip":           { zh: "按住拖动可以排序", en: "Drag to reorder" },
+  "edge.addressesFollowed": { zh: "正文里 {n} 处图和链接的地址跟着改了", en: "Updated {n} image and link addresses in the text" },
   "edge.archived":          { zh: "已归档「{name}」", en: "Filed “{name}”" },
   "edge.alreadyInTree":     { zh: "「{name}」已在书的主干里，位置没动", en: "“{name}” is already in the trunk; its place was kept" },
   "edge.noSuchPage":        { zh: "没有这一页", en: "No such page" },

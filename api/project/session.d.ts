@@ -121,6 +121,13 @@ export declare function createProjectSession(d: ProjectSessionDeps): {
         from: string;
         to: string;
     }[];
+    followMoves: (moves: readonly {
+        from: string;
+        to: string;
+    }[]) => {
+        pages: Map<string, (offset: number) => number>;
+        count: number;
+    };
     upgrade: () => {
         paths: Map<string, string>;
         renamed: {

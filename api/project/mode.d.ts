@@ -177,6 +177,13 @@ export declare function createProjectMode(d: ProjectModeDeps): {
             from: string;
             to: string;
         }[];
+        followMoves: (moves: readonly {
+            from: string;
+            to: string;
+        }[]) => {
+            pages: Map<string, (offset: number) => number>;
+            count: number;
+        };
         upgrade: () => {
             paths: Map<string, string>;
             renamed: {

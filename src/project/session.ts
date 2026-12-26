@@ -5,7 +5,8 @@
 //   · 撞名 = 链接不是新建；占位符已废（ADR-0014 §4）：跳到没有的名字 = 抛，不再「跳上去才生文件」
 //   · 改动动词表（全部经 assertMutable 一道守卫；user 2026-09-10「不要 ad hoc add hooks…workpiece 级别」）：正文 / spawn / 兄弟·子节新建 / 连·断·排序 / 改名 / 删 / 废弃 / 彻底删 /
 //     树移动六件（上移·下移·升级·降级·移出树·归档）/ 图片页（可指定位置）/ 封面 / 断入边 / 修改锁本身。删除模型 = 断开链接 / 废弃 / 彻底删除 三个显式动词，无引用计数（ADR-0014 §8）
-import { type Project, type UnpackResult, type EditorState, emptyProject, packProject, unpackProject, readNodeText, treeNodeName } from "./format.ts";
+import { type Project, type UnpackResult, type EditorState, emptyProject, nodeKind, packProject, unpackProject, readNodeText, treeNodeName } from "./format.ts";
+import { readdress } from "../markdown/readdress.ts";
 import type { Component } from "./migrate/index.ts";
 /** 书级偏好（editor-state 里跟着书走、算正经改动的那几个键）；值 undefined = 删掉这个键（回到「跟默认走」）。 */
 export type EditorPrefsPatch = Partial<Pick<EditorState, "lineWidth" | "exportLineWidth" | "exportFont" | "font" | "exportCovers" | "exportEmbedText" | "exportBodyHeadings" | "advLines" | "advBackdrop">>;
@@ -163,6 +164,21 @@ export function createProjectSession(d: ProjectSessionDeps) {
   const isDiscarded = (target: string, prefixes: readonly string[]) => isDiscardedPath(target, prefixes);
   /** 树操作记下的「谁的路径变了」：取走并清空（宿主的回退栈 / 参考窗跟着改）。 */
   const drainMoved = (): { from: string; to: string }[] => project.moved.splice(0);
+  /** 页改了路径之后，各 Markdown 页正文里指着书内的地址跟着改。moves = drainMoved 拿到的，按先后。返回改了哪几页（每页附一个「原来的位置现在在哪」）、一共几处。 */
+  function followMoves(moves: readonly { from: string; to: string }[]): { pages: Map<string, (offset: number) => number>; count: number } {
+    assertMutable();
+    const moved = new Map<string, string>(), back = new Map<string, string>(), pages = new Map<string, (offset: number) => number>();
+    for (const { from, to } of moves) { const first = back.get(from) ?? from; back.delete(from); back.set(to, first); moved.set(first, to); }
+    const after = [...project.contents.keys()], before = after.map((p) => back.get(p) ?? p);
+    let count = 0;
+    for (const page of after) {
+      if (nodeKind(page) !== "md") continue;
+      const r = readdress(readNodeText(project, page) ?? "", { was: back.get(page) ?? page, now: page, moved, before, after });
+      if (r.count && setNodeText(project, page, r.text, now)) { pages.set(page, r.at); count += r.count; }
+    }
+    if (count) touch();
+    return { pages, count };
+  }
   /** 这本书是从旧的平铺格式读进来的（null = 不是）；renamed 非空 = 有页在读进来时改了名，要问人。 */
   const upgrade = () => project.upgrade;
   /** 人没同意旧书升级时的改名 → 这一次只读打开、不写回。 */
@@ -218,7 +234,7 @@ export function createProjectSession(d: ProjectSessionDeps) {
     current, currentText, setCurrentText, jump, spawn, addLink, removeLink, setLinksOrder, rename, remove, discard, purge, setReadOnly,
     cutIncoming, addBytesPage, replaceBytes, currentBytes, bytesOf, setThumbnail, thumbnail, coverPage,
     treeUp, treeDown, treeReorder, treeOutdent, treeIndent, treeDetach, archiveAfter, archiveUnder, archiveAtEnd, newSibling, newChild,
-    neighborhood, sidebar, backlinksOf, find, exists, siblingTaken, childTaken, isDiscarded, drainMoved, upgrade, refuseUpgrade, acceptUpgrade, pathOf, isInTree, treeChildrenOf, order, branchOrder, exportOrder, exportBranch, canMutate, setHidden, isHidden, isHiddenInTree, hiddenAncestor,
+    neighborhood, sidebar, backlinksOf, find, exists, siblingTaken, childTaken, isDiscarded, drainMoved, followMoves, upgrade, refuseUpgrade, acceptUpgrade, pathOf, isInTree, treeChildrenOf, order, branchOrder, exportOrder, exportBranch, canMutate, setHidden, isHidden, isHiddenInTree, hiddenAncestor,
   };
 }
 export type ProjectSession = ReturnType<typeof createProjectSession>;
