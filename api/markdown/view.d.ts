@@ -4,10 +4,19 @@ import { type Compiled, type Range, type Span } from "./compile.ts";
 import { type Lead } from "./lead.ts";
 import { type MathEngine } from "./math-render.ts";
 import { Fitter } from "./fit.ts";
-/** 图从哪来：url = 直接给 <img> 用的地址；note = 画不出来，照这句话说（external = 外站的图，不取，地址留着让人自己点）。 */
+/** 图从哪来：url = 直接给 <img> 用的地址；note = 画不出来，照这句话说（external = 外站的图，不取，地址留着让人自己点）。
+ *  ink = 白底上的笔迹：底色融进纸，夜间反过来。size = 排多大（CSS px，照旧不超过纸宽）；不给 = 一个像素一个 px。open = 点了要打开的那一页（白板），tip = 悬停时说的；note = 图下面补一句。 */
 export type PageImage = {
     kind: "image";
     url: string;
+    ink?: boolean;
+    size?: {
+        w: number;
+        h: number;
+    };
+    open?: string;
+    tip?: string;
+    note?: string;
 } | {
     kind: "note";
     text: string;

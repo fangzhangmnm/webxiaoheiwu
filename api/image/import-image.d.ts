@@ -28,7 +28,9 @@ export interface Figure {
 }
 /** 读进来：像素不动，只剥 metadata。躺着的照片（EXIF 方向）先摆正，不然剥掉方向就倒了。 */
 export declare function readFigure(file: Blob): Promise<Figure>;
-/** 等比缩到短边 = short。PNG 还是 PNG（截图里的字不糊，透明的留着），别的存成 JPEG。动图不缩。 */
+/** 不缩的：动图，带原稿的白板（重编码原稿就没了）。 */
+export declare const keepsSize: (figure: Figure) => boolean;
+/** 等比缩到短边 = short。PNG 还是 PNG（截图里的字不糊，透明的留着），别的存成 JPEG。 */
 export declare function shrinkFigure(figure: Figure, short: number): Promise<Figure>;
 export declare function faceOf(bytes: Uint8Array): Promise<Float64Array>;
 /** 同一张压缩、缩小、模糊过还在 0.979 以上，不同的整页图最高 0.87（工单 pictures-1 量的）。只拿来提示。 */

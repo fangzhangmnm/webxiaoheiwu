@@ -31,6 +31,7 @@ export async function buildBundle() {
   await writeFile(p, s);
   execFileSync(join(ROOT, "tools/esbuild/esbuild"), [join(WORK, "src/app.ts"), "--bundle", "--format=esm", "--target=es2020", "--log-level=warning", `--outfile=${join(WORK, "app.mjs")}`], { cwd: ROOT, stdio: "inherit" });
   execFileSync(join(ROOT, "tools/esbuild/esbuild"), [join(ROOT, "src/markdown/bundle.ts"), "--bundle", "--format=esm", "--target=es2020", "--log-level=warning", `--outfile=${join(WORK, "markdown-view.mjs")}`], { cwd: ROOT, stdio: "inherit" });   // 锁着的 Markdown 页才取的那个包
+  execFileSync(join(ROOT, "tools/esbuild/esbuild"), [join(ROOT, "src/whiteboard/bundle.ts"), "--bundle", "--format=esm", "--target=es2020", "--log-level=warning", `--outfile=${join(WORK, "whiteboard.mjs")}`], { cwd: ROOT, stdio: "inherit" });   // 打开白板才取的那个包
 }
 
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".png": "image/png", ".webmanifest": "application/manifest+json" };
@@ -40,7 +41,7 @@ export async function startServer() {
     try {
       if (p === "/service-worker.js") { res.writeHead(404); res.end(); return; }   // 测试不要 SW 缓存
       if (p === "/index.html") {
-        const html = (await readFile(join(ROOT, "index.html"), "utf8")).replace(/src="\.\/dist\/xiaoheiwu-[a-z0-9-]+\.mjs"/, 'src="./tmp/e2e-sync/app.mjs"').replace(/content="\.\/dist\/markdown-view-[a-z0-9-]+\.mjs"/, 'content="./tmp/e2e-sync/markdown-view.mjs"');
+        const html = (await readFile(join(ROOT, "index.html"), "utf8")).replace(/src="\.\/dist\/xiaoheiwu-[a-z0-9-]+\.mjs"/, 'src="./tmp/e2e-sync/app.mjs"').replace(/content="\.\/dist\/markdown-view-[a-z0-9-]+\.mjs"/, 'content="./tmp/e2e-sync/markdown-view.mjs"').replace(/content="\.\/dist\/whiteboard-[a-z0-9-]+\.mjs"/, 'content="./tmp/e2e-sync/whiteboard.mjs"');
         res.writeHead(200, { "content-type": MIME[".html"] }); res.end(html); return;
       }
       const b = await readFile(join(ROOT, p)); res.writeHead(200, { "content-type": MIME[extname(p)] ?? "application/octet-stream" }); res.end(b);

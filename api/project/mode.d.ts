@@ -77,6 +77,8 @@ export interface ProjectModeDeps {
     onLockChange: (cb: (unlocked: boolean) => void) => void;
     /** 编辑框现在归不归书管（v3.0.19 第三层：app 注入 `() => editor.isParked()`）。为假时不把编辑框里的字收进书、报错——文本稿编辑器没放下时，它的字一个也不进书。 */
     ownsTextarea?: () => boolean;
+    /** 书落盘、切页之前：还拿在手上、没进书的页（开着的白板）先写进来（putImage、addFigures）。同步。 */
+    pendingPages?: () => void;
 }
 export declare function createProjectMode(d: ProjectModeDeps): {
     active: () => boolean;
@@ -314,6 +316,7 @@ export declare function createProjectMode(d: ProjectModeDeps): {
         name: string | null;
         ext: string;
         bytes: Uint8Array;
+        auto?: "fig.autoName" | "board.autoName";
     }[]) => {
         path: string;
         twin: boolean;
@@ -322,6 +325,9 @@ export declare function createProjectMode(d: ProjectModeDeps): {
     lastPlaced: () => "link" | "sibling" | "child";
     pageBytes: () => Uint8Array | null;
     replaceImage: (bytes: Uint8Array<ArrayBufferLike>, ext: string) => boolean;
+    putImage: (target: string, bytes: Uint8Array, { quiet }?: {
+        quiet?: boolean | undefined;
+    }) => boolean;
     setThumbnail: (png: Uint8Array<ArrayBufferLike> | null, source?: string | null | undefined) => boolean;
     thumbnail: () => Uint8Array | null;
     coverPage: () => string | null;

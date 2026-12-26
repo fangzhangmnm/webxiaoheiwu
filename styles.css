@@ -2587,3 +2587,53 @@ body:has(.math-preview:not([hidden], .is-under)) .toast.toast { bottom: calc(var
   .fk-face:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 }
 @media (hover: hover) and (pointer: fine) { .fk .fk-panel { --fk-row: clamp(32px, 7vh, 42px); --fk-tool: clamp(30px, 5vh, 36px); } }
+
+/* ═══ 白板（v4.0.26，工单 pictures-2；src/whiteboard/）：盖住整个窗口的一屏 = 工具条 + 画板（引擎的样式在 vendor/internal-css/whiteboard.css）。
+   窗里跟界面的明暗；存进书的图固定白底黑墨（.board-sheet），正文里再照纸色叠上去。 ═══ */
+.board { position: fixed; inset: 0; z-index: var(--z-overlay); display: flex; flex-direction: column; background: var(--bg); color: var(--ink); outline: none; overflow: hidden; }
+.board.hidden { display: none; }
+.board-host {
+  position: relative; flex: 1; min-height: 0; isolation: isolate;
+  --wb-ink: var(--ink); --wb-bg: var(--bg); --wb-line: var(--line); --wb-accent: var(--accent); --wb-ink-soft: var(--ink-soft); --wb-danger: var(--danger); --wb-shadow: var(--shadow);
+}
+.board-bar {
+  position: relative; z-index: 1;   /* 画板往上让键盘时从它底下过 */
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px; box-sizing: border-box;
+  padding: calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 6px calc(8px + env(safe-area-inset-left));
+  border-bottom: 1px solid var(--line); background: var(--bg-soft); font-family: var(--font-ui); user-select: none; -webkit-user-select: none;
+}
+.board-bar button {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 40px; height: 40px; padding: 0; border: 0; border-radius: 8px;
+  background: transparent; color: var(--ink); font: 14px/1 var(--font-ui); cursor: pointer; touch-action: manipulation;
+}
+.board-bar button:hover { background: var(--accent-soft); }
+.board-bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.board-bar button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.board-bar button:disabled { opacity: 0.3; background: transparent; cursor: default; }
+.board-bar .ico { width: 20px; height: 20px; }
+.board-bar .board-done { padding: 0 16px; background: var(--accent); color: var(--bg); font-weight: 600; }
+.board-bar .board-done:hover { background: var(--accent-strong); }
+.board-bar .board-finger { padding: 0 12px; }
+@media not (any-pointer: coarse) { .board-bar .board-finger { display: none; } }   /* 没有触屏的电脑上用不着 */
+.board-bar i { display: block; width: var(--wide, 18px); height: var(--wide, 18px); border-radius: 50%; background: var(--dot); }
+.board-bar [data-color] i { box-shadow: 0 0 0 1px var(--line-strong); }
+.board-bar [data-color][aria-pressed="true"] i { box-shadow: 0 0 0 2px var(--bg-soft), 0 0 0 4px var(--accent); }
+.board-gap { width: 1px; height: 22px; margin: 0 6px; background: var(--line); }
+@media (max-width: 480px) {   /* 手机：两排 */
+  .board-gap { display: none; }
+  .board-bar { gap: 0; }
+  .board-bar button { min-width: 33px; }
+  .board-bar .board-done { padding: 0 13px; }
+  .board-bar .board-finger { padding: 0 8px; }
+}
+/* 画图用的那张纸：看不见，不接鼠标，颜色不跟界面走 */
+.board-sheet {
+  position: fixed; left: -20000px; top: 0; width: 800px; height: 600px; pointer-events: none;
+  --wb-ink: #000; --wb-bg: #fff; --wb-line: #ddd; --wb-accent: #000; --wb-ink-soft: #555; --wb-danger: #c0392b;
+}
+/* 正文里的白板：白底不盖住纸 */
+.md-image.is-ink, .md-image.is-ink .md-image-inner { isolation: isolate; background: var(--bg-1); }   /* 编辑面自成一层，叠不到外面的纸上：自己垫一块纸色 */
+.md-image.is-ink img { border-radius: 0; mix-blend-mode: multiply; }
+:root[data-theme="night"] .md-image.is-ink img { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] .md-image.is-ink img { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; } }
+.md-image-more { display: block; padding: 2px 0; font-family: var(--font-ui); font-size: 12px; line-height: 1.5; color: var(--ink-soft); text-align: left; }

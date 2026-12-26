@@ -37,6 +37,8 @@ export interface MarkdownDisplayDeps {
   room(): number;
   /** 内置输入法里还有没选完的拼音：点公式先不进去。要不要说一句由这里定。 */
   holdFormula(): boolean;
+  /** 编辑面里点了一张能打开的图（PageImage.open）。 */
+  onPicture(page: string): void;
   /** 编辑面给读屏的名字。 */
   label: string;
   /** 换了显示方式（新的那一种还没拿到焦点）：纸面上的件重排。 */
@@ -206,7 +208,7 @@ export function createMarkdownDisplay(d: MarkdownDisplayDeps): MarkdownDisplay {
             if (made.kind === "image") pictures.set(src, made);
             return made;
           },
-        }, d.layout(), { onChange, onFollow: d.onFollow, room: d.room, onFormula, holdFormula: d.holdFormula, label: d.label }, stale);
+        }, d.layout(), { onChange, onFollow: d.onFollow, room: d.room, onFormula, holdFormula: d.holdFormula, onPicture: d.onPicture, label: d.label }, stale);
         fresh = page && { edit: true, page };
       } else {
         const page = await view.renderFinished(holder, next.text, { ...deps, image: (src) => d.image(src, keep) }, d.layout(), stale);

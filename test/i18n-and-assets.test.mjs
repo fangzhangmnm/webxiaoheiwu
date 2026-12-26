@@ -52,5 +52,8 @@ describe("assets", () => {
     const v = html.match(/<meta name="markdown-view" content="\.\/dist\/(markdown-view-[a-z0-9-]+\.mjs)"/);
     assert(v, "index.html has no markdown-view meta");
     if (v[1] !== "markdown-view-boot.mjs") assert(existsSync(join("dist", v[1])), `markdown view bundle missing: dist/${v[1]} (run scripts/build.sh)`);
+    const b = html.match(/<meta name="whiteboard" content="\.\/dist\/(whiteboard-[a-z0-9-]+\.mjs)"/);
+    assert(b, "index.html has no whiteboard meta");
+    if (b[1] !== "whiteboard-boot.mjs") assert(existsSync(join("dist", b[1])), `whiteboard bundle missing: dist/${b[1]} (run scripts/build.sh)`);
   });
 });

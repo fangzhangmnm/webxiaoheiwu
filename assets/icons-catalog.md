@@ -1,6 +1,6 @@
 # 本 app 的图标
 
-63 icons · 提取自家族图标库 `../../../../20260708 SVG Icons/icons.svg` · 由 `extract-icons.py` 生成，别手改。
+71 icons · 提取自家族图标库 `../../../../20260708 SVG Icons/icons.svg` · 由 `extract-icons.py` 生成，别手改。
 
 用法：把 sprite 整段内联到 `<body>` 顶部，然后按 id 引用；
 ⚠ sprite 根自带的隐藏样式（1×1 + `opacity:0`）别换成 `display:none`——
@@ -9,12 +9,27 @@
 
 ```html
 <!-- 内联 icons.svg -->
-<svg width="24" height="24"><use href="#move-to-file"/></svg>
+<svg width="24" height="24"><use href="#pen"/></svg>
 ```
 
-> 👁 **待过目**（AI 自画、未经人类审阅，`data-review="pending"`）：`book`、`bookshelf`、`wysiwyg`、`forward`、`chevron-left`、`chevron-right`、`one-to-one`、`mini-window`、`microphone`、`backspace`、`key-shift`、`key-enter`、`dialog-box`、`key-tab`、`key-tab-back`、`key-up`、`key-down`
+> 👁 **待过目**（AI 自画、未经人类审阅，`data-review="pending"`）：`book`、`bookshelf`、`wysiwyg`、`forward`、`chevron-left`、`chevron-right`、`one-to-one`、`mini-window`、`zoom-fit`、`microphone`、`backspace`、`key-shift`、`key-enter`、`dialog-box`、`key-tab`、`key-tab-back`、`key-up`、`key-down`
 > 见库 `index.html` 的「待过目」栏；过目后进库/打回归库 session。
 
+
+## drawing-tool
+
+| name | 说明 |
+|------|------|
+| `pen` | 钢笔 (定稿;pen-2 加笔杆版已 archive) |
+| `eraser` | 橡皮:18x11 圆角矩形斜置 -45°, 一道分割线在自下端 30% 处(下段=擦头) |
+| `lasso` | 套索:闭合绳圈 + 自左下垂出的绳尾 |
+
+## tool
+
+| name | 说明 |
+|------|------|
+| `text` | 文字工具:框内衬线 T (定稿=原 text-6;其余变体已 archive) |
+| `hand` | 手/抓取:食指左线裁到与拇指指尖弧交点 y=11.44,不再穿出 |
 
 ## edit
 
@@ -23,6 +38,8 @@
 | `move-to-file` | 文件+绕行箭头(移到文件) |
 | `copy` | 两个文件叠放 |
 | `paste` | 粘贴:剪贴板不缩(库尺寸)+文档探出右下角, 按 copy 的前后件比例 |
+| `arrow-undo` | 撤销:向左的直角回勾箭头 |
+| `arrow-redo` | 重做:arrow-undo 的水平镜像 |
 
 ## media
 
@@ -98,6 +115,7 @@
 | `picture-in-picture` | 画中画:大框(主画布) + 右下角内嵌小窗(参考小窗自己) |
 | `one-to-one` 👁待过目 | 1:1 像素:四角括号 + 中心一颗实心像素=「一图像素对一屏像素」(不写 1:1 文字)【WeebPaint 参考窗 ＋ 菜单「1:1 像素」项；fable 自画未过目】 |
 | `mini-window` 👁待过目 | 小窗:比满格小一圈的窗口(14×12 圆角框) + 顶上一条实心标题栏 = 置顶小窗（Document PiP，Alt+P）；与 picture-in-picture(大框里嵌小框 = 参考窗)分工【WebXiaoHeiWu 侧栏顶行「小窗」入口 + KudsRocket 工具栏 / ☰「小窗」钮；2026-10-25 Claude Opus 5.5 自画未过目（渲过亮 / 暗底 16 / 24 px，四案里选的实心标题栏）】 |
+| `zoom-fit` 👁待过目 | 缩放到合适:maximize-viewport 的四角取景框 + 正中一个小放大镜(镜片 r3.3 + 粗 2 短柄)；与 maximize-viewport(只有四角 = 适配视口)/ zoom(只有放大镜 = 缩放拖柄)分工【CatsUp 右上角视图 gizmo 下的取景框钮：点一下缩放到选区 / 这一层，点两下缩放到整个场景；user 2026-12-11「小按钮中间加一个放大镜，画一下」；Claude Opus 5.5 2026-12-11 画（无头浏览器渲过 20 / 28 / 56 px 亮暗底）】 |
 
 ## ui
 

@@ -70,18 +70,21 @@ sed -i -E "s|<meta name=\"asr-worker\" content=\"\./dist/asr-worker-[a-z0-9-]+\.
 grep -q "asr-worker-$WHASH.js" index.html || { echo "[build] ✗ index.html asr-worker meta not updated" >&2; exit 1; }
 echo "[build] $WOUT ($(stat -c%s "$WOUT") bytes)"
 
-# 0.95 Markdown 的画法（第三入口：src/markdown/bundle.ts = 成品、所见即所得、公式预览 + CodeMirror 6；用到才取，URL 经 index.html <meta name="markdown-view"> 交给主 bundle）
-VIEW_TMP="$OUT_DIR/markdown-view-tmp.mjs"
-"$ESBUILD" ./src/markdown/bundle.ts --bundle --format=esm --target=es2020 --minify --sourcemap=linked --tree-shaking=true --outfile="$VIEW_TMP"
-VHASH=$(sha256sum "$VIEW_TMP" | awk '{print substr($1, 1, 12)}')
-VOUT="$OUT_DIR/markdown-view-$VHASH.mjs"
-mv "$VIEW_TMP" "$VOUT"; mv "$VIEW_TMP.map" "$VOUT.map"
-sed -i "s|sourceMappingURL=$(basename "$VIEW_TMP").map|sourceMappingURL=markdown-view-$VHASH.mjs.map|" "$VOUT"
-find "$OUT_DIR" -maxdepth 1 -name 'markdown-view-*.mjs' -not -name "markdown-view-$VHASH.mjs" -delete
-find "$OUT_DIR" -maxdepth 1 -name 'markdown-view-*.mjs.map' -not -name "markdown-view-$VHASH.mjs.map" -delete
-sed -i -E "s|<meta name=\"markdown-view\" content=\"\./dist/markdown-view-[a-z0-9-]+\.mjs\" />|<meta name=\"markdown-view\" content=\"./dist/markdown-view-$VHASH.mjs\" />|" index.html
-grep -q "markdown-view-$VHASH.mjs" index.html || { echo "[build] ✗ index.html markdown-view meta not updated" >&2; exit 1; }
-echo "[build] $VOUT ($(stat -c%s "$VOUT") bytes)"
+# 0.95 用到才取的模块包：入口 → dist/<name>-<hash>.mjs，URL 经 index.html <meta name="<name>"> 交给主 bundle（src/load-script.ts lazyModule）
+lazy_bundle() {
+  local name="$1" entry="$2" tmp="$OUT_DIR/$1-tmp.mjs" hash out
+  "$ESBUILD" "$entry" --bundle --format=esm --target=es2020 --minify --sourcemap=linked --tree-shaking=true --outfile="$tmp"
+  hash=$(sha256sum "$tmp" | awk '{print substr($1, 1, 12)}'); out="$OUT_DIR/$name-$hash.mjs"
+  mv "$tmp" "$out"; mv "$tmp.map" "$out.map"
+  sed -i "s|sourceMappingURL=$name-tmp.mjs.map|sourceMappingURL=$name-$hash.mjs.map|" "$out"
+  find "$OUT_DIR" -maxdepth 1 -name "$name-*.mjs" -not -name "$name-$hash.mjs" -delete
+  find "$OUT_DIR" -maxdepth 1 -name "$name-*.mjs.map" -not -name "$name-$hash.mjs.map" -delete
+  sed -i -E "s|<meta name=\"$name\" content=\"\./dist/$name-[a-z0-9-]+\.mjs\" />|<meta name=\"$name\" content=\"./dist/$name-$hash.mjs\" />|" index.html
+  grep -q "$name-$hash.mjs" index.html || { echo "[build] ✗ index.html $name meta not updated" >&2; exit 1; }
+  echo "[build] $out ($(stat -c%s "$out") bytes)"
+}
+lazy_bundle markdown-view ./src/markdown/bundle.ts   # Markdown 的画法：成品、所见即所得、公式预览 + CodeMirror 6
+lazy_bundle whiteboard ./src/whiteboard/bundle.ts    # 白板的窗口 + 引擎 @internal/whiteboard（v4.0.26）
 
 TMP_OUT="$OUT_DIR/xiaoheiwu-tmp.mjs"
 

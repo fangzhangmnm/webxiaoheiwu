@@ -26,8 +26,9 @@ import { Fitter, fitMath } from "./fit.ts";
 import { dress } from "../formula/dress.ts";
 import { open as readable } from "../formula/edit.ts";
 
-/** 图从哪来：url = 直接给 <img> 用的地址；note = 画不出来，照这句话说（external = 外站的图，不取，地址留着让人自己点）。 */
-export type PageImage = { kind: "image"; url: string } | { kind: "note"; text: string; external?: string };
+/** 图从哪来：url = 直接给 <img> 用的地址；note = 画不出来，照这句话说（external = 外站的图，不取，地址留着让人自己点）。
+ *  ink = 白底上的笔迹：底色融进纸，夜间反过来。size = 排多大（CSS px，照旧不超过纸宽）；不给 = 一个像素一个 px。open = 点了要打开的那一页（白板），tip = 悬停时说的；note = 图下面补一句。 */
+export type PageImage = { kind: "image"; url: string; ink?: boolean; size?: { w: number; h: number }; open?: string; tip?: string; note?: string } | { kind: "note"; text: string; external?: string };
 export interface ViewDeps {
   /** 页里真有公式才叫一次；取不到 = null，公式露原文。 */
   loadMath(): Promise<MathEngine | null>;
@@ -247,8 +248,12 @@ function imageNode(ink: Ink, box: Extract<Box, { type: "image" }>): HTMLElement 
   if (editing) img.draggable = false;
   img.onload = () => settled();
   img.onerror = () => { note(deps.brokenImage(box.src)); settled(); };
+  if (found.size) { const { w, h } = found.size; img.width = Math.round(w); img.height = Math.round(h); img.style.width = `min(${w.toFixed(1)}px, ${(80 * w / h).toFixed(2)}vh)`; }   // 高度的上限（80vh，styles.css）折成宽，才不会压扁
+  if (found.ink) root.classList.add("is-ink");
+  if (found.open) { root.dataset.open = found.open; if (found.tip) root.title = found.tip; }
   img.src = found.url;
   inner.append(img);
+  if (found.note) inner.append(el("span", "md-image-more", found.note));
   return root;
 }
 function link(href: string, text = ""): HTMLElement {

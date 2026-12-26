@@ -24,6 +24,8 @@ export interface EditHooks {
     onFormula(face: Field | null): void;
     /** 内置输入法里还有没选完的拼音：点公式先不进去，这一下什么都不动。 */
     holdFormula(): boolean;
+    /** 点了一张能打开的图（PageImage.open）。光标没动。 */
+    onPicture(page: string): void;
     /** 给读屏的名字。 */
     label: string;
 }

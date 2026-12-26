@@ -5,7 +5,7 @@ import type { ProjectMode } from "./project/mode.ts";
 import type { Field } from "./input/field.ts";
 import { deviceKvGet, deviceKvSet } from "./device-kv.ts";
 import { reportError } from "./error-badge.ts";
-import { faceOf, likeness, LOOKS_SAME, NotAnImageError, readFigure, shrinkFigure, type Figure } from "./image/import-image.ts";
+import { faceOf, keepsSize, likeness, LOOKS_SAME, NotAnImageError, readFigure, shrinkFigure, type Figure } from "./image/import-image.ts";
 import { FIGURE_SHORT, fitShort, importPageName, isFatGif, sniffImageSize } from "./image/policy.ts";
 import { t } from "./i18n/index.ts";
 import { relativeAddress } from "./markdown/page-target.ts";
@@ -70,6 +70,16 @@ export function createFigureDesk(d: FigureDeskDeps) {
     }
   }
 
+  const link = (path: string): string => `![](${relativeAddress(d.project.current()!, path)})`;
+  /** 存进这一页的文件夹，地址写在光标处。放不进去 = null，什么都没动。 */
+  function place(items: Parameters<ProjectMode["addFigures"]>[0]): { path: string; twin: boolean }[] | null {
+    const field = takes() ? d.body() : null, put = field && d.project.addFigures(items);
+    if (!put) return null;
+    field.insert(put.map(({ path }) => link(path)).join("\n"));
+    d.added();
+    return put;
+  }
+
   /** 把这几张图放进正文（光标处）。ask = 不管多大都问。named = 文件自己的名字留着；粘贴的位图没有名字。返回放进去没有。 */
   async function insert(files: readonly Blob[], { ask = false } = {}): Promise<boolean> {
     if (!takes()) return false;
@@ -82,7 +92,7 @@ export function createFigureDesk(d: FigureDeskDeps) {
     }
     if (bad.length) d.setStatus(t("img.notImage", { name: bad.join(", ") }), { error: true });
     let figures = read;
-    const still = figures.filter((x) => x.figure.type !== "gif");
+    const still = figures.filter((x) => !keepsSize(x.figure));
     if (still.length && (ask || still.some((x) => Math.min(x.figure.w, x.figure.h) > FIGURE_SHORT))) {
       const short = await askSize(still.map((x) => x.figure));
       if (short == null) return false;
@@ -93,21 +103,18 @@ export function createFigureDesk(d: FigureDeskDeps) {
       if (x.figure.type === "gif" && isFatGif(x.figure.bytes.length) && !(await openConfirmSheet(t("img.fatGifTitle"), t("img.fatGifMsg", { name: x.name ?? "GIF", size: d.humanSize(x.figure.bytes.length) }), { okLabel: t("img.fatGifOk") }))) continue;
       keep.push(x);
     }
-    const field = d.body();
-    if (!keep.length || !takes() || !field || d.project.current() !== page) return false;   // 问的时候换了页、上了锁：不往别的页里写
+    if (!keep.length || !takes() || !d.body() || d.project.current() !== page) return false;   // 问的时候换了页、上了锁：不往别的页里写
     const s = d.project.session()!, older = s.treeChildrenOf(page).filter((n) => nodeKind(n) === "image");
-    const put = d.project.addFigures(keep.map(({ name, figure }) => ({ name: name && importPageName(name, figure.ext, ""), ext: figure.ext, bytes: figure.bytes })));
-    if (!put) return false;
     d.focusBody();
+    const put = place(keep.map(({ name, figure }) => ({ name: name && importPageName(name, figure.ext, ""), ext: figure.ext, bytes: figure.bytes })));
+    if (!put) return false;
     const here = d.project.current()!;
-    field.insert(put.map(({ path }) => `![](${relativeAddress(here, path)})`).join("\n"));
-    d.added();
     const twins = put.filter((x) => x.twin), one = keep.length === 1 ? keep[0]!.figure : null;
     d.setStatus(twins.length === put.length ? t("fig.twin", { name: nodeDisplayName(twins[0]!.path) }) : one ? t("fig.added", { name: nodeDisplayName(put[0]!.path), w: one.w, h: one.h, size: d.humanSize(one.bytes.length) }) : t("fig.addedMany", { n: put.length }));
     const fresh = [...new Set(put.filter((x) => !x.twin).map((x) => x.path))].filter((p) => !older.includes(p));
     if (fresh.length && older.length) void hintAlike(here, fresh, older).catch((e: unknown) => reportError(e, "warning"));
     return true;
   }
-  return { takes, insert };
+  return { takes, link, place, insert };
 }
 export type FigureDesk = ReturnType<typeof createFigureDesk>;

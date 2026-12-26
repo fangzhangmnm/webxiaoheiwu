@@ -81,6 +81,8 @@ export interface ProjectModeDeps {
   onLockChange: (cb: (unlocked: boolean) => void) => void;
   /** 编辑框现在归不归书管（v3.0.19 第三层：app 注入 `() => editor.isParked()`）。为假时不把编辑框里的字收进书、报错——文本稿编辑器没放下时，它的字一个也不进书。 */
   ownsTextarea?: () => boolean;
+  /** 书落盘、切页之前：还拿在手上、没进书的页（开着的白板）先写进来（putImage、addFigures）。同步。 */
+  pendingPages?: () => void;
 }
 const KV_LAST_OPEN = "last-open";
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -213,7 +215,7 @@ export function createProjectMode(d: ProjectModeDeps) {
     if (figures() !== before) queueMicrotask(() => { if (active()) d.onChanged(); });   // 正文里多用、少用了一张图：侧栏和目录里它的位置跟着变（v4.0.25）
   }   // 图片页的 textarea 是空壳，绝不提交   // 打不开的书 = 空 session 没有当前页，别把 textarea 提交进去（2026-09-10 审计抓到「no current node」）
   /** 切节点 / 落盘前：章节名框 + 正文都先落进内存图。force=false（定时落盘 / 推云）：章节名框还聚焦着就别碰它——半截名字不是名字，离开框自会提交（v2.1.13）。 */
-  function commitEditor(force = true): void { if (force || document.activeElement !== d.titleEl) commitTitle(); commitTextarea(); }
+  function commitEditor(force = true): void { if (force || document.activeElement !== d.titleEl) commitTitle(); d.pendingPages?.(); commitTextarea(); }
   // v3.0.21（统筹重审裁定七补，B）：会话干净时，强制写能改掉的只有不标脏的看法状态（editor-state：导航位置 / 回退栈 / 参考窗显隐和位置 / 排版档…）。
   //   开书成功时、每次真写了之后记下它序列化的样子（只放内存）；保存钮强制推之前比一下：一样 = 一个字节都不写、不推（不用重新打包、不用比密文，加密书一样有效）。
   //   判错的两个方向都无害：该写没写 = 这一次看法状态没带上去、下次再按还会带；不该写写了 = 和以前一样。脏的书的正常保存路径不看它。
@@ -767,15 +769,15 @@ export function createProjectMode(d: ProjectModeDeps) {
     const last = lastAdded[lastAdded.length - 1]; if (last) { session!.jump(last); if (from !== last) pushBack(from); loadCurrentIntoEditor(); }
   });
   /** 正文里的贴图（v4.0.25）：放进当前页的文件夹，人留在正文里。这一页的图里有字节完全相同的 = 就用那一张，不再存一份。
-   *  name = null 时自动起名（图1、图2……这一页里第一个没人用的号）。返回各自的路径；锁着 / 没成 = null。 */
-  function addFigures(items: readonly { name: string | null; ext: string; bytes: Uint8Array }[]): { path: string; twin: boolean }[] | null {
+   *  name = null 时自动起名（图1、图2……这一页里第一个没人用的号；auto = 换一种叫法）。返回各自的路径；锁着 / 没成 = null。 */
+  function addFigures(items: readonly { name: string | null; ext: string; bytes: Uint8Array; auto?: "fig.autoName" | "board.autoName" }[]): { path: string; twin: boolean }[] | null {
     let out: { path: string; twin: boolean }[] = [];
     const done = guardEdit(() => {
       commitEditor(); const page = session!.current(); if (!page || nodeKind(page) !== "md") throw new Error("not a Markdown page");
-      const auto = (ext: string): string => { let n = 1; while (session!.childTaken(page, `${t("fig.autoName", { n })}.${ext}`)) n++; return `${t("fig.autoName", { n })}.${ext}`; };
-      out = items.map(({ name, ext, bytes }) => {
+      const free = (key: "fig.autoName" | "board.autoName", ext: string): string => { let n = 1; while (session!.childTaken(page, `${t(key, { n })}.${ext}`)) n++; return `${t(key, { n })}.${ext}`; };
+      out = items.map(({ name, ext, bytes, auto = "fig.autoName" }) => {
         const twin = session!.treeChildrenOf(page).find((p) => nodeKind(p) === "image" && sameBytes(session!.bytesOf(p), bytes));
-        return { path: twin ?? session!.addBytesPage(name ?? auto(ext), bytes, { under: page }), twin: !!twin };
+        return { path: twin ?? session!.addBytesPage(name ?? free(auto, ext), bytes, { under: page }), twin: !!twin };
       });
     })();
     return done ? out : null;
@@ -792,6 +794,16 @@ export function createProjectMode(d: ProjectModeDeps) {
     d.references?.pageChanged(session!.current()!);
     loadCurrentIntoEditor();
   });
+  /** 换掉某一张图片页的字节，名字不动（白板，v4.0.26）。quiet = 只进内存图，别的都不惊动：书正要落盘的时候用。 */
+  function putImage(target: string, bytes: Uint8Array, { quiet = false } = {}): boolean {
+    if (!canEdit() || nodeKind(target) !== "image" || !session!.bytesOf(target)) return false;
+    if (quiet) { session!.replaceBytes(target, bytes); return true; }
+    return guardEdit(() => {
+      session!.replaceBytes(target, bytes);
+      d.references?.pageChanged(target);
+      if (session!.current() === target) loadCurrentIntoEditor();
+    })();
+  }
   // ── hidden（2026-09-30，Unity 语义：自己的旗子 + 祖先传播）──
   const setHidden = guardEdit((target: string, v: boolean) => { session!.setHidden(target, v); });
   const isHidden = (target: string): boolean => session?.isHidden(target) ?? false;
@@ -810,7 +822,7 @@ export function createProjectMode(d: ProjectModeDeps) {
     jump, goBack, goForward, canGoBack: () => back.length > 0, canGoForward: () => forward.length > 0, prevPage, nextPage, neighborhood, spawnFromSelection, newNode, newSibling, newChild, treeMove, reorderChildren, sortChildrenNatural, sortChildrenByDate, detachFromTree, archiveAfterCurrent, archiveUnderCurrent, movePage, moveTargets, exportBranchText, commitEditor,
     addLink, removeLink, moveLink, lastDetached: () => lastDetached, setPageDate, convertTextPage, currentTextExt, discardPage, lastDiscarded: () => lastDiscarded, subtreeCount, isDiscarded, purgePage, isInTree: (n: string) => session?.isInTree(n) ?? false, commitTitle, focusTitle, syncTitle, nodeNames: () => [...(session?.project.contents.keys() ?? [])],
     current: () => session?.current() ?? null, currentKind,
-    cutIncoming, backlinksOfCurrent, backlinksOfPage, addImagePages, addFigures, lastAdded: () => lastAdded, lastPlaced: () => lastPlaced, pageBytes, replaceImage, setThumbnail, thumbnail, coverPage, setHidden, isHidden, isHiddenInTree, hiddenAncestor,
+    cutIncoming, backlinksOfCurrent, backlinksOfPage, addImagePages, addFigures, lastAdded: () => lastAdded, lastPlaced: () => lastPlaced, pageBytes, replaceImage, putImage, setThumbnail, thumbnail, coverPage, setHidden, isHidden, isHiddenInTree, hiddenAncestor,
     noteReferencesChanged, setBookPrefs,
   };
 }

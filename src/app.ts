@@ -16,6 +16,8 @@ import { createEditor } from "./editor.ts";
 import { verifyDocPassword, rekeyDoc, moveDoc, renameDoc, dirtyDocCount, neverUploadedDocs, deleteFolder, snapshotFolders, createProjectDoc, exportBranchToLibrary, sealedBlobOf, createDoc } from "./docs.ts";
 import { docKind, formatDate, statsForText, decodeTextBytes, hex4, splitDatedName, isCodeTitle, splitTypedKind, textKind, type TextDocKind } from "./doc-model.ts";
 import { createFigureDesk } from "./figure-desk.ts";
+import { readBoard } from "./whiteboard/board-file.ts";
+import { createBoardDesk, type BoardDesk } from "./whiteboard/desk.ts";
 import { readdress } from "./markdown/readdress.ts";
 import { slimImage, makeCoverPng, NotAnImageError, type SlimResult } from "./image/import-image.ts";
 import { sniffImageSize, importPageName } from "./image/policy.ts";
@@ -91,6 +93,7 @@ shieldDocument(document);
 let pip: Pip | null = null;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => (document.getElementById(id) ?? pip?.window?.document.getElementById(id)) as T;
 let imeDockReady = false;   // 软键盘那一块建好了没：renderMicVisibility 可能在它之前被调（boot 早期的 onChanged；v2.3.31 话筒进键盘）
+let boards: BoardDesk | null = null;   // 白板（v4.0.26）：在 figures 那里建，换稿、换页的回调在那之前就会叫
 
 // ── 早期初始化（DOM 已就绪：module 默认 deferred）──
 initI18n();
@@ -344,7 +347,7 @@ const ensureFileUnlocked = (name: string) => cryptoEnsureFileUnlocked(name,
 const editor = createEditor({
   editor: editorEl, sheet: paperScroll, setStatus, setState, onTextLoaded: textLoaded, focusText: () => focusWriting(),
   isSignedIn: () => auth.isSignedIn(),
-  onDocChanged: () => { renderTopbar(); renderLockCard(); renderSaveButton(); renderWordCount(); renderCoverButton(); renderHiddenBadge(); syncEditorChars(); syncEditorFont(); renderAdvLines(); renderAdvStage(); renderPageKin(); syncMarkdown(); drawer.refresh(); rememberLastActive(); },   // renderPageKin：离开书回 txt 稿时收掉「..」与子节目录
+  onDocChanged: () => { renderTopbar(); renderLockCard(); renderSaveButton(); renderWordCount(); renderCoverButton(); renderHiddenBadge(); syncEditorChars(); syncEditorFont(); renderAdvLines(); renderAdvStage(); renderPageKin(); boards?.sync(); syncMarkdown(); drawer.refresh(); rememberLastActive(); },   // renderPageKin：离开书回 txt 稿时收掉「..」与子节目录
   ensureUnlocked, ensureFileUnlocked,
   onBeforeLoad: () => { voiceAbortHook?.(); if (ime.isComposing()) { ime.resetComposition(); renderImeState(); } },   // 没提交的拼音别漏进下一篇（2026-09-04 复现：上一篇残留「def」进了新稿）
   onReplacing: (on) => setReplacing(on),
@@ -353,23 +356,26 @@ const editor = createEditor({
 });
 let voiceAbortHook: (() => void) | null = null;
 // ── 参考窗（ADR-0016）：宿主适配层；书模式的钩子在 createProjectMode 里接（保存前 collect / 开书后 apply / 页改动 → 链接卡重取）。──
+/** 键盘（内置的那一块 + 系统的）盖住窗口底下多高（px）。 */
+function keyboardHeight(): number { const st = document.documentElement.style; return Math.round((parseFloat(st.getPropertyValue("--dock-h")) || 0) + (parseFloat(st.getPropertyValue("--kb-offset")) || 0)); }
 const refHost = createReferenceHost({
   el: $<WpReferenceWindow>("referenceWindow"), fileInput: $<HTMLInputElement>("referenceFileInput"), setStatus,
   topFloor: () => Math.round(document.querySelector<HTMLElement>("header.top-bar")?.getBoundingClientRect().bottom ?? 0),
-  bottomFloor: () => { const st = document.documentElement.style; return Math.round((parseFloat(st.getPropertyValue("--dock-h")) || 0) + (parseFloat(st.getPropertyValue("--kb-offset")) || 0)); },
+  bottomFloor: keyboardHeight,
   focusEditor: () => focusWriting(),
 });
 // ── 2.0 工程模式（ADR-0008）：同一个 textarea 两种稿；txt 编辑器在工程期 park。门面 = 谁活着问谁。──
 const project = createProjectMode({
+  pendingPages: () => boards?.flush(),
   references: refHost.hooks,
   editorEl, onTextLoaded: textLoaded, focusText: () => focusWriting(), sheet: paperScroll, titleEl: $<HTMLTextAreaElement>("nodeTitle"), foldTitle: (full) => foldDatePrefix(full, hideDatePrefixOn()), setStatus, setState,
   onTitleResize: () => fitTitle(),
   imageBox: $("pageImage"), imageEl: $<HTMLImageElement>("pageImageImg"), imageMeta: $("pageImageMeta"),
   imageMetaText: (o) => t("img.meta", { name: o.name, w: o.w, h: o.h, size: humanSize(o.bytes) }),
   isSignedIn: () => auth.isSignedIn(),
-  onChanged: () => { renderTopbar(); renderLockCard(); renderSaveButton(); renderWordCount(); renderCoverButton(); renderHiddenBadge(); syncEditorChars(); syncEditorFont(); renderAdvLines(); renderAdvStage(); renderMicVisibility(); renderPageNav(); renderPageKin(); syncMarkdown(); edgeSidebar.render(); drawer.refresh(); rememberLastActive(); },   // renderLockCard：书开/新建时重画锁卡，否则上一篇锁定加密稿留下的「xxx 是加密稿」卡一直盖着（user 2026-09-10）
+  onChanged: () => { renderTopbar(); renderLockCard(); renderSaveButton(); renderWordCount(); renderCoverButton(); renderHiddenBadge(); syncEditorChars(); syncEditorFont(); renderAdvLines(); renderAdvStage(); renderMicVisibility(); renderPageNav(); renderPageKin(); boards?.sync(); syncMarkdown(); edgeSidebar.render(); drawer.refresh(); rememberLastActive(); },   // renderLockCard：书开/新建时重画锁卡，否则上一篇锁定加密稿留下的「xxx 是加密稿」卡一直盖着（user 2026-09-10）
   onBeforeLoad: () => { voiceAbortHook?.(); if (ime.isComposing()) { ime.resetComposition(); renderImeState(); } },
-  onReplacing: (on) => setReplacing(on),
+  onReplacing: (on) => { setReplacing(on); boards?.sync(); },
   askName: (title, def, hint) => openInputSheet(title, { message: hint, defaultValue: def, placeholder: t("edge.namePh"), okLabel: t("common.ok") }),
   confirmUpgradeRenames: (renamed) => openConfirmSheet(t("project.upgradeTitle", { n: renamed.length }), t("project.upgradeMsg", { list: renamed.map((r) => `${r.from} → ${r.to}`).join("\n") }), { okLabel: t("project.upgradeOk"), cancelLabel: t("project.upgradeCancel") }),
   isUnlocked, ensureUnlocked, onLockChange: (cb) => { onLockChange(cb); },
@@ -653,6 +659,7 @@ mdPage = createMarkdownDisplay({
   label: t("md.editAria"),
   room: () => { const cs = getComputedStyle(sheet); return Math.max(72, 0.4 * (sheet.clientHeight - (parseFloat(cs.scrollPaddingTop) || 0) - (parseFloat(cs.scrollPaddingBottom) || 0))); },
   onFollow: () => followCaret(),
+  onPicture: (page) => { void boards?.show(page); },
   holdFormula: () => { if (!ime.isComposing()) return false; setStatus(t("fk.composing")); return true; },
   image: (src, own) => {
     const from = project.current(), s = project.session();
@@ -662,7 +669,8 @@ mdPage = createMarkdownDisplay({
     if (to.kind === "missing") return { kind: "note", text: to.suggest ? t("md.imageSuggest", { src, right: to.suggest }) : t("md.imageMissing", { src }) };
     const bytes = nodeKind(to.path) === "image" ? s.bytesOf(to.path) : null;
     if (!bytes) return { kind: "note", text: t("md.imageNotPicture", { src }) };
-    return { kind: "image", url: own(URL.createObjectURL(new Blob([bytes as unknown as BlobPart], { type: IMAGE_MIME[nodeExt(to.path)] ?? "application/octet-stream" }))) };
+    const board = readBoard(bytes);
+    return { ...(board && { ink: true, ...(board.size && { size: board.size }), ...(!project.readOnly() && { open: to.path, tip: t("board.openTip") }), ...(!board.drawn && { note: t("board.behind") }) }), kind: "image", url: own(URL.createObjectURL(new Blob([bytes as unknown as BlobPart], { type: IMAGE_MIME[nodeExt(to.path)] ?? "application/octet-stream" }))) };
   },
   brokenImage: (src) => t("md.imageBroken", { src }), mathError: (e) => t("md.mathError", { e }),
   layout: () => ({ lineHeight: paper.lineHeight(), font: parseFloat(getComputedStyle(editorEl).fontSize) || 16, columns: paper.columns(), blank: paper.blank(), rows: rowAlignPref() ? { base: paper.baseline(), rule: paper.ruleTop() } : null }),
@@ -1319,11 +1327,28 @@ async function pickImagesFlow(replace = false, as: "sibling" | "child" = "child"
   pendingHd = r.checked; if (!replace) pendingAs = as;
   const input = replace ? imageReplaceInput : imageFileInput; input.value = ""; input.click();
 }
-imageFileInput.addEventListener("change", () => { const files = [...(imageFileInput.files ?? [])]; imageFileInput.value = ""; if (!files.length) return; if (pendingAs === "text") { pendingAs = "child"; void figures.insert(files); } else void importImageFiles(files, { hd: pendingHd }); });
+imageFileInput.addEventListener("change", () => { const files = [...(imageFileInput.files ?? [])]; imageFileInput.value = ""; if (!files.length) return; if (pendingAs === "text") { pendingAs = "child"; if (project.active()) void figures.insert(files); else void liftForFigures(files); } else void importImageFiles(files, { hd: pendingHd }); });
 imageReplaceInput.addEventListener("change", () => { const f = imageReplaceInput.files?.[0]; imageReplaceInput.value = ""; if (f) void replaceImageFlow(f, { hd: pendingHd }); });
 /** 正文里的贴图（v4.0.25，figure-desk.ts）：Markdown 页上粘贴、拖进来、「正文里插图…」都走它。别的页照旧加成图片页。 */
 const bodyField = (): Field | null => (adv?.active ? fieldAt(advInput) : mdPage?.formulaField() ? null : mdPage?.field() ?? fieldAt(editorEl));
 const figures = createFigureDesk({ project, body: bodyField, focusBody: () => focusWriting(), setStatus, humanSize, added: () => edgeSidebar.render() });
+/** 正文里的白板（v4.0.26，whiteboard/desk.ts）。单篇稿里没有放它的地方：先变成书。 */
+boards = createBoardDesk({
+  root: $("board"), project, figures, body: bodyField, focusBody: () => focusWriting(), setStatus, covered: keyboardHeight,
+  redrawn: (path) => { if (project.coverPage() === path) void refreshCover(path).catch((e: unknown) => reportError(e, "warning")); },
+});
+async function insertBoard(): Promise<void> {
+  closePipIfOpen();
+  if (!project.active() && !(await liftForPictures(t("board.lift")))) return;
+  await boards!.show(null);
+}
+/** 封面就是这一页、这一页的图换过了：封面照新的重做，腰封上的字留着。 */
+async function refreshCover(path: string): Promise<void> {
+  const bytes = project.session()?.bytesOf(path), thumb = project.thumbnail();
+  if (!bytes || !thumb) return;
+  const png = await makeCoverPng(bytes, readPngText(thumb)[PNG_BLURB_KEYWORD] ?? null);
+  if (project.coverPage() === path && project.setThumbnail(png, path)) galleryHost.invalidateThumb(project.name() ?? "");
+}
 function pickFigures(): void { pendingAs = "text"; imageFileInput.value = ""; imageFileInput.click(); }
 async function importImageFiles(files: File[], opts: { hd: boolean; unnamed?: boolean }): Promise<void> {   // unnamed：粘贴的位图浏览器一律叫 image.png，不算有名 → 日期码
   if (!project.active()) { setStatus(t("img.dropTxtMode"), { error: true }); return; }
@@ -1369,6 +1394,7 @@ function renderCoverButton(): void {
   const isCover = !!cur && project.coverPage() === cur;
   b.disabled = isCover; b.textContent = t(isCover ? "img.isCover" : "img.setCover");
   const isBackdrop = !!cur && advBackdropPage() === cur;
+  const bytes = project.pageBytes(); $<HTMLButtonElement>("pageImageBoard").hidden = !bytes || !readBoard(bytes);
   $("pageImageAdvBackdrop").textContent = t(isBackdrop ? "img.unsetAdvBackdrop" : "img.setAdvBackdrop");
 }
 /** 替换图片：保名保边（字节类型变了扩展名跟着变）；它若正是封面（重算 thumb 比对字节，零字段）→ 封面跟着换。 */
@@ -1388,6 +1414,7 @@ async function replaceImageFlow(file: File, opts: { hd: boolean }): Promise<void
   } catch (e) { if (e instanceof NotAnImageError) setStatus(t("img.notImage", { name: file.name }), { error: true }); else { reportError(e, "warning"); setStatus(t("img.failed", { e: errText(e) }), { error: true }); } }
 }
 $("pageImageCover").addEventListener("click", () => { void setCoverFlow(); });
+$("pageImageBoard").addEventListener("click", () => { const cur = project.current(); if (cur) void boards!.show(cur); });
 // 对话框模式的背景（v3.0.0，user 2026-10-25「背景可以配置一张图片页引用」「做成视图层全书配置，只是用来cue」「反正嫌麻烦可以不配置」）：
 //   全书一张 = 这本书 editor-state `advBackdrop`（图片页名；改名跟着改、页没了跟着没，graph.ts）。在图片页下方设 / 取消；台上右上角收起 / 露出（本机记住，device-kv `advBackdropHidden`）。
 //   不做每页一张、不做「读自己第一个孩子的插图」、不做每段带元数据（user 同日「应该用不着」「不太想滑坡成每段都有元数据的galge编辑器」）。
@@ -1496,10 +1523,14 @@ async function clipboardPictures(): Promise<Blob[]> {
 /** 单篇的 Markdown 稿里贴图：稿子放不下图，先变成书，再放在光标那儿。 */
 async function liftForFigures(files: Blob[], ask = false): Promise<boolean> {
   if (project.active() || !editor.canEdit() || editor.kind() !== "md") return false;
+  if (await liftForPictures(t("fig.lift"))) await figures.insert(files, { ask });   // 不然 = 取消了，或者没建成（已经说过为什么）
+  return true;
+}
+/** 单篇的 Markdown 稿变成书，光标留在原处。 */
+async function liftForPictures(message: string): Promise<boolean> {
   const { selectionStart: a, selectionEnd: b } = editorEl;
-  if (!(await liftDraftToBook({ message: t("fig.lift"), blank: true }))) return true;   // 取消了，或者没建成（已经说过为什么）
+  if (!(await liftDraftToBook({ message, blank: true }))) return false;
   editorEl.setSelectionRange(a, b);
-  await figures.insert(files, { ask });
   return true;
 }
 /** 把当前这篇单篇稿变成书（user 2026-09-10「加一个把 draft lift 成书的机制（保留 draft?）」）：正文 → 新书第一页（页名 = 稿名，Markdown 稿 = Markdown 页），书名默认 = 稿名；
@@ -1530,15 +1561,20 @@ const addPageButton = $<HTMLButtonElement>("addPageButton");
 addPageButton.addEventListener("click", (e) => {
   e.stopPropagation();
   const cur = project.current(); const inTree = !!cur && project.isInTree(cur);
+  if (!project.active()) {   // 单篇的 Markdown 稿：只有往正文里放的两样（v4.0.26）
+    togglePopupMenu({ anchor: addPageButton, align: "right", items: () => [{ id: "figure", label: t("fig.insert"), icon: "image" }, { id: "board", label: t("board.insert"), icon: "pen" }], onPick: (id) => { if (id === "figure") pickFigures(); else void insertBoard(); } });
+    return;
+  }
   togglePopupMenu({ anchor: addPageButton, align: "right", items: () => [
     { id: "sibling", label: t("edge.addSibling"), icon: "new", hidden: !inTree },
     { id: "child", label: t("edge.addChild"), icon: "new" },
     { id: "figure", label: t("fig.insert"), icon: "image", hidden: !cur || nodeKind(cur) !== "md", disabled: !project.canEdit(), separatorBefore: true },   // 正文里插图（v4.0.25）：没有键盘的设备靠它
+    { id: "board", label: t("board.insert"), icon: "pen", hidden: !cur || nodeKind(cur) !== "md", disabled: !project.canEdit() },
     { id: "move", label: t("edge.moveTo"), icon: "move-to-file", separatorBefore: true },   // 挪到…（pick sheet；书的末尾 = 空树唯一入口，v2.1.6 归入主干并入）
     { id: "toRef", label: t("ref.sendToRef"), icon: "picture-in-picture", separatorBefore: true, disabled: !project.canEdit() },   // 这一页 → 参考窗（链接卡；ADR-0016）
     { id: "hide", separatorBefore: true, label: t(cur && project.isHidden(cur) ? "edge.unhide" : "edge.hide"), icon: cur && project.isHidden(cur) ? "visibility-show" : "visibility-hide", disabled: !project.canEdit() },   // 隐藏 = 不出门（导出 / 长图 / 字数），连同子节（Unity 语义；user 2026-09-30）
     { id: "convert", label: t(cur && nodeKind(cur) === "md" ? "edge.toPlain" : "edge.toMarkdown"), hidden: !cur || !isTextPage(cur), disabled: !project.canEdit() },   // 换成另一种正文页（v4.0.1）：只换扩展名，字不动
-  ], onPick: (id) => { if (id === "move") { if (cur) void movePageFlow(cur); } else if (id === "toRef") { if (cur) refHost.sendPage(cur); } else if (id === "hide") { if (cur) toggleHiddenFlow(cur); } else if (id === "convert") { if (cur) convertPageFlow(cur); } else if (id === "figure") pickFigures(); else void addPageFlow(id === "sibling" ? "sibling" : "child"); } });
+  ], onPick: (id) => { if (id === "move") { if (cur) void movePageFlow(cur); } else if (id === "toRef") { if (cur) refHost.sendPage(cur); } else if (id === "hide") { if (cur) toggleHiddenFlow(cur); } else if (id === "convert") { if (cur) convertPageFlow(cur); } else if (id === "figure") pickFigures(); else if (id === "board") void insertBoard(); else void addPageFlow(id === "sibling" ? "sibling" : "child"); } });
 });
 /** 纯文本页 ↔ Markdown 页（v4.0.1）。 */
 function convertPageFlow(name: string): void {
@@ -1922,7 +1958,7 @@ function renderTopbar(): void {
     renderMicVisibility();
     return;
   }
-  addPageButton.hidden = true;
+  addPageButton.hidden = editor.kind() !== "md" || !editor.canEdit();
   const st = editor.state;
   const hasDoc = !!st.name || !!st.pendingDate;
   const dn = editor.displayName();
@@ -2174,7 +2210,7 @@ const imeDock = createImeDock({
   onHideRequest: () => { kbHiddenBy = "user"; kbSummoned = false; },
   onMic: () => toggleMic(),   // 手机键盘底排的话筒键（v2.3.31）= 纸面话筒钮同一个动作
   onLayout: () => {
-    paper.refresh(); syncBodyHeight(); renderMicVisibility(); followCaret(); refHost.relayout();   // renderMicVisibility 里含 renderKbToggle；键盘露 / 收 = 话筒在键盘里还是在纸上
+    paper.refresh(); syncBodyHeight(); renderMicVisibility(); followCaret(); refHost.relayout(); boards?.relayout();   // renderMicVisibility 里含 renderKbToggle；键盘露 / 收 = 话筒在键盘里还是在纸上
     const f = input.focused()?.el; if (f?.closest(".crypto-modal")) f.scrollIntoView({ block: "nearest" });   // sheet 里的框：键盘露出来之后别被它挡住
   },
 });
@@ -2510,6 +2546,7 @@ function applyTheme(v: ThemePref): void {
     const input = opt.querySelector("input"); if (input) input.checked = on;
   }
   if (pixelNow) { paper.refresh(); syncBodyHeight(); }   // 液晶屏关着时像素字的颜色跟纸色走：重画
+  boards?.refreshTheme();
 }
 $("themePicker").addEventListener("change", (event) => {
   const v = (event.target as HTMLInputElement | null)?.value;
@@ -2517,7 +2554,7 @@ $("themePicker").addEventListener("change", (event) => {
   deviceKvSet("theme", v === "day" ? null : v); applyTheme(v);
 });
 applyTheme(themePref());
-window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", () => { if (themePref() === "auto" && pixelNow) { paper.refresh(); syncBodyHeight(); } });
+window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", () => { if (themePref() !== "auto") return; boards?.refreshTheme(); if (pixelNow) { paper.refresh(); syncBodyHeight(); } });
 lcdScreenToggle.addEventListener("change", () => { prefs.setItem("lcdScreen", lcdScreenToggle.checked); applyLcdScreen(); paper.refresh(); syncBodyHeight(); });
 prefs.onChange("lcdScreen", () => { applyLcdScreen(); paper.refresh(); syncBodyHeight(); });
 function syncEditorFont(): void { const id = editorFontPref(); if (editorFontNow !== id) applyEditorFont(id); }
@@ -3071,7 +3108,7 @@ onUserOfflineChange(() => { renderCloudButton(); renderSaveButton(); });
 
 const idle = initIdleGate({
   overlay: $("idleOverlay"),
-  onIdle: () => { closePipIfOpen(); if (auth.isSignedIn()) { void pushNowAny(); void pushUserDict(); rememberLastActive(); } else void flushLocalAny(); },   // 闲置锁屏先收回小窗：加密稿的明文不留在置顶窗里（设计稿 §3）
+  onIdle: () => { closePipIfOpen(); boards?.rest(); if (auth.isSignedIn()) { void pushNowAny(); void pushUserDict(); rememberLastActive(); } else void flushLocalAny(); },   // 闲置锁屏先收回小窗：加密稿的明文不留在置顶窗里（设计稿 §3）
   onResume: async () => { hiddenAt = 0; await gate.wake(true); if (!gate.locked() && cloudOnline()) await resumeSync(); },   // 闲置锁屏醒来 = 离开得久：先罩住核一遍（核不上 = 闸，不走后面那轮）
   focusEditor: () => focusWriting(),
 });
@@ -3096,7 +3133,7 @@ document.addEventListener("keydown", (event: KeyboardEvent) => {
 });
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") hiddenAt ||= Date.now();
-  if (document.visibilityState === "hidden") { void flushLocalAny().then(() => { if (auth.isSignedIn()) return pushNowAny(); }); void pushUserDict(); void encDict.sealNow(false).then(() => flushCollections()); }
+  if (document.visibilityState === "hidden") { boards?.rest(); void flushLocalAny().then(() => { if (auth.isSignedIn()) return pushNowAny(); }); void pushUserDict(); void encDict.sealNow(false).then(() => flushCollections()); }
 });
 // #60-C 同款（2026-09-09，对账 WeebPaint v0.14.4）：只在 persisted=false（页面真在销毁）时写。persisted=true = 要进 bfcache：WebKit 上 pagehide 里起的
 //   IDB 写永远 commit 不了，只会把锁冻在旧页里、让 redirect 回来的新页全挂（WeebPaint ai-docs/20260909-bfcache-idb-lock-daily-reauth-analysis.md）；

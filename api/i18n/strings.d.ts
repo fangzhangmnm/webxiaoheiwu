@@ -3720,6 +3720,158 @@ export declare const S: {
         readonly zh: "单篇稿里放不下图。变成书以后，图就放在光标那儿。原稿留在书库里。";
         readonly en: "A single draft can't hold pictures. Once it is a book, the picture goes in at the caret. The original draft stays in the library.";
     };
+    readonly "board.title": {
+        readonly zh: "白板";
+        readonly en: "Whiteboard";
+    };
+    readonly "board.insert": {
+        readonly zh: "正文里插白板";
+        readonly en: "Insert whiteboard";
+    };
+    readonly "board.autoName": {
+        readonly zh: "白板{n}";
+        readonly en: "board{n}";
+    };
+    readonly "board.open": {
+        readonly zh: "打开白板";
+        readonly en: "Open whiteboard";
+    };
+    readonly "board.openTip": {
+        readonly zh: "点开接着画";
+        readonly en: "Click to keep drawing";
+    };
+    readonly "board.behind": {
+        readonly zh: "有几笔还没画进图里，点开再点「完成」就补上";
+        readonly en: "Some strokes aren't in the picture yet. Open it and press Done";
+    };
+    readonly "board.done": {
+        readonly zh: "完成";
+        readonly en: "Done";
+    };
+    readonly "board.doneTip": {
+        readonly zh: "完成（Esc）";
+        readonly en: "Done (Esc)";
+    };
+    readonly "board.pen": {
+        readonly zh: "笔（P）";
+        readonly en: "Pen (P)";
+    };
+    readonly "board.eraser": {
+        readonly zh: "橡皮（E）";
+        readonly en: "Eraser (E)";
+    };
+    readonly "board.select": {
+        readonly zh: "套索：圈起来能挪、复制、删（S）";
+        readonly en: "Lasso: circle to move, copy or delete (S)";
+    };
+    readonly "board.text": {
+        readonly zh: "文字：拖一个框，$…$ 里写公式，回车写完（T）";
+        readonly en: "Text: drag a box, write formulas in $…$, Enter to finish (T)";
+    };
+    readonly "board.hand": {
+        readonly zh: "平移（H，或者按住空格拖）";
+        readonly en: "Pan (H, or hold Space and drag)";
+    };
+    readonly "board.ink": {
+        readonly zh: "墨色";
+        readonly en: "Ink";
+    };
+    readonly "board.red": {
+        readonly zh: "红";
+        readonly en: "Red";
+    };
+    readonly "board.blue": {
+        readonly zh: "蓝";
+        readonly en: "Blue";
+    };
+    readonly "board.green": {
+        readonly zh: "绿";
+        readonly en: "Green";
+    };
+    readonly "board.thin": {
+        readonly zh: "细";
+        readonly en: "Thin";
+    };
+    readonly "board.medium": {
+        readonly zh: "中";
+        readonly en: "Medium";
+    };
+    readonly "board.thick": {
+        readonly zh: "粗";
+        readonly en: "Thick";
+    };
+    readonly "board.undo": {
+        readonly zh: "撤销（Ctrl+Z）";
+        readonly en: "Undo (Ctrl+Z)";
+    };
+    readonly "board.redo": {
+        readonly zh: "重做（Ctrl+Y）";
+        readonly en: "Redo (Ctrl+Y)";
+    };
+    readonly "board.copy": {
+        readonly zh: "复制选中的（Ctrl+D）";
+        readonly en: "Duplicate selection (Ctrl+D)";
+    };
+    readonly "board.delete": {
+        readonly zh: "删掉选中的（Delete）";
+        readonly en: "Delete selection (Delete)";
+    };
+    readonly "board.fit": {
+        readonly zh: "回到写过的地方（0）";
+        readonly en: "Back to what's drawn (0)";
+    };
+    readonly "board.finger": {
+        readonly zh: "手指也能写";
+        readonly en: "Draw with a finger";
+    };
+    readonly "board.textPlaceholder": {
+        readonly zh: "打字，$…$ 里是公式";
+        readonly en: "Type; $…$ makes a formula";
+    };
+    readonly "board.lift": {
+        readonly zh: "单篇稿里放不下白板。变成书以后，白板就放在光标那儿。原稿留在书库里。";
+        readonly en: "A single draft can't hold a whiteboard. Once it is a book, the whiteboard goes in at the caret. The original draft stays in the library.";
+    };
+    readonly "board.failed": {
+        readonly zh: "白板没打开：{e}";
+        readonly en: "Couldn't open the whiteboard: {e}";
+    };
+    readonly "board.libFailed": {
+        readonly zh: "公式要用的部件没取到，照原文显示：{e}";
+        readonly en: "Couldn't load the formula parts; showing the source: {e}";
+    };
+    readonly "board.unreadable": {
+        readonly zh: "这块白板的原稿读不了，图还在，没有动它";
+        readonly en: "Can't read this whiteboard's strokes. The picture is untouched";
+    };
+    readonly "board.diverged": {
+        readonly zh: "别的设备也改过这块白板，这边的另存成「{name}」，两块都在";
+        readonly en: "Another device also changed this whiteboard. This copy is saved as “{name}”; both are kept";
+    };
+    readonly "board.gone": {
+        readonly zh: "这块白板已经不在书里了";
+        readonly en: "This whiteboard is no longer in the book";
+    };
+    readonly "board.drawFailed": {
+        readonly zh: "笔迹存好了，图没画成：{e}";
+        readonly en: "The strokes are saved, but the picture wasn't redrawn: {e}";
+    };
+    readonly "board.skipped": {
+        readonly zh: "有 {n} 块文字没画进图里，原稿里还在";
+        readonly en: "{n} text blocks aren't in the picture; they are still on the whiteboard";
+    };
+    readonly "board.stuckTitle": {
+        readonly zh: "这几笔现在存不进去";
+        readonly en: "These strokes can't be saved right now";
+    };
+    readonly "board.stuckMsg": {
+        readonly zh: "书现在不能改（刚锁上，或者正在换成云端的新版）。可以先不关，等一会儿再点「完成」。";
+        readonly en: "The book can't be changed at the moment (just locked, or being replaced by the cloud version). You can keep the whiteboard open and press Done later.";
+    };
+    readonly "board.stuckOk": {
+        readonly zh: "不要这几笔，关掉";
+        readonly en: "Discard them and close";
+    };
     readonly "img.pasteAddOk": {
         readonly zh: "加成新页";
         readonly en: "Add as pages";

@@ -15,6 +15,8 @@ const STATIC_PRECACHE = [
   "./icon-512.png",
   "./styles.css",
   "./vendor/internal-css/gallery.css",
+  "./vendor/internal-css/whiteboard.css",
+  "./vendor/html2canvas/html2canvas.min.js",
   // 公式（锁着的 Markdown 页，v4.0.4）：0.6 MB，断网也要看得见。排版那个包（CodeMirror）带内容 hash，在下面跟主包一起抠
   "./vendor/katex/katex.min.js",
   "./vendor/katex/katex.min.css",
@@ -89,16 +91,18 @@ async function getCurrentBundleUrl() {
   const w = html.match(/<meta name="asr-worker" content="(\.\/dist\/asr-worker-[a-z0-9-]+\.js)"/i);
   // Markdown 的成品（<meta name="markdown-view">，同为 content-hash）：用到才取，但随壳预缓存，断网打开锁着的 Markdown 页也有
   const v = html.match(/<meta name="markdown-view" content="(\.\/dist\/markdown-view-[a-z0-9-]+\.mjs)"/i);
-  return { html, bundleUrl: m[1], workerUrl: w ? w[1] : null, viewUrl: v ? v[1] : null };
+  // 白板（<meta name="whiteboard">）：同上
+  const b = html.match(/<meta name="whiteboard" content="(\.\/dist\/whiteboard-[a-z0-9-]+\.mjs)"/i);
+  return { html, bundleUrl: m[1], workerUrl: w ? w[1] : null, viewUrl: v ? v[1] : null, boardUrl: b ? b[1] : null };
 }
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
-    const { bundleUrl, workerUrl, viewUrl } = await getCurrentBundleUrl();
+    const { bundleUrl, workerUrl, viewUrl, boardUrl } = await getCurrentBundleUrl();
     const bundleHash = bundleUrl.match(/xiaoheiwu-([a-z0-9-]+)\.mjs/i)?.[1] || "boot";
     CACHE_NAME = `${OWN_PREFIX}${bundleHash}`;
     const cache = await caches.open(CACHE_NAME);
-    const urls = [...STATIC_PRECACHE, bundleUrl, ...(workerUrl ? [workerUrl] : []), ...(viewUrl ? [viewUrl] : [])];   // .map 不预缓存（审计 L27）
+    const urls = [...STATIC_PRECACHE, bundleUrl, ...(workerUrl ? [workerUrl] : []), ...(viewUrl ? [viewUrl] : []), ...(boardUrl ? [boardUrl] : [])];   // .map 不预缓存（审计 L27）
     await Promise.all(urls.map((u) =>
       fetch(u, { cache: "no-store" })
         .then((r) => (r.ok ? cache.put(u, r) : null))

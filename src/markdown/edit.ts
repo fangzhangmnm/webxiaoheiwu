@@ -35,6 +35,8 @@ export interface EditHooks {
   onFormula(face: Field | null): void;
   /** 内置输入法里还有没选完的拼音：点公式先不进去，这一下什么都不动。 */
   holdFormula(): boolean;
+  /** 点了一张能打开的图（PageImage.open）。光标没动。 */
+  onPicture(page: string): void;
   /** 给读屏的名字。 */
   label: string;
 }
@@ -219,6 +221,7 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
 
   let before: EditorSelection | null = null;   // 按下去之前的选区：点开链接不挪光标
   const anchorOf = (e: Event): HTMLAnchorElement | null => (e.target as Element).closest?.<HTMLAnchorElement>("a.md-link[href]") ?? null;
+  const pictureOf = (e: MouseEvent): string | null => (e.button || e.shiftKey || anchorOf(e) ? null : (e.target as Element).closest<HTMLElement>("[data-open]")?.dataset.open ?? null);   // Shift+点照旧选字
   function press(e: MouseEvent, v: EditorView): boolean {
     before = v.state.selection;
     if (e.button !== 0) return false;
@@ -229,6 +232,7 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
       if (box?.kind === "box" && box.box.type === "check" && !v.state.readOnly) v.dispatch({ changes: { from: box.from + 1, to: box.from + 2, insert: box.box.done ? " " : "x" }, userEvent: "input" });
       return true;
     }
+    if (pictureOf(e)) { e.preventDefault(); return true; }
     const ink = target.closest<HTMLElement>(".md-math, .md-math-block");
     if (ink && !e.shiftKey && !anchorOf(e) && !target.closest(".md-table")) {   // 排好的公式：点哪改哪
       const held = pressed;   // 触屏的 mousedown 在松手之后才来：没按着就别记成按着，不然画面冻到下一次点
@@ -244,7 +248,8 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
     return true;
   }
   function open(e: MouseEvent, v: EditorView): boolean {
-    const link = anchorOf(e);
+    const link = anchorOf(e), picture = pictureOf(e);
+    if (picture) { e.preventDefault(); hooks.onPicture(picture); return true; }
     if (!link) return false;
     e.preventDefault();
     if (e.button !== 0 || !v.state.selection.main.empty) return true;   // 拖着选了字，不算点

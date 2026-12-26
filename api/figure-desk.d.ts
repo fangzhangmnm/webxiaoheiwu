@@ -14,6 +14,11 @@ export interface FigureDeskDeps {
 }
 export declare function createFigureDesk(d: FigureDeskDeps): {
     takes: () => boolean;
+    link: (path: string) => string;
+    place: (items: Parameters<ProjectMode["addFigures"]>[0]) => {
+        path: string;
+        twin: boolean;
+    }[] | null;
     insert: (files: readonly Blob[], { ask }?: {
         ask?: boolean | undefined;
     }) => Promise<boolean>;

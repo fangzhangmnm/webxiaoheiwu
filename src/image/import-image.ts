@@ -3,6 +3,7 @@
 //   makeCoverPng：任一图片页字节 → 封面 PNG（gallery 包 makeThumbAdaptive：≤256²、≤70 KB、白底），写进 Thumbnails/thumbnail.png 由 session 做。
 import { areaResampleRgba, flattenWhiteInPlace, makeThumbAdaptive, withPngText, PNG_BLURB_KEYWORD, type RgbaImage } from "@internal/gallery";
 import { sniffImageSize, sniffImageType, planImageImport, isFatGif, fitShort, IMPORT_JPEG_QUALITY, EXT_FOR_TYPE, type ImageType } from "./policy.ts";
+import { readBoard } from "../whiteboard/board-file.ts";
 import { stripMetadata, readJpegOrientation } from "./metadata.ts";
 import { decodeToRgba, encodeJpeg, encodePng, probeSize } from "./codec.ts";
 
@@ -19,7 +20,7 @@ export interface SlimResult {
 export async function slimImage(file: Blob, opts: { hd: boolean }): Promise<SlimResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const type = sniffImageType(bytes); if (!type) throw new NotAnImageError();
-  if (type === "gif") return { bytes, type, ext: "gif", from: bytes.length, to: bytes.length, scaled: false, reencoded: false, fatGif: isFatGif(bytes.length) };
+  if (type === "gif" || readBoard(bytes)) return { bytes, type, ext: EXT_FOR_TYPE[type], from: bytes.length, to: bytes.length, scaled: false, reencoded: false, fatGif: type === "gif" && isFatGif(bytes.length) };   // 带原稿的白板：重编码原稿就没了
   const orientation = type === "jpeg" ? readJpegOrientation(bytes) : null;
   const img = await decodeToRgba(new Blob([bytes as unknown as BlobPart]));
   const plan = planImageImport({ type, w: img.w, h: img.h, orientation, hd: opts.hd });
@@ -45,10 +46,12 @@ export async function readFigure(file: Blob): Promise<Figure> {
   const bytes = type === "gif" ? raw : stripMetadata(raw, type);
   return { bytes, type, ext: EXT_FOR_TYPE[type], ...(sniffImageSize(bytes) ?? await probeSize(asBlob(bytes))) };
 }
-/** 等比缩到短边 = short。PNG 还是 PNG（截图里的字不糊，透明的留着），别的存成 JPEG。动图不缩。 */
+/** 不缩的：动图，带原稿的白板（重编码原稿就没了）。 */
+export const keepsSize = (figure: Figure): boolean => figure.type === "gif" || !!readBoard(figure.bytes);
+/** 等比缩到短边 = short。PNG 还是 PNG（截图里的字不糊，透明的留着），别的存成 JPEG。 */
 export async function shrinkFigure(figure: Figure, short: number): Promise<Figure> {
   const { w, h } = fitShort(figure, short);
-  if (figure.type === "gif" || (w === figure.w && h === figure.h)) return figure;
+  if (keepsSize(figure) || (w === figure.w && h === figure.h)) return figure;
   const from = await decodeToRgba(asBlob(figure.bytes)), px = areaResampleRgba(from.data, from.w, from.h, w, h);
   if (figure.type === "png") return { ...figure, bytes: await encodePng(px, w, h, 0), w, h };
   flattenWhiteInPlace(px);
