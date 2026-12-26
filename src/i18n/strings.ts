@@ -967,6 +967,7 @@ export const S = {
   "img.pasteAddOk":         { zh: "加成新页", en: "Add as pages" },
   // ── 参考窗（@internal/reference-window 宿主文案；ADR-0016，2026-09-29）──
   "ref.title":              { zh: "参考窗", en: "Reference window" },
+  "ref.temporary":          { zh: "临时参考：不存进稿子，刷新页面就没了", en: "Temporary references: not saved with the draft, gone after a reload" },
   "ref.sendToRef":          { zh: "发到参考窗", en: "Send to reference window" },
   "ref.load":               { zh: "导入文件…", en: "Import file…" },
   "ref.paste":              { zh: "粘贴", en: "Paste" },

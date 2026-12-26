@@ -238,7 +238,6 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
     $("edgeTxtPane").hidden = m.active() || !dk;
     $("edgeLift").hidden = !d.canLift();
     $("edgeConvert").querySelector("span")!.textContent = t(dk === "md" ? "draft.toPlain" : "draft.toMarkdown");
-    $("edgeReference").hidden = !m.active();   // txt 稿没有装参考的地方（参考永远跟着文档走，不做「只在这次有效」——user 2026-09-29）
     if (!m.active()) return;
     { const n = d.orphanCount(); const b = $("edgeOrphans"); b.hidden = n === 0; b.textContent = t("edge.orphans", { n }); }
     const cur = m.current();

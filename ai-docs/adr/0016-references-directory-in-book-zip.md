@@ -26,3 +26,11 @@
 - 增量重打（ADR-0015）照旧：没改的参考 entry passThrough；改了清单只重压清单。
 - 顺手抓到并修掉的老 bug：**废弃当前页会在 200 ms 后被静默撤销**——`discardPage` 改名后章节名框没回显 `_废-` 名，落盘的 `commitEditor` 把旧名当改名落回去（`mode.ts` discardPage 末尾补 `syncTitle()`；`npm run e2e:ref` 盖着）。
 - 测试：`test/project-format.test.mjs`「参考目录」四条；`test/redline-guard.test.mjs` 接缝；`npm run e2e:ref`（真 app + 假云两台设备 24 项：两处入口、改页 / 改名 / 废弃 / 彻底删除、editor-state、推云再开、导入 png、清单 v99 原样带回）；`npm run e2e:sync` 53 ✓；`tools/ui-audit.mjs` 两条预期改成含「参考窗」。真机零。
+
+## 修订 2026-12-25（Claude Code，会话 wxhw-kb5，v4.0.23）
+仓主：「单文件能给我开放一下临时的参考小窗吗，没这个我又死了」。改掉上面「决定」第 7 条和「否决」里关于单篇稿子的那半句：侧栏的「参考窗」入口在单篇稿子里也露。
+- 放进来的卡只在内存里，不进任何文件，不标脏。换一篇稿子还在，刷新页面就没了；打开时状态行说一声。
+- 开书时临时的卡和窗口位置收到一边，换成书自己的参考；关了书再拿出来。把单篇稿子升成书也一样，临时的卡不跟着进书。
+- 书的参考还没读完就要存的时候，等读完再存（`reference-host.ts` 的 `loaded`）。
+- 书里的规矩不变：参考跟着书走。
+- 测试：`npm run check` 740、`npm run e2e:ref` 44（多了单篇这一段）、smoke、`e2e:sync -- --changed` 660 绿；`tools/ui-audit.mjs` 有 15 条红，v4.0.22 上同样的 15 条，不是这次的。

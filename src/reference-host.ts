@@ -7,12 +7,13 @@
 //   · 链接卡（user 2026-09-29「link图片页和文字页…一个立绘只用存一次」）：卡上 target = "page:<页名>"，内容从书里现取，只显示不存；
 //     页改了 → 重取；页改名 → target 跟着改；页删了 → 卡上如实写「内容不可用」
 //   · 脏：加 / 删 / 挪卡 = 正经改动（mode.noteReferencesChanged）；翻页 / 滚动 / 字号 / 窗口位置 = 随下次保存写，不标脏（ADR-0010 口径）
+//   · 单篇稿子（没开着书）也能开：放进来的卡只在内存里，不进任何文件，换一篇还在，刷新就没了。开书时收到一边，换成书自己的参考；关了书再拿出来（仓主 2026-12-25「单文件能给我开放一下临时的参考小窗吗」；Claude Code，会话 wxhw-kb5）
 //   · 清单比库新（DeckManifestTooNewError）→ 目录原样带着、保存时原样写回、状态行如实说；不吞、不猜
 // 推不拉（user 2026-09-29「+里面去pull蛮akward的…在页面上加一个send to reference」）：「发到参考窗」在边栏的页行菜单里，
 //   宿主直接 deck.add，库不参与；参考窗自己的 ＋ 只剩导入文件 / 粘贴（云盘项藏掉）。
 import "@internal/reference-window";
-import type { WpReferenceWindow, RefMenuPort } from "@internal/reference-window";
-import { encodeDeck, decodeDeck, mimeForName, DeckManifestTooNewError } from "@internal/reference-window/deck";
+import type { WpReferenceWindow, RefMenuPort, RefPanelRect } from "@internal/reference-window";
+import { encodeDeck, decodeDeck, mimeForName, DeckManifestTooNewError, type DeckSnapshot } from "@internal/reference-window/deck";
 import { togglePopupMenu } from "./ui/popup-menu.ts";
 import { t } from "./i18n/index.ts";
 import { reportError } from "./error-badge.ts";
@@ -45,6 +46,9 @@ export function createReferenceHost(d: ReferenceHostDeps) {
   /** 清单比库新时整个目录原样带着（读时装下、存时原样写回），直到用户在新版里打开。null = 正常态。 */
   let carried: Map<string, Uint8Array> | null = null;
   let applying = false;                              // apply 期间牌组的 reset 不算用户改动
+  let inBook = false;                                // 牌组里现在是书的参考（true）还是临时的卡
+  let aside: { deck: DeckSnapshot; rect: RefPanelRect; open: boolean } | null = null;   // 开着书的时候，临时的卡收在这里
+  let loaded: Promise<void> = Promise.resolve(), turn = 0;   // 书的参考读好了没有；换得快时只有最后一次算数
 
   // ── 注入 ──
   el.menuPort = togglePopupMenu as unknown as RefMenuPort;
@@ -157,38 +161,54 @@ export function createReferenceHost(d: ReferenceHostDeps) {
   /** 入口开关：开 = 顺手给焦点（「开窗 → Ctrl+V」一步到位，user「ctrl v 是参考窗最高频的使用方法」）；关 = 焦点回宿主。 */
   function toggle(): void {
     el.open = !el.open;
-    if (el.open) { syncFloor(); el.focus({ preventScroll: true }); } else d.focusEditor?.();
+    if (el.open) { syncFloor(); el.focus({ preventScroll: true }); if (!mode?.active()) d.setStatus(t("ref.temporary")); } else d.focusEditor?.();
     rememberPanel();
   }
 
   // ── mode 钩子（ADR-0016）──
   const hooks: ReferenceModeHooks = {
     async collect() {
+      await loaded;   // 书刚打开、参考还没读完就要存：等它，不然存进去的是空的
+      if (!inBook) return mode?.session()?.project.references ?? new Map();   // 牌组里是临时的卡：不进书
       if (carried) return carried;
       const out = new Map<string, Uint8Array>();
       for (const [path, blob] of encodeDeck(el.deck.snapshot(), { app: APP })) out.set(path, new Uint8Array(await blob.arrayBuffer()));
       return out;
     },
     apply(files) {
+      const book = !!mode?.session();
+      if (!book && !inBook) return;   // 一直没有书：临时的卡不动
+      if (book && !inBook) aside = { deck: el.deck.snapshot(), rect: el.rect, open: el.open };
+      inBook = book;
       carried = null;
       applying = true;
-      void (async () => {
+      const mine = ++turn;
+      el.deck.clear();   // 当场清：临时的卡一刻也不和书的混在一起
+      if (!book) {
+        if (aside) { el.deck.restore(aside.deck); el.rect = aside.rect; }
+        el.open = !!aside?.open; aside = null; applying = false;
+        if (el.open) syncFloor();
+        return;
+      }
+      loaded = (async () => {
         try {
           const decoded = await decodeDeck({
             app: APP, knownKinds: KINDS,
             getFile: (path) => { const b = files.get(path); return b ? new Blob([b as unknown as BlobPart], { type: mimeForName(path) }) : null; },
           });
+          if (mine !== turn) return;
           el.deck.restore(decoded);
           // 参考窗 0.5.0 清单拍子（家族格式版本纪律）：minor 比库新 = 照样读写、未知键库自己带着；告诉用户一次，不弹窗不拦
           if (decoded.verdict === "newer-minor") d.setStatus(t("ref.newerMinor"));
         } catch (e) {
+          if (mine !== turn) return;
           if (e instanceof DeckManifestTooNewError) {
             carried = files;
             el.deck.clear();
             d.setStatus(t("ref.tooNew", { file: String(e.fileVersion), lib: String(e.libVersion) }), { error: true });
             reportError(new Error(`[reference] ${e.message}; carrying the references directory untouched`), "warning");
           } else { reportError(e); el.deck.clear(); }
-        } finally { applying = false; }
+        } finally { if (mine === turn) applying = false; }
         const panel: RefPanelState | undefined = mode?.session()?.project.editorState.refPanel;
         if (panel) { el.rect = { left: panel.left, top: panel.top, width: panel.width, height: panel.height }; }
         el.open = !!panel?.open;

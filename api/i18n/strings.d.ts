@@ -3644,6 +3644,10 @@ export declare const S: {
         readonly zh: "参考窗";
         readonly en: "Reference window";
     };
+    readonly "ref.temporary": {
+        readonly zh: "临时参考：不存进稿子，刷新页面就没了";
+        readonly en: "Temporary references: not saved with the draft, gone after a reload";
+    };
     readonly "ref.sendToRef": {
         readonly zh: "发到参考窗";
         readonly en: "Send to reference window";

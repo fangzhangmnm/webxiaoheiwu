@@ -193,6 +193,45 @@ try {
   const errs = [...A.errors];
   check("零页面错误", errs.length === 0, errs.join("\n"));
   await A.close();
+
+  // ── 单篇稿子：临时的参考（v4.0.23，仓主 2026-12-25「单文件能给我开放一下临时的参考小窗吗」）。Claude Code，会话 wxhw-kb5 ──
+  const E = await w.device("E");
+  await E.boot(server.url); await E.type("单篇的字。"); await E.wait(500);
+  const openRef = async () => { await E.eval(() => window.__xhw.setSidebar(true)); await E.wait(300); await E.page.click("#edgeReference"); await E.wait(300); await E.eval(() => window.__xhw.setSidebar(false)); await E.wait(200); };
+  const temps = (x) => x.size === 2 && x.cards[0].kind === "text" && x.cards[1].kind === "image" && x.cards[1].hasBytes;
+  await openRef();
+  s = await refState(E);
+  check("单篇稿子：侧栏能开参考窗，空的，状态行说是临时的", s.open && s.size === 0 && /临时参考|Temporary/.test(await E.eval(() => document.getElementById("toast")?.textContent ?? "")), JSON.stringify(s));
+  await E.eval(() => { const dt = new DataTransfer(); dt.setData("text/plain", "临时抄的一段"); document.getElementById("referenceWindow").dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, composed: true, cancelable: true })); });
+  await E.page.setInputFiles("#referenceFileInput", { name: "tmp.png", mimeType: "image/png", buffer: PNG_RED_8 }); await E.wait(1000);
+  s = await refState(E); check("贴文字、导入图：两张卡", temps(s), JSON.stringify(s.cards));
+  await E.eval(() => { document.getElementById("referenceWindow").rect = { left: 60, top: 140, width: 300, height: 240 }; }); await E.wait(200);
+  const rectE = (await refState(E)).rect;
+  await E.eval(() => window.__xhw.focusWriting()); await E.type("对着写。"); await E.wait(600);
+  const textOf = () => E.eval(() => document.getElementById("editor").value);
+  check("对着写：正文只有打的字", (await textOf()) === "单篇的字。对着写。", await textOf());
+  await E.eval(() => window.__xhw.newDraft()); await E.wait(500);
+  s = await refState(E); check("换一篇稿子：卡和窗都还在", s.open && temps(s), JSON.stringify(s));
+  await E.type("升成书的字。"); await E.wait(500);
+  await E.page.click("#menuButton"); await E.wait(300); await E.page.click("#edgeLift"); await E.wait(300); await E.page.click("#sheetConfirm"); await E.wait(1200);
+  await E.eval(() => window.__xhw.setSidebar(false)); await E.wait(200);
+  s = await refState(E); check("升成书：窗收起，牌组是书自己的（空）", !s.open && s.size === 0, JSON.stringify(s));
+  const inFile = async () => { await E.eval(() => window.__xhw.project.flushLocal()); await E.wait(300); await E.pushNow(); await E.wait(800); const b = await cloudBook(await E.eval(() => window.__xhw.project.name())); return [...b.references].map(([k, v]) => k + td.decode(v)).join("|"); };
+  await E.type("再写一句。"); await E.wait(400);
+  let f = await inFile(); check("书的文件里没有临时的卡", !/临时抄|tmp\.png|r[01]\./.test(f), f.slice(0, 300));
+  await openRef(); await E.eval(() => document.getElementById("referenceWindow").addText("书里的参考", { name: "" })); await E.wait(500);
+  f = await inFile(); check("书里加的卡照旧存进书", /r0\.txt书里的参考/.test(f) && !/临时抄/.test(f), f.slice(0, 300));
+  const bookE = await E.eval(() => window.__xhw.project.name());
+  await E.eval(() => window.__xhw.newDraft()); await E.wait(600);
+  s = await refState(E); check("回到单篇：临时的两张卡、窗口位置都回来，没有书里的", s.open && temps(s) && Math.round(s.rect.left) === Math.round(rectE.left) && Math.round(s.rect.width) === Math.round(rectE.width), JSON.stringify(s));
+  await E.eval((n) => window.__xhw.openAny(n), bookE); await E.wait(1000);
+  s = await refState(E); check("再开那本书：只有书里那一张", s.open && s.size === 1 && s.text.includes("书里的参考"), JSON.stringify(s));
+  check("只是开关、换稿：书没有被标脏", (await E.eval(() => window.__xhw.project.session()?.dirty)) === false);
+  await E.eval(async (n) => { for (let i = 0; i < 3; i++) { await window.__xhw.newDraft(); await window.__xhw.openAny(n); } await window.__xhw.newDraft(); }, bookE); await E.wait(800);
+  s = await refState(E); check("来回换得很快：最后停在单篇，还是那两张", temps(s), JSON.stringify(s.cards));
+  check("单篇这一段零页面错误", E.errors.length === 0, E.errors.join("\n"));
+  await E.close();
+
 } finally {
   await w.close(); server.close();
 }
