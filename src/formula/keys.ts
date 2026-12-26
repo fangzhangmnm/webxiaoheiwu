@@ -1,6 +1,7 @@
 // 公式键盘的表和规则：希腊字母、字母表、符号、修饰键、滚轮、实体键盘的映射。纯函数，不碰 DOM。created 2026-12-24 by Claude Code（会话 wxhw-kb3）
 //   工单 ai-docs/workorders/keyboard.md 第 3 刀。画键、认手指在 keyboard.ts；动作怎么改公式在 edit.ts。
 //   键位和映射都是试案，要改只改这里的表。
+import { COVERS, FRACTIONS, SYMBOLS as NAMED, startsMode } from "./commands.ts";
 import { selection, stops, type Action, type FormulaState } from "./edit.ts";
 
 // ── 字母表 ──
@@ -87,13 +88,27 @@ export function wheelSteps(e: Pick<WheelEvent, "deltaMode" | "deltaY">, acc: num
   return { steps, acc: sum - steps * 40 };
 }
 
+// ── 打命令名：\frac 等于按分数键 ──
+
+/** 命令名 → 做什么：一个动作，或者换字体写下一个字母。null = 不认得，或者这里写不了（\begin、\left、\text 这些）。 */
+export function command(name: string): Action | Face | null {
+  const face = FACES.find((f) => f.command && f.command === `\\${name}`);
+  if (face) return face.id;
+  if (FRACTIONS.has(name)) return name === "frac" ? { type: "fraction" } : { type: "fraction", command: name };
+  if (name === "sqrt") return { type: "root" };
+  if (COVERS.has(name)) return { type: "root", command: name };
+  return NAMED.has(name) && !startsMode(`\\${name}`) ? { type: "insert", tex: `\\${name}` } : null;
+}
+/** \ 后面直接跟一个符号的那几个：\{ \} \| \, \; \: \! \% \# \& \_ \$ 。 */
+export const isCommandMark = (ch: string): boolean => /^[{}|,;:!%#&_$]$/.test(ch);
+
 // ── 实体键盘 ──
 
 export type KeyLike = Pick<KeyboardEvent, "key" | "code" | "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "repeat" | "getModifierState">;
 /** 带 Ctrl / Alt / ⌘ 的归应用、语音和浏览器。AltGr 不算：有的键盘布局靠它打 [ 和 { 。 */
 const chord = (e: KeyLike): boolean => (e.ctrlKey || e.altKey || e.metaKey) && !e.getModifierState("AltGraph");
-/** 希腊修饰键 = 数字 1 左边那颗：公式里用不到 ` ，应用、语音、输入法都没占它，也按得住。 */
-export const isGreekKey = (e: KeyLike): boolean => (e.code === "Backquote" || e.key === "`") && !chord(e);
+/** 希腊修饰键 = 数字 1 左边那颗：公式里用不到 ` ，应用、语音、输入法都没占它，也按得住。同一颗加 Shift 打出来的 ~ 不算，那是 ∼。 */
+export const isGreekKey = (e: KeyLike): boolean => (e.code === "Backquote" || e.key === "`") && e.key !== "~" && !chord(e);
 export const isLetterKey = (e: KeyLike): boolean => /^[a-zA-Z]$/.test(e.key);
 /** 键面上的键对应实体键盘的哪一颗，键帽角上写着。 */
 export const HINTS = { greek: "`", sup: "^", sub: "_", own: "_ _", fraction: "%", root: "@", leave: "↵" } as const;
@@ -131,7 +146,8 @@ export function physical(e: KeyLike, s: FormulaState, on: Typing): Action[] | nu
     case "$": return [{ type: "leave" }];   // 打惯 LaTeX 的人用它收尾
     case "(": case "[": case "{": { const [open, close] = OPEN[k]!; return selection(s) ? [{ type: "pair", open, close }] : insert(open); }
     case "}": return insert("\\}");
-    case "\\": case "#": case "&": case "~": case "\"": case "`": return [];
+    case "~": return insert("\\sim");
+    case "\\": case "#": case "&": case "\"": case "`": return [];
   }
   return insert(k);
 }

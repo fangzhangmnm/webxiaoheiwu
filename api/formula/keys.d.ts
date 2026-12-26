@@ -46,8 +46,12 @@ export declare function wheelSteps(e: Pick<WheelEvent, "deltaMode" | "deltaY">, 
     steps: number;
     acc: number;
 };
+/** 命令名 → 做什么：一个动作，或者换字体写下一个字母。null = 不认得，或者这里写不了（\begin、\left、\text 这些）。 */
+export declare function command(name: string): Action | Face | null;
+/** \ 后面直接跟一个符号的那几个：\{ \} \| \, \; \: \! \% \# \& \_ \$ 。 */
+export declare const isCommandMark: (ch: string) => boolean;
 export type KeyLike = Pick<KeyboardEvent, "key" | "code" | "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "repeat" | "getModifierState">;
-/** 希腊修饰键 = 数字 1 左边那颗：公式里用不到 ` ，应用、语音、输入法都没占它，也按得住。 */
+/** 希腊修饰键 = 数字 1 左边那颗：公式里用不到 ` ，应用、语音、输入法都没占它，也按得住。同一颗加 Shift 打出来的 ~ 不算，那是 ∼。 */
 export declare const isGreekKey: (e: KeyLike) => boolean;
 export declare const isLetterKey: (e: KeyLike) => boolean;
 /** 键面上的键对应实体键盘的哪一颗，键帽角上写着。 */

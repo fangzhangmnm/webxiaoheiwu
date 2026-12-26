@@ -36,13 +36,15 @@ export type Action =
     which: "sub" | "sup";
     own?: boolean;
 }
-/** 选区变成分子。 */
+/** 选区变成分子。command = 同一类的别的写法（dfrac、binom……），缺 = frac。 */
  | {
     type: "fraction";
+    command?: string;
 }
-/** 选区放进根号。 */
+/** 选区放进根号。command = 里面同样是一层的别的写法（hat、overline……），缺 = sqrt。 */
  | {
     type: "root";
+    command?: string;
 }
 /** 一对括号，光标在中间；有选区就括起来。 */
  | {

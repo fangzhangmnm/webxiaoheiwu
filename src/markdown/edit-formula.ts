@@ -39,6 +39,8 @@ export interface FormulaDesk {
   source(): boolean;
   /** 键面的每个键。回正文、走出去的那几下，光标也由这里放好。 */
   act(action: Action): Step | null;
+  /** 光标下面写着正在打的命令名；null = 收掉。 */
+  typing(text: string | null, wrong: boolean): void;
   /** 选中的那一段的 LaTeX；没选 = 整条。 */
   copy(): string;
   /** 粘进公式里：外面带着 $…$ 之类的会去掉。读不准 = false，什么都不动。 */
@@ -415,6 +417,7 @@ export function createFormulaDesk(doc: Document, d: DeskDeps): {
       return true;
     },
     act, copy, paste,
+    typing: (text, wrong) => now?.field.typing(text, wrong),
     undo: () => undo(d.view()),
     redo: () => redo(d.view()),
   };

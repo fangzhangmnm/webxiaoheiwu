@@ -12,7 +12,7 @@ export const draws = (tex) => { try { ast(tex); return true; } catch { return fa
 export const KEYS = {
   上标: { type: "script", which: "sup" }, 下标: { type: "script", which: "sub" },
   另列下标: { type: "script", which: "sub", own: true }, 另列上标: { type: "script", which: "sup", own: true },
-  分数: { type: "fraction" }, 根号: { type: "root" }, 括号: { type: "pair", open: "(", close: ")" }, 方括号: { type: "pair", open: "[", close: "]" },
+  分数: { type: "fraction" }, 根号: { type: "root" }, 帽子: { type: "root", command: "hat" }, 二项式: { type: "fraction", command: "binom" }, 括号: { type: "pair", open: "(", close: ")" }, 方括号: { type: "pair", open: "[", close: "]" },
   大括号: { type: "pair", open: "\\left(", close: "\\right)" },
   出: { type: "out" }, 退: { type: "backspace" }, 回正文: { type: "leave" }, 全选: { type: "selectAll" }, 复制: { type: "copy" }, 剪切: { type: "cut" },
   "←": { type: "move", dir: "left" }, "→": { type: "move", dir: "right" }, "↑": { type: "move", dir: "up" }, "↓": { type: "move", dir: "down" },

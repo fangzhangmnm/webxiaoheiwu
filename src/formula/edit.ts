@@ -35,10 +35,10 @@ export type Action =
   | { type: "insert"; tex: string }
   /** 给左边那一项加标，已经有就进去改。own = 另列：不和前一个标叠在一列（f^{ab}{}_c）。 */
   | { type: "script"; which: "sub" | "sup"; own?: boolean }
-  /** 选区变成分子。 */
-  | { type: "fraction" }
-  /** 选区放进根号。 */
-  | { type: "root" }
+  /** 选区变成分子。command = 同一类的别的写法（dfrac、binom……），缺 = frac。 */
+  | { type: "fraction"; command?: string }
+  /** 选区放进根号。command = 里面同样是一层的别的写法（hat、overline……），缺 = sqrt。 */
+  | { type: "root"; command?: string }
   /** 一对括号，光标在中间；有选区就括起来。 */
   | { type: "pair"; open: string; close: string }
   | { type: "backspace" }
@@ -345,8 +345,8 @@ function act(s: FormulaState, a: Exclude<Action, { type: "leave" | "copy" }>, to
       return { ...insertAt(s, at, emptyScript(a.which)), caret: { row: at + 2, at: at + 2 } };
     }
 
-    case "fraction": return within(write(join("\\frac{", sel ? picks : blank, "}{", blank, "}")), sel ? 6 + picks.tex.length + 2 : 6);
-    case "root": return within(write(join("\\sqrt{", sel ? picks : blank, "}")), 6, picks.tex.length);
+    case "fraction": { const head = `\\${a.command ?? "frac"}{`; return within(write(join(head, sel ? picks : blank, "}{", blank, "}")), head.length + (sel ? picks.tex.length + 2 : 0)); }
+    case "root": { const head = `\\${a.command ?? "sqrt"}{`; return within(write(join(head, sel ? picks : blank, "}")), head.length, picks.tex.length); }
     case "pair": {
       const head = a.open + gap(a.open, picks.tex || a.close), text = join(head, picks, gap(picks.tex, a.close), a.close);
       const only = parse(text.tex)?.items, fence = only?.length === 1 && only[0]!.kind === "fence" ? only[0]!.slots[0]!.row.from : null;   // \left( \right) 里面自成一层

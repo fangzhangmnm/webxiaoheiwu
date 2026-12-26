@@ -11,7 +11,7 @@ import { isCompositionKey } from "../ui/text-field.ts";
 import { t, type Key as Text } from "../i18n/index.ts";
 import type { Action, FormulaState } from "./edit.ts";
 import {
-  FACES, GREEK, HINTS, LATCH_OFF, SYMBOLS, greekTex, isGreekKey, isLetterKey, latchDown, latchDrop, latchUp, latchUsed, letterCap, letterTex, physical, script, wheelSteps,
+  FACES, GREEK, HINTS, LATCH_OFF, SYMBOLS, command, greekTex, isCommandMark, isGreekKey, isLetterKey, latchDown, latchDrop, latchUp, latchUsed, letterCap, letterTex, physical, script, wheelSteps,
   type Face, type Greek, type Latch, type Mark,
 } from "./keys.ts";
 
@@ -23,6 +23,8 @@ export interface FormulaKeyboardDeps {
   onCommand(command: "copy" | "paste" | "undo" | "source"): void;
   /** 收起、展开了。收起后只剩最上面一排，实体键盘照常能打。 */
   onOpen?(open: boolean): void;
+  /** 正在打命令名（\frac）：给人看的字，连反斜杠；null = 没在打。wrong = 不认得。 */
+  onTyping?(text: string | null, wrong: boolean): void;
   /** CapsLock 正当语音键用：打字母不看它，只看 Shift。 */
   foldCaps?(): boolean;
 }
@@ -214,6 +216,9 @@ export function createFormulaKeyboard(d: FormulaKeyboardDeps): FormulaKeyboard {
     setFace(FACES[i]!.id);
   }
   function setFace(f: Face): void { if (f !== face) { face = f; paint(); } }
+  /** 命令名后面只管一个字母的字体（\mathbb 再打 R）：写完回到 back。 */
+  let back: Face | null = null;
+  const lettered = (): void => { if (back !== null) { const f = back; back = null; setFace(f); } };
   function setList(on: boolean): void {
     if (listOpen === on) return;
     listOpen = on; list.hidden = !on; drum.node.setAttribute("aria-expanded", String(on));
@@ -273,7 +278,7 @@ export function createFormulaKeyboard(d: FormulaKeyboardDeps): FormulaKeyboard {
   function settle(): void { for (const [id, p] of [...pending]) if (!p.key.spec.hold) finish(id, !p.key.spec.drum); }
   /** 都作废：收起、换公式、窗口丢了焦点。之后再抬手就没有它们的事了。 */
   function drop(): void {
-    stopRepeat();
+    stopRepeat(); setTyped(null); lettered();
     for (const id of [...pending.keys()]) finish(id, false);
     for (const h of ["shift", "greek", "symbols"] as const) latch[h] = latchDrop(latch[h]);
     setList(false); paint();
@@ -291,6 +296,7 @@ export function createFormulaKeyboard(d: FormulaKeyboardDeps): FormulaKeyboard {
     }
     const key = keyAt(e.target);
     if (!key) return;
+    setTyped(null);
     settle();
     const { spec } = key, press: Press = { key, box: key.node.getBoundingClientRect(), run: spec.press?.() ?? null, done: false, y: e.clientY };
     pending.set(e.pointerId, press); key.node.classList.add("pressed");
@@ -325,13 +331,49 @@ export function createFormulaKeyboard(d: FormulaKeyboardDeps): FormulaKeyboard {
   el.addEventListener("contextmenu", (e) => e.preventDefault());
   window.addEventListener("blur", drop);
 
+  // ── 打命令名 ──
+  //   \ 开始，字母接着打，空格、Tab、回车写下去；别的字符先写下去、再打它自己。Esc、方向键不要了。不认得就标出来留着，不往公式里写。
+
+  //   " 开始的是函数名：字母都写成正体，和 \sin 一样排（\operatorname{ad}）。打全名 \operatorname 也进到这里。
+
+  let typed: string | null = null, upright = false;
+  function setTyped(next: string | null, wrong = false): void { if (typed === next && !wrong) return; typed = next; d.onTyping?.(next === null ? null : `${upright ? "\"" : "\\"}${next}`, wrong); }
+  const name = (straight: boolean): void => { typed = null; upright = straight; setTyped(""); };
+  /** 写下去。不认得 = false，留着。 */
+  function commit(): boolean {
+    if (upright && typed) { const tex = `\\operatorname{${typed}}`; setTyped(null); run([{ type: "insert", tex }]); return true; }
+    if (typed === "operatorname") { name(true); return true; }
+    const what = typed ? command(typed) : null;
+    if (!what) { setTyped(typed, true); return false; }
+    setTyped(null);
+    if (typeof what === "string") { if (back === null) back = face; setFace(what); } else run([what]);
+    return true;
+  }
+  /** true = 这个键用在命令名上了；false = 接着照平常的键走。 */
+  function naming(e: KeyboardEvent): boolean {
+    const plain = !(e.ctrlKey || e.altKey || e.metaKey) || e.getModifierState("AltGraph"), k = e.key;
+    if (typed === null) { if (!plain || (k !== "\\" && k !== "\"")) return false; settle(); setList(false); name(k === "\""); return true; }
+    if (/^(?:Shift|Control|Alt|Meta|AltGraph|CapsLock)$/.test(k)) return false;
+    if (!plain) { setTyped(null); return false; }
+    if (isLetterKey(e)) { const upper = d.foldCaps?.() && e.getModifierState("CapsLock") ? e.shiftKey : k !== k.toLowerCase(); setTyped(typed + (upper ? k.toUpperCase() : k.toLowerCase())); return true; }
+    if (k === "Escape") { setTyped(null); return true; }
+    if (k === "Backspace") { setTyped(typed ? typed.slice(0, -1) : null); return true; }
+    if (!typed) { setTyped(null); if (!upright && isCommandMark(k)) run([{ type: "insert", tex: `\\${k}` }]); return [...k].length === 1; }
+    if (k === " " || k === "Tab" || k === "Enter" || (upright && k === "\"")) { commit(); return true; }
+    if ([...k].length !== 1) { setTyped(null); return false; }
+    if (!commit() || typed !== null) return true;
+    if (k === "\\" || k === "\"") { name(k === "\""); return true; }   // 紧接着又一个名字
+    return k === "{";   // \frac{ 的 { 只当名字打完了
+  }
+
   // ── 实体键盘 ──
 
   function keydown(e: KeyboardEvent): boolean {
     if (isCompositionKey(e) || /^(?:Process|Unidentified|Dead)$/.test(e.key)) return false;
     const mine = (): true => { e.preventDefault(); el.classList.add("typed"); return true; };
+    if (naming(e)) return mine();
     if (e.key === "Escape" && listOpen) { setList(false); return mine(); }
-    if (isGreekKey(e)) {
+    if (isGreekKey(e) || (latch.greek.held && e.code === "Backquote")) {   // 按着 ` 再按 Shift，连发的会变成 ~
       if (!e.repeat) { settle(); setLatch("greek", latchDown(latch.greek, e.timeStamp)); }
       return mine();
     }
@@ -340,6 +382,7 @@ export function createFormulaKeyboard(d: FormulaKeyboardDeps): FormulaKeyboard {
     setList(false); settle();
     const actions = read()!;   // 没抬的键刚算过数，照现在的公式再问一次
     run(actions); used(isLetterKey(e) && actions.length ? ["shift", "greek"] : []);
+    if (actions.length) lettered();
     return mine();
   }
 
@@ -352,6 +395,6 @@ export function createFormulaKeyboard(d: FormulaKeyboardDeps): FormulaKeyboard {
   return {
     el, get open() { return open; }, setOpen, keydown,
     keyup(e) { if (latch.greek.held && (e.code === "Backquote" || e.key === "`")) setLatch("greek", latchUp(latch.greek)); },
-    reset() { drop(); latch.shift = latch.greek = latch.symbols = LATCH_OFF; face = "it"; wheel = 0; paint(); },
+    reset() { drop(); latch.shift = latch.greek = latch.symbols = LATCH_OFF; face = "it"; back = null; wheel = 0; paint(); },
   };
 }

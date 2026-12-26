@@ -7,6 +7,8 @@ export interface FormulaKeyboardDeps {
     onCommand(command: "copy" | "paste" | "undo" | "source"): void;
     /** 收起、展开了。收起后只剩最上面一排，实体键盘照常能打。 */
     onOpen?(open: boolean): void;
+    /** 正在打命令名（\frac）：给人看的字，连反斜杠；null = 没在打。wrong = 不认得。 */
+    onTyping?(text: string | null, wrong: boolean): void;
     /** CapsLock 正当语音键用：打字母不看它，只看 Shift。 */
     foldCaps?(): boolean;
 }

@@ -52,6 +52,7 @@ export function createFormulaPanel(d: FormulaPanelDeps): FormulaPanel {
       else void paste(desk);
     },
     onOpen: (open) => { if (!following && !soft) d.keep(open); },
+    onTyping: (text, wrong) => d.desk()?.typing(text, wrong),
     foldCaps: d.foldCaps,
   });
   async function copy(tex: string): Promise<void> {

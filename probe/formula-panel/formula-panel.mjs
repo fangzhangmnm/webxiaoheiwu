@@ -111,6 +111,21 @@ try {
     await clean(T, "原");
   }
 
+  if (part("名")) {   // 实体键盘打命令名 = 按那个键（v4.0.20）
+    const A = await start("name", "", { width: 1100, height: 800 }), note = () => A.eval(() => { const n = document.querySelector(".formula-typing"); if (!n || n.hidden) return null; const r = n.getBoundingClientRect(), hit = r.width > 0 && r.top > 0 && r.bottom < innerHeight; return [n.textContent, n.classList.contains("is-wrong"), hit]; }), type = async (x) => { await A.page.keyboard.type(x); await A.wait(80); }, tex = async () => (await look(A)).tex;
+    for (const block of [false, true]) {
+      const name = block ? "公式块" : "行内"; await caret(A, (await look(A)).value); await keys(A, block ? "Alt+Shift+Equal" : "Alt+Equal"); await A.wait(250);
+      await type("\\fra"); check(`${name}：打着的名字写在光标下面，公式还没变`, J(await note()) === J(["\\fra", false, true]) && (await tex()) === "", J([await note(), await tex()])); await shot(A, `name-${block ? "block" : "inline"}`);
+      await type("c "); await type("a"); await keys(A, "ArrowRight"); await type("b "); check(`${name}：\\frac 空格 = 分数键`, (await tex()) === "\\frac{a}{b}" && (await note()) === null, J(await tex()));
+      await type("+\\alpha^2 \\le\\mathbb Rx\\hat p \\{"); check(`${name}：符号、上标、换字体、帽子接着打`, (await tex()) === "\\frac{a}{b}+\\alpha^2\\le\\mathbb{R}x\\hat{p}\\{", J(await tex())); await keys(A, "Enter"); await A.wait(150);
+    }
+    await caret(A, (await look(A)).value); await keys(A, "Alt+Equal"); await A.wait(250); await type("\\sqrx "); check("不认得：标出来，不写进公式", J(await note()) === J(["\\sqrx", true, true]) && (await tex()) === "", J(await note())); await keys(A, "Backspace"); await type("t{x"); check("退格改对、用 { 结束：照样是根号", (await tex()) === "\\sqrt{x}", J(await tex())); await type("\\al"); await keys(A, "Escape"); check("Esc 不要了", (await note()) === null && (await tex()) === "\\sqrt{x}"); await type("\\al"); await keys(A, "ArrowRight"); check("方向键：不要名字，照样走", (await note()) === null); await type("y"); check("走出根号了", (await tex()) === "\\sqrt{x}y", J(await tex()));
+    await type("\\beta"); await keys(A, "Tab"); check("Tab 也行，焦点不跑", (await tex()) === "\\sqrt{x}y\\beta" && (await look(A)).focus === "formula", J(await tex())); await type("\\gam"); await keys(A, "Control+z"); check("撤销：名字收掉，退一步", (await note()) === null && (await tex()) === "\\sqrt{x}y", J(await tex()));
+    await type('+"ad'); check("函数名：写在光标下面", J(await note()) === J(['"ad', false, true]), J(await note())); await type(" x"); check('"ad 空格：正体，接着打', (await tex()) === "\\sqrt{x}y+\\operatorname{ad}x", J(await tex())); await keys(A, "Enter"); await A.wait(150);
+    await caret(A, (await look(A)).value); await keys(A, "Alt+Equal"); await A.wait(250); await type('"Tr"\\operatorname GL(n)=\\dim \\mathfrak g+"'); await keys(A, "Escape"); await type("1"); check("引号结束；打全名也行；后面直接跟括号", (await tex()) === "\\operatorname{Tr}\\operatorname{GL}(n)=\\dim\\mathfrak{g}+1", J(await tex())); await shot(A, "name-upright"); await keys(A, "Backspace", "Backspace", "Backspace", "Backspace", "Backspace"); check("退格：一个函数名、一个字都是一下", (await tex()) === "\\operatorname{Tr}\\operatorname{GL}(n)", J(await tex())); await keys(A, "Control+a", "Backspace"); await type("J^a (z)J^b (w)~%k"); await keys(A, "ArrowRight"); await type("2 "); await type("%\\delta^ab "); await keys(A, "ArrowDown"); await type("(z-w)^2"); check("仓主那条 OPE 照着打", (await tex()) === "J^a(z)J^b(w)\\sim\\frac{k}{2}\\frac{\\delta^{ab}}{(z-w)^2}", J(await tex())); await shot(A, "name-ope");
+    await clean(A, "名");
+  }
+
   if (part("实")) {
     const A = await start("desk", "", { width: 1100, height: 800, context: { permissions: ["clipboard-read", "clipboard-write"] } }); let s;
     s = await look(A); check("电脑：正文里底下什么都没有", !s.dock, J(s)); await A.page.keyboard.type("she"); s = await until(A, (x) => x.cands > 0); await keys(A, "Alt+Equal"); s = await look(A); check("拼音没选完按 Alt+=：不进公式，拼音还在", s.tex === null && s.buffer.replace(/ /g, "") === "she", J(s)); await keys(A, "Space"); s = await until(A, (x) => x.value.length > 0); const zh = s.value;

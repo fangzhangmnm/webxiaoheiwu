@@ -35,6 +35,8 @@ export interface FormulaField {
   caretRect(): DOMRect;
   /** 装进页面以后先叫一次，光标才画得出来。换了地方、前面的字变了（行内公式会换个地方折行）也要叫。纸变宽变窄、字体装好会自己来。 */
   refresh(): void;
+  /** 光标下面写着正在打的命令名；null = 没有。wrong = 不认得。不进公式。 */
+  typing(text: string | null, wrong?: boolean): void;
   /** 不再收手势，光标和底色收掉。排好的字留在原处，由宿主换掉。 */
   destroy(): void;
 }
@@ -51,6 +53,7 @@ export function openField(tex: string, where: "start" | "end" | Caret, deps: Fie
   const opened = open(tex, where);
   if (!opened) return null;
   const el = span(`formula-field${deps.display ? " is-display" : ""}`), anchor = span("formula-anchor", el), under = span("formula-under", anchor), bar = span("formula-caret", anchor);
+  const note = span("formula-typing", el); note.hidden = true;
   el.tabIndex = -1;
   let state = opened, layout: Layout | null = null, gone = false;
 
@@ -84,7 +87,10 @@ export function openField(tex: string, where: "start" | "end" | Caret, deps: Fie
     else if (caret.row !== drawn.dressed.top.from) patch("formula-row", at.row(caret.row));
     bar.hidden = !!picked;
     bar.style.left = `${line.x}px`; bar.style.top = `${line.top}px`; bar.style.height = `${line.bottom - line.top}px`;
+    if (!note.hidden) pin();
   }
+  /** 照屏幕上的位置放：独占一行的公式会把伸出去的裁掉。 */
+  function pin(): void { const r = bar.getBoundingClientRect(); note.style.left = `${r.left}px`; note.style.top = `${r.bottom + 6}px`; }
   /** 长公式：光标到了边上就挪过来，前后留一点，看得见接着是什么。 */
   function reveal(): void {
     if (!layout || el.scrollWidth <= el.clientWidth) return;
@@ -164,6 +170,7 @@ export function openField(tex: string, where: "start" | "end" | Caret, deps: Fie
     restore: (to) => become(to, false),
     caretRect: () => { if (!layout) paint(); return bar.getBoundingClientRect(); },
     refresh: () => { resized.disconnect(); if (el.parentElement) resized.observe(el.parentElement); paint(); reveal(); },
-    destroy: () => { gone = true; ears.abort(); resized.disconnect(); document.fonts.removeEventListener("loadingdone", loaded); under.replaceChildren(); bar.hidden = true; },
+    typing: (text, wrong = false) => { note.hidden = text === null; note.textContent = text ?? ""; note.classList.toggle("is-wrong", wrong); if (text !== null) pin(); },
+    destroy: () => { gone = true; note.hidden = true; ears.abort(); resized.disconnect(); document.fonts.removeEventListener("loadingdone", loaded); under.replaceChildren(); bar.hidden = true; },
   };
 }

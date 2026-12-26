@@ -2506,7 +2506,9 @@ body:has(.math-preview:not([hidden], .is-under)) .toast.toast { bottom: calc(var
 .formula-row { --pad: color-mix(in srgb, var(--accent) 17%, transparent); --more: 1.5px; }
 .formula-picked { --pad: rgba(160, 88, 38, 0.28); }
 .formula-caret { position: absolute; z-index: 2; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--accent); }
-.formula-caret[hidden] { display: none; }
+.formula-caret[hidden], .formula-typing[hidden] { display: none; }
+.formula-typing { position: fixed; z-index: 3; padding: 3px 7px; border-radius: 6px; background: var(--key-bg); color: var(--ink); box-shadow: 0 1px 5px color-mix(in srgb, var(--ink) 32%, transparent); font: 15px/1.3 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; pointer-events: none; }
+.formula-typing.is-wrong { color: var(--danger); text-decoration: underline wavy; }
 .formula-hole { color: var(--accent); opacity: 0.55; }
 
 /* ═══ 公式键盘（2026-12-24；src/formula/keyboard.ts；工单 ai-docs/workorders/keyboard.md 第 3 刀，键位是试案）═══

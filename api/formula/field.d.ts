@@ -25,6 +25,8 @@ export interface FormulaField {
     caretRect(): DOMRect;
     /** 装进页面以后先叫一次，光标才画得出来。换了地方、前面的字变了（行内公式会换个地方折行）也要叫。纸变宽变窄、字体装好会自己来。 */
     refresh(): void;
+    /** 光标下面写着正在打的命令名；null = 没有。wrong = 不认得。不进公式。 */
+    typing(text: string | null, wrong?: boolean): void;
     /** 不再收手势，光标和底色收掉。排好的字留在原处，由宿主换掉。 */
     destroy(): void;
 }

@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { describe, it, eq as is, assert } from "./runner.mjs";
 import { apply, open, texOf } from "../src/formula/edit.ts";
-import { FACES, GREEK, LATCH_OFF, SYMBOLS, greekTex, isGreekKey, latchDown, latchDrop, latchUp, latchUsed, letterTex, physical, script, wheelSteps } from "../src/formula/keys.ts";
+import { FACES, GREEK, LATCH_OFF, SYMBOLS, command, greekTex, isCommandMark, isGreekKey, latchDown, latchDrop, latchUp, latchUsed, letterTex, physical, script, wheelSteps } from "../src/formula/keys.ts";
 
 const KATEX = readFileSync(new URL("../vendor/katex/katex.min.js", import.meta.url), "utf8");
 const katex = (() => { const m = { exports: {} }; new Function("module", "exports", KATEX)(m, m.exports); return m.exports; })();
@@ -69,7 +69,8 @@ describe("公式键盘 · 实体键盘", () => {
     eq(texOf(type(chars("a-b+g-d"), { ...PLAIN, greek: true })), "\\alpha-\\beta+\\gamma-\\delta");
     eq(texOf(type(["G", "j", "2"], { ...PLAIN, greek: true })), "\\Gamma j2");
     eq(texOf(type(["g"], { ...PLAIN, greek: true, upper: true })), "\\Gamma");
-    eq(isGreekKey(key("`")) && isGreekKey(key("~", { code: "Backquote", shiftKey: true })) && !isGreekKey(key("`", { ctrlKey: true })), true);
+    eq(isGreekKey(key("`")) && !isGreekKey(key("~", { code: "Backquote", shiftKey: true })) && !isGreekKey(key("`", { ctrlKey: true })), true);
+    eq(texOf(type(chars("a~b"))), "a\\sim b");
   });
   it("应用、语音、浏览器和输入法的键一个不碰", () => {
     const s = open("x");
@@ -90,7 +91,7 @@ describe("公式键盘 · 实体键盘", () => {
   it("括号：选了一段就括起来，没选照字面；公式里没有意思的字符不写", () => {
     eq(texOf(type([["Home", { shiftKey: true }], "("], PLAIN, "a+b")), "(a+b)");
     eq(texOf(type(chars("[{a}]"))), "[\\{a\\}]");
-    eq(texOf(type(chars("a\\#&~\"b"))), "ab");
+    eq(texOf(type(chars("a\\#&\"b"))), "ab");
   });
   it("按住字母不连打，按住退格和方向键照系统的连", () => {
     const s = open("ab");
@@ -126,4 +127,16 @@ describe("公式键盘 · 修饰键和滚轮", () => {
     for (let i = 0; i < 9; i++) { const r = wheelSteps({ deltaMode: 0, deltaY: 10 }, acc); acc = r.acc; n += r.steps; }
     eq([n, acc], [2, 10]);
   });
+});
+describe("公式 · 打命令名", () => {
+  it("和按键一样的那几个，就是那个键的动作", () => { eq(command("frac"), { type: "fraction" }); eq(command("sqrt"), { type: "root" }); eq(command("mathbb"), "bb"); eq(command("mathcal"), "cal"); });
+  it("键面上的符号、希腊字母都能打名字写出来，写的字一样", () => {
+    const tex = [...SYMBOLS.flat(2).flatMap((m) => (m.action.type === "insert" ? [m.action.tex] : [])), ...GREEK.flat().map((g) => greekTex(g, false, "it"))].filter((t) => /^\\[a-zA-Z]+$/.test(t));
+    assert(tex.length > 40); for (const t of tex) eq(command(t.slice(1)), { type: "insert", tex: t });
+  });
+  it("自己带空位的：光标在里面，写了再出来", () => {
+    const go = (name, ...rest) => { let s = open(""); for (const a of [command(name), ...rest]) s = apply(s, a).state; return texOf(s); }, x = { type: "insert", tex: "x" }, y = { type: "insert", tex: "y" }, right = { type: "move", dir: "right" }, out = { type: "out" };
+    is(go("hat", x, out, y), "\\hat{x}y"); is(go("overline", x, y), "\\overline{xy}"); is(go("dfrac", x, right, y), "\\dfrac{x}{y}"); is(go("binom", x, right, y, out, x), "\\binom{x}{y}x"); is(go("vec"), "");
+  });
+  it("不认得的、这里写不了的 = null；\\{ 这种一个符号的单列", () => { for (const n of ["fra", "foo", "", "begin", "left", "text", "displaystyle", "over", "color", "not"]) eq(command(n), null); assert(isCommandMark("{") && isCommandMark(",") && !isCommandMark("a") && !isCommandMark("\\")); });
 });
