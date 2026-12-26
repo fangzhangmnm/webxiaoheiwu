@@ -36,7 +36,8 @@ export type Action =
     which: "sub" | "sup";
     own?: boolean;
 }
-/** 选区变成分子。command = 同一类的别的写法（dfrac、binom……），缺 = frac。 */
+/** 选区变成分子。command = 同一类的别的写法（dfrac、binom……），缺 = frac。
+ *  刚开的空分数里再来一下 = 把它左边的收进分子，光标到分母（先打了分子才想起分数线）。收到哪为止见 upTo。 */
  | {
     type: "fraction";
     command?: string;

@@ -18,6 +18,8 @@ export interface FieldDeps {
   write(tex: string, next: FormulaState): boolean;
   /** 每次重新排好、装进画面之前叫一次：宿主那边对排好的字还要做的事（行内公式的占位，markdown/view.ts）。只许包一层，不许换掉 KaTeX 的节点。 */
   arrange?(ink: HTMLElement): void;
+  /** 装进画面之后、量光标之前：太宽的缩小（markdown/fit.ts）。纸变宽变窄、字体装好也叫。 */
+  fit?(): void;
   /** 光标、选区或者字变了，已经画好。 */
   onChange?(): void;
 }
@@ -106,7 +108,7 @@ export function openField(tex: string, where: "start" | "end" | Caret, deps: Fie
     const after = texOf(next);
     if (write && after !== texOf(state) && !deps.write(after, next)) return false;
     state = next;
-    if (d !== drawn) { drawn.ink.replaceWith(d.ink); drawn = d; }
+    if (d !== drawn) { drawn.ink.replaceWith(d.ink); drawn = d; deps.fit?.(); }
     paint();
     reveal();
     deps.onChange?.();
@@ -162,14 +164,14 @@ export function openField(tex: string, where: "start" | "end" | Caret, deps: Fie
   on("pointercancel", (e) => { if (e.pointerId === press?.id) press = null; });   // 页面滚走了
   on("mousedown", (e) => e.preventDefault());   // 不抢焦点：键盘还开着
 
-  const resized = new ResizeObserver(() => paint()), loaded = (): void => { forgetGlyphs(); paint(); };
+  const resized = new ResizeObserver(() => { deps.fit?.(); paint(); }), loaded = (): void => { forgetGlyphs(); deps.fit?.(); paint(); };
   document.fonts.addEventListener("loadingdone", loaded);
   return {
     el, dispatch, place,
     get state() { return state; },
     restore: (to) => become(to, false),
     caretRect: () => { if (!layout) paint(); return bar.getBoundingClientRect(); },
-    refresh: () => { resized.disconnect(); if (el.parentElement) resized.observe(el.parentElement); paint(); reveal(); },
+    refresh: () => { resized.disconnect(); if (el.parentElement) resized.observe(el.parentElement); deps.fit?.(); paint(); reveal(); },
     typing: (text, wrong = false) => { note.hidden = text === null; note.textContent = text ?? ""; note.classList.toggle("is-wrong", wrong); if (text !== null) pin(); },
     destroy: () => { gone = true; note.hidden = true; ears.abort(); resized.disconnect(); document.fonts.removeEventListener("loadingdone", loaded); under.replaceChildren(); bar.hidden = true; },
   };

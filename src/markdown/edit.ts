@@ -14,6 +14,7 @@ import type { Field } from "../input/field.ts";
 import { EDITABLE_ATTRS } from "../no-browser-assist.ts";
 import { compile, type Compiled, type Range, type Span } from "./compile.ts";
 import { bareAt, carried, createFormulaDesk, fromDesk, type FormulaDesk } from "./edit-formula.ts";
+import { Fitter } from "./fit.ts";
 import { createMathPreview, type MathPreview } from "./math-preview.ts";
 import { backspace, indent, leftBehind, newline, outdent, withLeftBehind, type KeyEdit } from "./indent.ts";
 import { textStart as startOf } from "./lead.ts";
@@ -90,7 +91,8 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
 
   const doc = host.ownerDocument, win = doc.defaultView!;
   let layout = first, rows = first.rows ? new Rows(first, first.rows) : null, asked4math = math != null;
-  let tools: Tools = { math, deps, rows, editing: true, settled: () => view.requestMeasure() };
+  const fitter = new Fitter();
+  let tools: Tools = { math, deps, rows, fitter, editing: true, settled: () => view.requestMeasure() };
   let focused = false, pressed = false, composing = false, gone = false, frozen = false;
   const timers = { composed: 0, preview: 0 };
 
@@ -359,7 +361,7 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
   host.classList.toggle("md-rows", !!rows);
   const view: EditorView = new EditorView({ parent: host, state: create(initial.text, initial.caret) });
   host.append(card);
-  rows?.attach(view);
+  fitter.attach(view); rows?.attach(view);
   for (const type of ["pointerup", "pointercancel", "dragend", "blur"]) win.addEventListener(type, up);
   void doc.fonts?.ready.then(() => { if (!gone) view.requestMeasure(); });   // 公式的字体晚到一步，高度会变
   const { lineTop: _lineTop, ...where } = geometry(view, () => layout);

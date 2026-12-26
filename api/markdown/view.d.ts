@@ -3,6 +3,7 @@ import { Decoration, EditorView, WidgetType } from "@codemirror/view";
 import { type Compiled, type Range, type Span } from "./compile.ts";
 import { type Lead } from "./lead.ts";
 import { type MathEngine } from "./math-render.ts";
+import { Fitter } from "./fit.ts";
 /** 图从哪来：url = 直接给 <img> 用的地址；note = 画不出来，照这句话说（external = 外站的图，不取，地址留着让人自己点）。 */
 export type PageImage = {
     kind: "image";
@@ -75,6 +76,7 @@ export interface Tools {
     math: MathEngine | null;
     deps: ViewDeps;
     rows: Rows | null;
+    fitter: Fitter;
     editing: boolean;
     settled(): void;
 }

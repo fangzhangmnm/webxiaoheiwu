@@ -126,6 +126,39 @@ try {
     await clean(A, "名");
   }
 
+  if (part("代")) {   // 代入、剪切、缩进、补分数线（v4.0.21）
+    const A = await start("subs", "", { width: 1100, height: 800, context: { permissions: ["clipboard-read", "clipboard-write"] } }), clip = () => A.eval(() => navigator.clipboard.readText()), val = async () => (await look(A)).value, type = async (x) => { await A.page.keyboard.type(x); await A.wait(60); };
+    const open = async (block) => { await caret(A, await val()); await keys(A, block ? "Alt+Shift+Equal" : "Alt+Equal"); await A.wait(200); }; let s;
+    await open(false); await type("y=a+b"); await keys(A, "Shift+ArrowLeft", "Shift+ArrowLeft", "Shift+ArrowLeft", "Control+c"); check("复制一段：带着 $", (await clip()) === "$a+b$", J(await clip()));
+    await keys(A, "Enter"); await type(" "); await open(false); await type("x^2 "); await keys(A, "Home", "Shift+ArrowRight", "Control+v"); check("贴进另一条的一段上：去掉 $，替掉选中的", (await val()).endsWith("$a+b^2$"), J(await val()));
+    await keys(A, "Control+z"); await keys(A, "Home", "Shift+ArrowRight", "Control+Shift+v"); check("Ctrl+Shift+V：连括号", (await val()).endsWith("$(a+b)^2$"), J(await val())); await keys(A, "Control+v"); check("下一次平常的粘贴不带括号", (await val()).endsWith("$(a+b)a+b^2$"), J(await val()));
+    await keys(A, "Control+z", "Control+x"); s = await look(A); check("没选就剪：整条剪掉，带着 $", (await clip()) === "$(a+b)^2$" && !s.value.includes("^2") && s.tex === "", J([await clip(), s.value, s.tex])); await keys(A, "Control+z"); check("撤销：剪掉的回来", (await val()).endsWith("$(a+b)^2$"), J(await val()));
+    await keys(A, "Control+x", "Enter", "Control+v"); await A.wait(200); s = await look(A); check("贴到正文是一条公式", s.value === "$y=a+b$ $(a+b)^2$" && (await A.eval(() => document.querySelectorAll("#markdownPage .md-math .katex").length)) === 2, J(s.value));
+    await fill(A, ""); await open(true); await type("a+b"); await keys(A, "Control+c"); check("公式块整条复制：带着 $$", (await clip()) === "$$a+b$$", J(await clip())); await keys(A, "Shift+ArrowLeft", "Control+x"); check("公式块剪一段：当行内的", (await clip()) === "$b$" && (await val()) === "$$a+$$", J([await clip(), await val()])); await keys(A, "Control+v");
+    await keys(A, "ArrowLeft", "Tab"); s = await look(A); check("公式块里 Tab：缩进，还在公式里", s.value === "    $$a+b$$" && s.focus === "formula" && s.tex === "a+b", J(s)); await type("c"); check("光标没挪", (await val()) === "    $$a+cb$$", J(await val())); await keys(A, "Shift+Tab"); s = await look(A); check("Shift+Tab 退一级", s.value === "$$a+cb$$" && s.focus === "formula", J(s));
+    await keys(A, "Control+z"); await A.wait(200); check("Ctrl+Z 退掉的是这一下缩进", (await val()) === "    $$a+cb$$", J(await val())); await keys(A, "Control+z"); await A.wait(200); await keys(A, "Control+z"); await A.wait(200); check("接着还能撤", (await val()) === "$$a+b$$", J(await val()));
+    await fill(A, "前\n$$\na+b\n$$\n后"); await caret(A, "$$\na"); await A.wait(200); await keys(A, "Tab"); s = await look(A); check("几行写的公式块：几行一起缩进", s.value === "前\n    $$\n    a+b\n    $$\n后" && s.focus === "formula", J(s)); await keys(A, "Enter");
+    await fill(A, "字"); await open(false); await type("x"); await keys(A, "Tab"); s = await look(A); check("行内公式里 Tab：什么都不动，焦点不跑", s.value === "字$x$" && s.focus === "formula", J(s));
+    await type("+2a%%b"); check("%% 把左边的收进分子", (await val()) === "字$x+\\frac{2a}{b}$", J(await val())); await clean(A, "代");
+  }
+
+  if (part("宽")) for (const [tag, width, height] of [["desk", 1100, 800], ["phone", 390, 844]]) {   // 太宽的公式缩小到一行放得下
+    const terms = (n) => Array.from({ length: n }, (_, i) => `\\frac{a_{${i}}+b}{c}`).join("+"), n = tag === "desk" ? 11 : 7;
+    const A = await start(`wide-${tag}`, `短\n\n$$x+1$$\n\n$$${terms(n)}$$\n\n- 项\n    $$${terms(n)}$$\n\n字 $\\sqrt{${terms(n)}}$，尾\n`, { width, height, ...(tag === "phone" ? { context: TOUCH } : {}) }); A.touch = tag === "phone"; await A.wait(500);
+    const seen = () => A.eval(() => [...document.querySelectorAll("#markdownPage :is(.md-math-block, .md-math, .formula-field)")].filter((e) => e.querySelector(".base") && !e.querySelector(".formula-field")).map((e) => {
+      const b = [...e.querySelectorAll(".katex-html .base")].map((x) => x.getBoundingClientRect()), f = e.closest(".md-block"), box = (f ?? e.closest(".cm-line")).getBoundingClientRect();
+      return { fit: +(e.style.getPropertyValue("--fit") || 1), in: Math.min(...b.map((r) => r.left)) >= box.left - 1 && Math.max(...b.map((r) => r.right)) <= box.right + 1, bar: !!f && e.scrollWidth > e.clientWidth + 1, left: b[0].left, top: b[0].top };
+    }));
+    const m = await seen(); check(`${tag}：短的不缩，长的缩小、整条都在纸里`, m.length === 4 && m[0].fit === 1 && m.slice(1).every((x) => x.fit < 1 && x.fit > 0.35 && x.in && !x.bar), J(m)); await shot(A, `wide-${tag}`);
+    await hit(A, ...(await ink(A, 1))); await A.wait(400); const e = await seen(); check(`${tag}：点进去，大小、位置不变`, Math.abs(e[1].fit - m[1].fit) < 0.01 && Math.abs(e[1].left - m[1].left) < 1.5 && Math.abs(e[1].top - m[1].top) < 1.5, J([m[1], e[1]])); await shot(A, `wide-${tag}-edit`);
+    if (tag === "desk") {
+      await keys(A, "End"); await A.page.keyboard.type("+abcdef"); await A.wait(200); const g = await seen(), c = await A.eval(() => { const r = document.querySelector(".formula-caret").getBoundingClientRect(), b = [...document.querySelectorAll(".formula-field .base")].at(-1).getBoundingClientRect(); return [r.left - b.right, r.height]; });
+      check("接着打：再小一点，光标跟在末尾", g[1].fit < e[1].fit && g[1].in && Math.abs(c[0]) < 4, J([g[1], c]));
+      await A.page.setViewportSize({ width: 720, height: 800 }); await A.wait(500); const v = await seen(); check("窗口变窄：跟着再缩", v[2].fit <= g[2].fit && (v[2].in || v[2].fit === 0.35), J(v));
+    }
+    await clean(A, `宽 ${tag}`);
+  }
+
   if (part("实")) {
     const A = await start("desk", "", { width: 1100, height: 800, context: { permissions: ["clipboard-read", "clipboard-write"] } }); let s;
     s = await look(A); check("电脑：正文里底下什么都没有", !s.dock, J(s)); await A.page.keyboard.type("she"); s = await until(A, (x) => x.cands > 0); await keys(A, "Alt+Equal"); s = await look(A); check("拼音没选完按 Alt+=：不进公式，拼音还在", s.tex === null && s.buffer.replace(/ /g, "") === "she", J(s)); await keys(A, "Space"); s = await until(A, (x) => x.value.length > 0); const zh = s.value;
@@ -133,7 +166,7 @@ try {
     await keys(A, "Alt+Shift+Equal"); await A.wait(200); await A.page.keyboard.type("y=2"); s = await look(A); check("Alt+Shift+=：公式块", s.value.includes("$$y=2$$"), J(s.value)); await keys(A, "Control+z", "Control+z", "Control+z"); check("撤三下回到插之前", (await look(A)).value === last, J((await look(A)).value)); await keys(A, "Escape"); await caret(A, last);
     await hit(A, ...(await ink(A))); await A.wait(250); await fk(A, "收起 / 展开公式键盘"); s = await look(A); check("展开键面", inside(s) && s.open, J(s)); await shot(A, "desk-open"); await keys(A, "Enter"); await hit(A, ...(await ink(A))); await A.wait(250); s = await look(A); check("下一次进公式还是展开的（记住了）", inside(s) && s.open, J(s)); await A.page.keyboard.type("0"); check("展开着实体键盘照打", (await look(A)).value.includes("+10$"));
     // 复制、粘贴、手工修原文
-    await fk(A, "复制此式"); s = await look(A); check("复制整式进系统剪贴板", (await A.eval(() => navigator.clipboard.readText())) === "\\alpha^b+10" && s.toast.includes("已复制"), J(s.toast)); await keys(A, "Enter", "Enter"); await keys(A, "Alt+Equal"); await A.wait(200); await fk(A, "粘贴"); await A.wait(200); s = await look(A); check("下一行粘出一样的一条，原式不动", (s.value.match(/\$\\alpha\^b\+10\$/g) ?? []).length === 2, J(s.value)); await A.eval(() => navigator.clipboard.writeText("\\frac{a")); const was = s.value; await fk(A, "粘贴"); await A.wait(200); s = await look(A); check("读不准的：不粘，说一句", s.value === was && s.toast.includes("粘不进"), J(s));
+    await fk(A, "复制此式"); s = await look(A); check("复制整式进系统剪贴板", (await A.eval(() => navigator.clipboard.readText())) === "$\\alpha^b+10$" && s.toast.includes("已复制"), J(s.toast)); await keys(A, "Enter", "Enter"); await keys(A, "Alt+Equal"); await A.wait(200); await fk(A, "粘贴"); await A.wait(200); s = await look(A); check("下一行粘出一样的一条，原式不动", (s.value.match(/\$\\alpha\^b\+10\$/g) ?? []).length === 2, J(s.value)); await A.eval(() => navigator.clipboard.writeText("\\frac{a")); const was = s.value; await fk(A, "粘贴"); await A.wait(200); s = await look(A); check("读不准的：不粘，说一句", s.value === was && s.toast.includes("粘不进"), J(s));
     await A.eval(() => { navigator.clipboard.readText = () => Promise.reject(new Error("denied")); }); await fk(A, "粘贴"); await A.wait(200); check("剪贴板不让读：粘键面上复制过的", (await look(A)).value.includes("+10\\alpha^b+10$"), J((await look(A)).value)); await keys(A, "Control+z"); await fk(A, "露出这条公式的 LaTeX 原文，手工修"); s = await look(A); check("「原文」：露 LaTeX 手工修，键面让开", s.tex === null && s.latex === 1 && s.focus === "rich" && !s.fk, J(s)); await shot(A, "desk-source");
     // 设置里不用软键盘
     await A.eval(() => { const x = document.getElementById("softKeyboardSelect"); x.value = "off"; x.dispatchEvent(new Event("change", { bubbles: true })); }); await caret(A, zh); await keys(A, "Alt+Equal"); await A.wait(200); await keys(A, "`", "g"); s = await look(A); check("不用软键盘：键面不露，希腊字母照样打得出", s.tex === "\\gamma" && !s.dock, J(s)); await keys(A, "Enter"); await clean(A, "实");

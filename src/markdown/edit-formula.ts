@@ -9,14 +9,15 @@ import { Annotation, EditorSelection, EditorState, Prec, RangeSet, RangeValue, S
 import { EditorView, type KeyBinding, type ViewUpdate } from "@codemirror/view";
 import { invertedEffects, isolateHistory, redo, undo } from "@codemirror/commands";
 import { diffEdit } from "../adv/paragraphs.ts";
-import { open as readable, texOf, type Action, type FormulaState, type Step } from "../formula/edit.ts";
+import { open as readable, selection, texOf, type Action, type FormulaState, type Step } from "../formula/edit.ts";
 import { openField, type FormulaField } from "../formula/field.ts";
-import { physical, type KeyLike, type Typing } from "../formula/keys.ts";
+import { bracketed, physical, type KeyLike, type Typing } from "../formula/keys.ts";
 import type { Field } from "../input/field.ts";
 import { compile, type Compiled, type Range, type Span } from "./compile.ts";
 import { formulas, type MathSpan } from "./math-at.ts";
 import { blankSource, mathSource, type MathSource } from "./math-source.ts";
-import { newline } from "./indent.ts";
+import { fitMath } from "./fit.ts";
+import { indent, newline, outdent } from "./indent.ts";
 import { leadAt, type Lead } from "./lead.ts";
 import { SeatWidget, dressInline, type Layout, type Seat, type Tools } from "./view.ts";
 
@@ -41,7 +42,7 @@ export interface FormulaDesk {
   act(action: Action): Step | null;
   /** 光标下面写着正在打的命令名；null = 收掉。 */
   typing(text: string | null, wrong: boolean): void;
-  /** 选中的那一段的 LaTeX；没选 = 整条。 */
+  /** 选中的那一段的 LaTeX，没选 = 整条。连着 $ 一起给：贴到正文是一条公式，贴进公式时 paste 会去掉。选中的一段一律当行内的。 */
   copy(): string;
   /** 粘进公式里：外面带着 $…$ 之类的会去掉。读不准 = false，什么都不动。 */
   paste(text: string): boolean;
@@ -197,6 +198,7 @@ export function createFormulaDesk(doc: Document, d: DeskDeps): {
       math, display: m.display,
       write: (next, after) => !!it && write(it, next, after),
       onChange: () => { if (it && now === it) drawn(it); },
+      fit: () => { if (it) fitMath(it.field.el); },
       ...(m.block ? {} : { arrange: (ink: HTMLElement) => dressInline(ink, rows) }),
     });
     if (!field) { refused.add(tex); version++; d.refresh(); return false; }
@@ -330,11 +332,26 @@ export function createFormulaDesk(doc: Document, d: DeskDeps): {
       insert,
       backspace: () => hit("Backspace"),
       enter: () => hit("Enter"),
-      indent: () => undefined, outdent: () => undefined,   // 公式里没有缩进
+      indent: () => { if (now?.field === field) shift(false); }, outdent: () => { if (now?.field === field) shift(true); },
       move: (dir) => hit(dir < 0 ? "ArrowLeft" : "ArrowRight"),
       line: (dir) => hit(dir < 0 ? "ArrowUp" : "ArrowDown"),
       composed: () => undefined,
     };
+  }
+  /** Tab、Shift+Tab：独占一行的公式，它那几行缩进、退一级，光标留在公式里原来的地方。夹在字里的、还空着的不动。 */
+  function shift(back: boolean): void {
+    const it = now, view = d.view(), { doc } = view.state;
+    if (!it?.source.block || empty(it) || view.state.readOnly || d.busy()) return;
+    const { from: at } = it.source, first = doc.lineAt(at), last = doc.lineAt(rightOf(it.source, false, doc.length)), { caret, anchor } = it.field.state;
+    const edit = (back ? outdent : indent)(doc.toString(), first.from, last.to);
+    if (!edit) return;
+    close();
+    const changes = view.state.changes({ from: edit.from, to: edit.to, insert: edit.insert });
+    view.dispatch({ changes, selection: { anchor: edit.start }, annotations: isolateHistory.of("full"), effects: swept.of(null), userEvent: "input.indent" });
+    const s = blockAt(view.state, edit.start);
+    if (!s || !enter(s, "end")) return;
+    if (anchor) act({ type: "place", caret: anchor });
+    act({ type: "place", caret, extend: !!anchor });
   }
   function key(e: KeyboardEvent): void {
     const it = now;
@@ -344,10 +361,11 @@ export function createFormulaDesk(doc: Document, d: DeskDeps): {
       if (k === "z") (e.shiftKey ? redo : undo)(d.view());
       else if (k === "y") redo(d.view());
       else if (k === "a") act({ type: "selectAll" });
-      else return;
+      else { if (k === "v" && e.shiftKey) { braced = true; setTimeout(() => { braced = false; }, 0); } return; }   // 粘贴这件事随后自己来
       e.preventDefault();
       return;
     }
+    if (e.key === "Tab" && !e.altKey) { e.preventDefault(); shift(e.shiftKey); return; }
     const actions = physical(e, it.field.state, TYPING);
     if (!actions) return;
     e.preventDefault();
@@ -374,16 +392,26 @@ export function createFormulaDesk(doc: Document, d: DeskDeps): {
     const it = now;
     if (!it || doc.activeElement !== it.field.el || !e.clipboardData) return;
     e.preventDefault(); e.stopPropagation();
-    if (e.type === "paste") { paste(e.clipboardData.getData("text/plain")); return; }
-    e.clipboardData.setData("text/plain", copy());
-    if (e.type === "cut") act({ type: "cut" });
+    if (e.type === "paste") { paste(e.clipboardData.getData("text/plain"), braced); return; }
+    const tex = copy();
+    if (!tex) return;
+    e.clipboardData.setData("text/plain", tex);
+    if (e.type === "copy") return;
+    if (!selection(it.field.state)) act({ type: "selectAll" });   // 没选 = 剪整条，和正文里剪整行一样
+    act({ type: "cut" });
   }
-  const copy = (): string => (now ? now.field.dispatch({ type: "copy" }).clip ?? texOf(now.field.state) : "");
-  function paste(text: string): boolean {
+  /** 按着 Shift 粘贴：外面加一对括号。 */
+  let braced = false;
+  function copy(): string {
+    if (!now) return "";
+    const part = now.field.dispatch({ type: "copy" }).clip, tex = part ?? texOf(now.field.state), all = part === undefined || part === texOf(now.field.state), mark = all && now.source.display ? "$$" : "$";
+    return tex && mark + tex + mark;
+  }
+  function paste(text: string, inBrackets = false): boolean {
     let tex = text.trim();
     for (const form of WRAPPED) { const inner = form.exec(tex)?.[1]; if (inner != null) { tex = inner; break; } }
     tex = tex.replace(/\s*[\r\n]+\s*/g, " ").trim();
-    return !!tex && act({ type: "insert", tex })?.did === "text";
+    return !!tex && act({ type: "insert", tex: inBrackets ? bracketed(tex) : tex })?.did === "text";
   }
 
   const desk: FormulaDesk = {
@@ -416,7 +444,7 @@ export function createFormulaDesk(doc: Document, d: DeskDeps): {
       view.dispatch({ selection: { anchor: inside }, effects: [sit.of(null), bareAt.of(from)], scrollIntoView: true, userEvent: "select" });
       return true;
     },
-    act, copy, paste,
+    act, copy, paste: (text) => paste(text),
     typing: (text, wrong) => now?.field.typing(text, wrong),
     undo: () => undo(d.view()),
     redo: () => redo(d.view()),

@@ -144,7 +144,7 @@ try {
 
   if (part("剪")) {
     const A = await start("clip", "设 $x_1+y$ 吧\n", { context: { permissions: ["clipboard-read", "clipboard-write"] } }), paste = async (t) => { await A.eval((x) => navigator.clipboard.writeText(x), t); await keys(A, "Control+v"); }, got = () => A.eval(() => navigator.clipboard.readText()); let s;
-    await tapInk(A, 0, 1); await keys(A, "Control+c"); check("没选就复制：整条的 LaTeX", (await got()) === "x_1+y", J(await got())); await keys(A, "Shift+ArrowLeft", "Control+x"); s = await look(A); check("选一段剪切", (await got()) === "y" && s.value === "设 $x_1+$ 吧\n" && inside(s), J([await got(), s.value])); await keys(A, "Control+v"); s = await look(A); check("粘回来", s.value === "设 $x_1+y$ 吧\n", J(s.value));
+    await tapInk(A, 0, 1); await keys(A, "Control+c"); check("没选就复制：整条的 LaTeX", (await got()) === "$x_1+y$", J(await got())); await keys(A, "Shift+ArrowLeft", "Control+x"); s = await look(A); check("选一段剪切", (await got()) === "$y$" && s.value === "设 $x_1+$ 吧\n" && inside(s), J([await got(), s.value])); await keys(A, "Control+v"); s = await look(A); check("粘回来", s.value === "设 $x_1+y$ 吧\n", J(s.value));
     await paste("$\\frac{1}{2}$"); s = await look(A); check("粘带着 $ 的：去掉外面那一层", s.value === "设 $x_1+y\\frac{1}{2}$ 吧\n" && inside(s), J(s.value)); await paste("$$\nz\n$$"); s = await look(A); check("粘一整块", s.value.includes("\\frac{1}{2}z$"), J(s.value)); const keep = s.value; await paste("\\frac{"); s = await look(A); check("读不准的不粘", s.value === keep && inside(s), J(s.value));
     await keys(A, "Control+a", "Control+x"); s = await look(A); check("全选剪掉：公式空了", s.value === "设  吧\n" && inside(s), J(s.value)); await keys(A, "Control+z"); check("撤回来", (await look(A)).value === keep); await keys(A, "Enter", "Control+a", "Control+c"); check("在正文里复制：还是正文", (await got()) === keep, J(await got()));
     await clean(A, "剪");
@@ -210,7 +210,7 @@ try {
   }
 
   if (part("软")) for (const [tag, width, height] of [["phone", 375, 667], ["tablet", 744, 1133]]) {
-    const T = await start(tag, "写一点字 $x+y$ 再写\n\n$$\na+b+c+d+e+f+g+h+i+j+k+l+m+n+o+p+q+r+s+t+u+v+w+x+y+z=0\n$$\n\n尾\n", { ime: true, width, height, context: { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } }); let s;
+    const T = await start(tag, `写一点字 $x+y$ 再写\n\n$$\n${"a+b+c+d+e+f+g+h+i+j+k+l+m+n+o+p+q+r+s+t+u+v+w+x+y+z+".repeat(4)}0\n$$\n\n尾\n`, { ime: true, width, height, context: { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } }); let s;
     // 原版键盘：公式里按的还是字母键。新键盘（缺省）换成公式键面，归 probe/formula-panel
     await T.eval(() => { const f = document.getElementById("keyboardFaceSelect"); f.value = "builtin"; f.dispatchEvent(new Event("change", { bubbles: true })); window.__xhw.formula.enable(true); });
     const cap = async (label) => { const p = await T.eval((l) => { const k = [...document.querySelectorAll("#imeDock .ime-key")].find((e) => (e.getAttribute("aria-label") ?? e.textContent) === l); if (!k) return null; const r = k.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, label); if (!p) throw new Error(`key ${label} not on screen`); await T.page.touchscreen.tap(...p); await T.wait(120); };

@@ -22,6 +22,7 @@ import { selectAll } from "@codemirror/commands";
 import { compile, type Attr, type Box, type Cell, type Compiled, type Line, type Range, type Span } from "./compile.ts";
 import { depthIn, leadOf, textStart, type Lead, type Piece } from "./lead.ts";
 import { drawMath, type MathEngine } from "./math-render.ts";
+import { Fitter, fitMath } from "./fit.ts";
 
 /** 图从哪来：url = 直接给 <img> 用的地址；note = 画不出来，照这句话说（external = 外站的图，不取，地址留着让人自己点）。 */
 export type PageImage = { kind: "image"; url: string } | { kind: "note"; text: string; external?: string };
@@ -156,11 +157,14 @@ export class Rows {
   }
   /** 公式块：高出一行的，在补出来的余量里上下挪，让分数线、等号离写字线远一点；一行放得下的，基线和正文的字对齐。 */
   math(frame: HTMLElement, inner: HTMLElement): void {
-    const struts = strutsOf(inner), em = this.font * MATH_SCALE;
+    const struts = strutsOf(inner);
     if (!struts.length) { this.hold(frame, inner, 1, () => ({ rows: this.fit(inner.offsetHeight), top: 0 })); return; }   // 露着原文的（写错了、KaTeX 没取到）：本来就是整行的字
-    const above = Math.max(...struts.map((s) => s.above)) * em, below = Math.max(...struts.map((s) => s.below)) * em, ink = above + below;
-    const rowsFor = (bar: number): number => Math.max(1, Math.ceil((ink + bar - 1) / this.line));
-    this.hold(frame, inner, rowsFor(0), () => {
+    const sizes = (fit: number): { em: number; above: number; ink: number; rowsFor(bar: number): number } => {
+      const em = this.font * MATH_SCALE * fit, above = Math.max(...struts.map((s) => s.above)) * em, ink = above + Math.max(...struts.map((s) => s.below)) * em;
+      return { em, above, ink, rowsFor: (bar) => Math.max(1, Math.ceil((ink + bar - 1) / this.line)) };
+    };
+    this.hold(frame, inner, sizes(1).rowsFor(0), () => {
+      const { em, above, ink, rowsFor } = sizes(fitMath(inner));   // 太宽的先缩好，再算占几行
       const bar = inner.offsetHeight - inner.clientHeight, rows = rowsFor(bar), free = rows * this.line - ink - bar;   // bar = 公式太长时底下那条横滚动条
       const box = inner.getBoundingClientRect().top, first = struts[0]!, baseline = first.node.getBoundingClientRect().bottom - first.below * em - box;
       if (rows === 1) return { rows, top: this.base - baseline };
@@ -182,7 +186,7 @@ export class Rows {
 // ── 盒子 ──
 
 /** 画的时候用的东西。换了一套（公式引擎到了、行高变了、图换了）= 已经画好的都不作数。 */
-export interface Tools { math: MathEngine | null; deps: ViewDeps; rows: Rows | null; editing: boolean; settled(): void }
+export interface Tools { math: MathEngine | null; deps: ViewDeps; rows: Rows | null; fitter: Fitter; editing: boolean; settled(): void }
 export interface Ink { source: string; tools: Tools }
 
 /** 上下对行时每一块（KaTeX 的 .base）旁边垫一个零宽的占位，由它撑行（整像素，样式按 --above / --below 算占几行），公式自己不撑：em 折成像素有零头，几块一叠行就对不上格子了。 */
@@ -213,8 +217,9 @@ function mathNode(ink: Ink, span: Span, box: Extract<Box, { type: "math" }>): HT
   if (why != null) {
     node.classList.add("is-wrong");
     node.replaceChildren(raw(), el(box.block ? "div" : "span", "md-why", deps.mathError(why)));
-  } else if (!box.block) {
-    dressInline(node, rows);
+  } else {
+    if (!box.block) dressInline(node, rows);
+    ink.tools.fitter.add(node);
   }
   return node;
 }
@@ -507,7 +512,7 @@ export async function renderFinished(host: HTMLElement, source: string, deps: Vi
   const compiled = compile(source), math = hasMath(compiled.spans) ? await deps.loadMath() : null;
   if (stale()) return null;
   const settled = (): void => view.requestMeasure();
-  const rows = layout.rows ? new Rows(layout, layout.rows) : null, ink: Ink = { source, tools: { math, deps, rows, editing: false, settled } };
+  const rows = layout.rows ? new Rows(layout, layout.rows) : null, fitter = new Fitter(), ink: Ink = { source, tools: { math, deps, rows, fitter, editing: false, settled } };
   host.classList.toggle("md-rows", !!rows);
   const view: EditorView = new EditorView({
     parent: host,
@@ -523,8 +528,8 @@ export async function renderFinished(host: HTMLElement, source: string, deps: Vi
       ],
     }),
   });
-  rows?.attach(view);
+  fitter.attach(view); rows?.attach(view);
   void document.fonts?.ready.then(() => { if (view.dom.isConnected) view.requestMeasure(); });   // 公式的字体晚到一步，高度会变
   const { top, offsetAt, reveal } = geometry(view, () => layout);
-  return { top, offsetAt, reveal, focus: (options) => view.contentDOM.focus(options), destroy: () => { rows?.destroy(); view.destroy(); } };
+  return { top, offsetAt, reveal, focus: (options) => view.contentDOM.focus(options), destroy: () => { fitter.destroy(); rows?.destroy(); view.destroy(); } };
 }

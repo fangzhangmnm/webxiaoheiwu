@@ -8,6 +8,8 @@ export interface FieldDeps {
     write(tex: string, next: FormulaState): boolean;
     /** 每次重新排好、装进画面之前叫一次：宿主那边对排好的字还要做的事（行内公式的占位，markdown/view.ts）。只许包一层，不许换掉 KaTeX 的节点。 */
     arrange?(ink: HTMLElement): void;
+    /** 装进画面之后、量光标之前：太宽的缩小（markdown/fit.ts）。纸变宽变窄、字体装好也叫。 */
+    fit?(): void;
     /** 光标、选区或者字变了，已经画好。 */
     onChange?(): void;
 }

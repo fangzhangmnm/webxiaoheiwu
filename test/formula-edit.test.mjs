@@ -46,6 +46,12 @@ describe("公式编辑 · 照键按", () => {
   ];
   for (const [keys, out] of TABLE) it(`${keys} → ${out}`, () => eq(texOf(typed(keys)), out));
 
+  // 先打了分子才想起分数线：空分数里再按一下
+  for (const [keys, out] of [
+    ["a 分数 分数 b", "\\frac{a}{b}"], ["x = 2 a b 分数 分数 c 出 + 1", "x=\\frac{2ab}{c}+1"], ["a + b 分数 分数 2", "a+\\frac{b}{2}"], ["y = ( a + b ) 分数 分数 2", "y=\\frac{(a+b)}{2}"],
+    ["( a b 分数 分数 2 出 )", "(\\frac{ab}{2})"], ["x 上标 2 出 分数 分数 y", "\\frac{x^2}{y}"], ["\\sum 下标 i 出 x 分数 分数 2", "\\sum_i\\frac{x}{2}"], ["e 上标 a b 分数 分数 2 出 出 c", "e^{\\frac{ab}{2}}c"],
+    ["a 分数 b ↓ c", "a\\frac{b}{c}"], ["a + 分数 分数 b ↓ 2 ↓ c", null],
+  ]) it(`补分数线：${keys}`, () => { const s = typed(keys); if (out) eq(texOf(s), out); assert(draws(s.tex)); });
   it("验收题从空白按出来，和工单里那一行逐字相同", () => {
     const s = typed("方括号 J 下标 m 出 上标 a 出 , J 下标 n 出 上标 b 出 → = i f 上标 a b 出 另列下标 c 出 J 下标 m + n 出 上标 c 出 + 分数 k ↓ 2 出 m \\delta 上标 a b 出 \\delta 下标 m + n , 0 出");
     eq(texOf(s), "[J_m^a,J_n^b]=if^{ab}{}_cJ_{m+n}^c+\\frac{k}{2}m\\delta^{ab}\\delta_{m+n,0}");

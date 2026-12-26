@@ -70,5 +70,7 @@ export interface Typing {
     face: Face; /** CapsLock 正当语音键用：大小写只看 Shift。 */
     foldCaps: boolean;
 }
+/** 放进一对圆括号里：代入的时候用（Ctrl+Shift+V）。 */
+export declare const bracketed: (tex: string) => string;
 /** 实体键盘按一下 → 依次做哪些动作。null = 不归公式，原样放行；空的 = 归公式，但没有事可做（这个字符在公式里不能直接写）。 */
 export declare function physical(e: KeyLike, s: FormulaState, on: Typing): Action[] | null;

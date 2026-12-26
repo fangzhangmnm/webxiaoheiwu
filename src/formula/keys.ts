@@ -117,6 +117,8 @@ export interface Typing { greek: boolean; upper: boolean; face: Face; /** CapsLo
 const OPEN: Readonly<Record<string, readonly [string, string]>> = { "(": ["(", ")"], "[": ["[", "]"], "{": ["\\{", "\\}"] };
 const MOVES: Readonly<Record<string, "left" | "right" | "up" | "down">> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
 
+/** 放进一对圆括号里：代入的时候用（Ctrl+Shift+V）。 */
+export const bracketed = (tex: string): string => OPEN["("]!.join(tex);
 /** 实体键盘按一下 → 依次做哪些动作。null = 不归公式，原样放行；空的 = 归公式，但没有事可做（这个字符在公式里不能直接写）。 */
 export function physical(e: KeyLike, s: FormulaState, on: Typing): Action[] | null {
   if (chord(e)) return null;

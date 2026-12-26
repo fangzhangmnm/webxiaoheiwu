@@ -24,7 +24,7 @@ export interface FormulaDesk {
     act(action: Action): Step | null;
     /** 光标下面写着正在打的命令名；null = 收掉。 */
     typing(text: string | null, wrong: boolean): void;
-    /** 选中的那一段的 LaTeX；没选 = 整条。 */
+    /** 选中的那一段的 LaTeX，没选 = 整条。连着 $ 一起给：贴到正文是一条公式，贴进公式时 paste 会去掉。选中的一段一律当行内的。 */
     copy(): string;
     /** 粘进公式里：外面带着 $…$ 之类的会去掉。读不准 = false，什么都不动。 */
     paste(text: string): boolean;

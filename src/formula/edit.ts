@@ -35,7 +35,8 @@ export type Action =
   | { type: "insert"; tex: string }
   /** 给左边那一项加标，已经有就进去改。own = 另列：不和前一个标叠在一列（f^{ab}{}_c）。 */
   | { type: "script"; which: "sub" | "sup"; own?: boolean }
-  /** 选区变成分子。command = 同一类的别的写法（dfrac、binom……），缺 = frac。 */
+  /** 选区变成分子。command = 同一类的别的写法（dfrac、binom……），缺 = frac。
+   *  刚开的空分数里再来一下 = 把它左边的收进分子，光标到分母（先打了分子才想起分数线）。收到哪为止见 upTo。 */
   | { type: "fraction"; command?: string }
   /** 选区放进根号。command = 里面同样是一层的别的写法（hat、overline……），缺 = sqrt。 */
   | { type: "root"; command?: string }
@@ -345,7 +346,16 @@ function act(s: FormulaState, a: Exclude<Action, { type: "leave" | "copy" }>, to
       return { ...insertAt(s, at, emptyScript(a.which)), caret: { row: at + 2, at: at + 2 } };
     }
 
-    case "fraction": { const head = `\\${a.command ?? "frac"}{`; return within(write(join(head, sel ? picks : blank, "}{", blank, "}")), head.length + (sel ? picks.tex.length + 2 : 0)); }
+    case "fraction": {
+      if (!sel && up?.item.kind === "fraction" && up.item.slots.every((x) => !x.row.items.length)) {
+        const line = up.row, i = upTo(s.tex, line, up.index);
+        if (i < up.index) {
+          const head = `${/^\\[a-zA-Z]+/.exec(s.tex.slice(up.item.from))![0]}{`, num = lift(s, { from: line.items[i]!.from, to: line.items[up.index - 1]!.to });
+          return within(put(s, all, line, i, up.index + 1, join(head, num, "}{", blank, "}")), head.length + num.tex.length + 2);
+        }
+      }
+      const head = `\\${a.command ?? "frac"}{`; return within(write(join(head, sel ? picks : blank, "}{", blank, "}")), head.length + (sel ? picks.tex.length + 2 : 0));
+    }
     case "root": { const head = `\\${a.command ?? "sqrt"}{`; return within(write(join(head, sel ? picks : blank, "}")), head.length, picks.tex.length); }
     case "pair": {
       const head = a.open + gap(a.open, picks.tex || a.close), text = join(head, picks, gap(picks.tex, a.close), a.close);
@@ -383,6 +393,25 @@ function act(s: FormulaState, a: Exclude<Action, { type: "leave" | "copy" }>, to
       return to ? only(to) : s.anchor ? only(s.caret) : null;
     }
   }
+}
+
+/** 往左收分子，到这些为止：加减、关系、箭头、标点、求和积分、间隔。乘号、点乘照收。 */
+const ENDS = new Set(["+", "-", "=", "<", ">", ",", ";", ":", "&", "\\\\", ...`pm mp le leq leqslant ge geq geqslant ne neq approx sim simeq equiv cong propto in notin ni subset subseteq supset supseteq ll gg to rightarrow longrightarrow
+  leftarrow leftrightarrow Rightarrow Longrightarrow Leftarrow Leftrightarrow Longleftrightarrow implies iff mapsto longmapsto mid parallel perp oplus ominus cup cap wedge vee land lor colon coloneqq
+  sum prod coprod int iint iiint oint bigoplus bigotimes bigcup bigcap lim quad qquad displaystyle textstyle forall exists ldots cdots dots`.split(/\s+/).map((w) => `\\${w}`)]);
+const OPENS = /^(?:[([]|\\(?:\{|lbrace|langle|lfloor|lceil|lvert|lVert))$/, SHUTS = /^(?:[)\]]|\\(?:\}|rbrace|rangle|rfloor|rceil|rvert|rVert))$/;
+/** 第 end 项左边的分子从第几项起。一整对括号算一项；end = 左边没有可收的。 */
+function upTo(tex: string, row: Row, end: number): number {
+  let i = end;
+  for (let k = end - 1, deep = 0; k >= 0; k--) {
+    const word = tex.slice(row.items[k]!.from, row.items[k]!.to);
+    if (SHUTS.test(word)) deep++;
+    else if (OPENS.test(word) && --deep < 0) break;
+    if (!deep && ENDS.has(word)) break;
+    if (!deep) i = k;
+  }
+  while (i < end && attached(row.items[i])) i++;   // 标留给它的底字
+  return i;
 }
 
 const FACING: Record<"up" | "down", Partial<Record<SlotName, SlotName>>> = {

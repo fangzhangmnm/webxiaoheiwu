@@ -2369,8 +2369,8 @@ body.md-pending #editor { animation: md-pending 0.4s step-end; }
 #markdownPage .md-underline { min-height: 0; line-height: 0; font-size: 0; }
 #markdownPage .md-rule { line-height: 0; min-height: 0; }
 .md-rule-line { display: inline-block; width: 100%; height: calc(var(--editor-lh) * 0.6); vertical-align: top; background: linear-gradient(var(--line-strong), var(--line-strong)) center / 100% 1px no-repeat; }
-/* 公式：KaTeX 自己的字；太长的公式块横着滚 */
-.md-page .katex { font-size: 1.12em; color: var(--ink); }
+/* 公式：KaTeX 自己的字；太宽的缩小到一行放得下（--fit，fit.ts），缩到 0.35 还放不下的公式块才横着滚 */
+.md-page .katex { font-size: calc(1.12em * var(--fit, 1)); color: var(--ink); }
 .md-page .katex-display { margin: 0; }
 .md-block { position: relative; }
 .md-math-block { padding: 0.45em 2px; overflow-x: auto; overflow-y: hidden; text-align: center; }
@@ -2496,7 +2496,7 @@ body:has(.math-preview:not([hidden], .is-under)) .toast.toast { bottom: calc(var
 .md-math > .formula-field.is-display { display: inline; padding: 0; overflow: visible; background: none; }
 .md-rows .md-block > .formula-field { line-height: 0; }
 .formula-field.is-display, .formula-field .base { touch-action: pan-y; }   /* 横着拖归编辑面，竖着滑归页面 */
-.formula-field .katex { position: relative; z-index: 1; font-size: 1.12em; color: var(--ink); }
+.formula-field .katex { position: relative; z-index: 1; font-size: calc(1.12em * var(--fit, 1)); color: var(--ink); }
 .formula-field .katex-display { margin: 0; }
 .formula-anchor { position: absolute; width: 0; height: 0; pointer-events: none; }
 .formula-under { position: absolute; z-index: 0; left: 0; top: 0; }
