@@ -35,10 +35,20 @@ export function relativeAddress(from: string, to: string): string {
   return /[\s()<>]/.test(address) ? `<${address}>` : address;
 }
 
+const outside = (address: string): boolean => /^[a-z][a-z\d+.-]*:/i.test(address) || address.startsWith("//");
+/** 地址（写在 from 这一页里）指着书里的哪一页；不是书里的 = null。 */
+export type PageLookup = (address: string, from: string) => string | null;
+/** 建一次，查很多次。 */
+export function pageLookup(pages: Iterable<string>): PageLookup {
+  const all = new Map<string, string>();
+  for (const p of pages) { const key = fullKey(p); if (!all.has(key)) all.set(key, p); }
+  const find = (wanted: string | null): string | undefined => (wanted ? all.get(fullKey(wanted)) : undefined);
+  return (address, from) => { if (outside(address)) return null; const dir = pathDir(from); return find(walk(dir, decoded(address))) ?? find(walk(dir, address)) ?? null; };
+}
+
 export function resolvePageTarget(address: string, from: string, pages: Iterable<string>): PageTarget {
-  if (/^[a-z][a-z\d+.-]*:/i.test(address) || address.startsWith("//")) return { kind: "url", url: address };
-  const all = [...pages], find = (wanted: string | null): string | undefined => (wanted ? all.find((p) => fullKey(p) === fullKey(wanted)) : undefined);
-  const dir = pathDir(from), hit = find(walk(dir, decoded(address))) ?? find(walk(dir, address));
+  if (outside(address)) return { kind: "url", url: address };
+  const all = [...pages], hit = pageLookup(all)(address, from);
   if (hit) return { kind: "page", path: hit };
   const name = nameKey(pathName(decoded(address))), named = name ? all.filter((p) => nameKey(pathName(p)) === name) : [];
   return { kind: "missing", suggest: named.length === 1 ? relativeAddress(from, named[0]!) : null };

@@ -57,6 +57,8 @@ export interface MarkdownDisplay {
     enableFormula(on: boolean): void;
     /** 焦点给成品 / 编辑面。编辑面的光标 = 正文框现在记着的选区。 */
     focus(options?: FocusOptions): void;
+    /** 编辑面的光标放到屏幕上这一点。没在显示编辑面 = 不动。 */
+    selectAt(x: number, y: number): void;
     /** 编辑面里光标那一行（视口坐标）；below = 底下那块公式预览的下沿。没在显示编辑面 = null。 */
     caretRow(): ReturnType<EditingPage["caretRow"]>;
     /** 编辑面里光标在哪种语言的代码里（edit.ts 的 code）。没在显示编辑面、不在代码里 = null。 */

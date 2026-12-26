@@ -36,6 +36,8 @@ export interface EditingPage extends FinishedPage {
     /** 同一份字被别处改了一截（规整标点、拖进来的字）：跟上，能撤销。 */
     adopt(text: string, caret: Caret): void;
     select(caret: Caret): void;
+    /** 光标放到屏幕上这一点（视口坐标）最近的字后面。 */
+    selectAt(x: number, y: number): void;
     /** 暂时不收字（云端快进、换稿途中）。 */
     freeze(on: boolean): void;
     /** 纸的尺寸变了（字号、行宽、上下对行、字体到了）：照新的尺寸重画，字、选区、撤销都不动。 */

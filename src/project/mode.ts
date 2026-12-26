@@ -84,6 +84,7 @@ export interface ProjectModeDeps {
 }
 const KV_LAST_OPEN = "last-open";
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const sameBytes = (a: Uint8Array | null, b: Uint8Array): boolean => !!a && a.length === b.length && a.every((x, i) => x === b[i]);
 
 export function createProjectMode(d: ProjectModeDeps) {
   let home: ProjectHome | null = null;
@@ -207,7 +208,9 @@ export function createProjectMode(d: ProjectModeDeps) {
     if (!(canEdit() && session!.current() && currentKind() !== "image")) return;
     if (d.ownsTextarea && !d.ownsTextarea()) { reportError(new Error(`[book] refusing to take the textarea into "${name() ?? displayName() ?? "?"}": the text-draft editor still owns it`), "error"); return; }   // 第三层（v3.0.19）：丁成立时永远不触发
     const cur = session!.current()!;
+    const figures = (): string => (currentKind() === "md" ? [...session!.figures()].join("\n") : ""), before = figures();
     if (session!.setCurrentText(d.editorEl.value)) d.references?.pageChanged(cur);   // 链接了这一页的参考卡要重取（ADR-0016）
+    if (figures() !== before) queueMicrotask(() => { if (active()) d.onChanged(); });   // 正文里多用、少用了一张图：侧栏和目录里它的位置跟着变（v4.0.25）
   }   // 图片页的 textarea 是空壳，绝不提交   // 打不开的书 = 空 session 没有当前页，别把 textarea 提交进去（2026-09-10 审计抓到「no current node」）
   /** 切节点 / 落盘前：章节名框 + 正文都先落进内存图。force=false（定时落盘 / 推云）：章节名框还聚焦着就别碰它——半截名字不是名字，离开框自会提交（v2.1.13）。 */
   function commitEditor(force = true): void { if (force || document.activeElement !== d.titleEl) commitTitle(); commitTextarea(); }
@@ -763,6 +766,20 @@ export function createProjectMode(d: ProjectModeDeps) {
     }
     const last = lastAdded[lastAdded.length - 1]; if (last) { session!.jump(last); if (from !== last) pushBack(from); loadCurrentIntoEditor(); }
   });
+  /** 正文里的贴图（v4.0.25）：放进当前页的文件夹，人留在正文里。这一页的图里有字节完全相同的 = 就用那一张，不再存一份。
+   *  name = null 时自动起名（图1、图2……这一页里第一个没人用的号）。返回各自的路径；锁着 / 没成 = null。 */
+  function addFigures(items: readonly { name: string | null; ext: string; bytes: Uint8Array }[]): { path: string; twin: boolean }[] | null {
+    let out: { path: string; twin: boolean }[] = [];
+    const done = guardEdit(() => {
+      commitEditor(); const page = session!.current(); if (!page || nodeKind(page) !== "md") throw new Error("not a Markdown page");
+      const auto = (ext: string): string => { let n = 1; while (session!.childTaken(page, `${t("fig.autoName", { n })}.${ext}`)) n++; return `${t("fig.autoName", { n })}.${ext}`; };
+      out = items.map(({ name, ext, bytes }) => {
+        const twin = session!.treeChildrenOf(page).find((p) => nodeKind(p) === "image" && sameBytes(session!.bytesOf(p), bytes));
+        return { path: twin ?? session!.addBytesPage(name ?? auto(ext), bytes, { under: page }), twin: !!twin };
+      });
+    })();
+    return done ? out : null;
+  }
   const pageBytes = (): Uint8Array | null => session?.currentBytes() ?? null;
   /** 替换图片：保名保边只换字节；字节类型变了（png → jpg）扩展名跟着变（撞名 hex4），名字不能撒谎。 */
   const replaceImage = guardEdit((bytes: Uint8Array, ext: string) => {
@@ -793,7 +810,7 @@ export function createProjectMode(d: ProjectModeDeps) {
     jump, goBack, goForward, canGoBack: () => back.length > 0, canGoForward: () => forward.length > 0, prevPage, nextPage, neighborhood, spawnFromSelection, newNode, newSibling, newChild, treeMove, reorderChildren, sortChildrenNatural, sortChildrenByDate, detachFromTree, archiveAfterCurrent, archiveUnderCurrent, movePage, moveTargets, exportBranchText, commitEditor,
     addLink, removeLink, moveLink, lastDetached: () => lastDetached, setPageDate, convertTextPage, currentTextExt, discardPage, lastDiscarded: () => lastDiscarded, subtreeCount, isDiscarded, purgePage, isInTree: (n: string) => session?.isInTree(n) ?? false, commitTitle, focusTitle, syncTitle, nodeNames: () => [...(session?.project.contents.keys() ?? [])],
     current: () => session?.current() ?? null, currentKind,
-    cutIncoming, backlinksOfCurrent, backlinksOfPage, addImagePages, lastAdded: () => lastAdded, lastPlaced: () => lastPlaced, pageBytes, replaceImage, setThumbnail, thumbnail, coverPage, setHidden, isHidden, isHiddenInTree, hiddenAncestor,
+    cutIncoming, backlinksOfCurrent, backlinksOfPage, addImagePages, addFigures, lastAdded: () => lastAdded, lastPlaced: () => lastPlaced, pageBytes, replaceImage, setThumbnail, thumbnail, coverPage, setHidden, isHidden, isHiddenInTree, hiddenAncestor,
     noteReferencesChanged, setBookPrefs,
   };
 }

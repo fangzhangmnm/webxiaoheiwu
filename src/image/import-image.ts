@@ -2,9 +2,9 @@
 //   slimImage：字节 → 嗅探类型 → GIF 直通 | 解码 → 政策 → 只剥 metadata | 缩 + 白底 + JPEG q85（压大保原）。
 //   makeCoverPng：任一图片页字节 → 封面 PNG（gallery 包 makeThumbAdaptive：≤256²、≤70 KB、白底），写进 Thumbnails/thumbnail.png 由 session 做。
 import { areaResampleRgba, flattenWhiteInPlace, makeThumbAdaptive, withPngText, PNG_BLURB_KEYWORD, type RgbaImage } from "@internal/gallery";
-import { sniffImageType, planImageImport, isFatGif, IMPORT_JPEG_QUALITY, EXT_FOR_TYPE, type ImageType } from "./policy.ts";
+import { sniffImageSize, sniffImageType, planImageImport, isFatGif, fitShort, IMPORT_JPEG_QUALITY, EXT_FOR_TYPE, type ImageType } from "./policy.ts";
 import { stripMetadata, readJpegOrientation } from "./metadata.ts";
-import { decodeToRgba, encodeJpeg, encodePng } from "./codec.ts";
+import { decodeToRgba, encodeJpeg, encodePng, probeSize } from "./codec.ts";
 
 export class NotAnImageError extends Error { override name = "NotAnImageError"; constructor() { super("not a supported image (jpeg/png/webp/gif)"); } }
 
@@ -32,6 +32,43 @@ export async function slimImage(file: Blob, opts: { hd: boolean }): Promise<Slim
   if (plan.keepOriginalIfBigger && jpeg.length >= stripped.length) return { bytes: stripped, type, ext: EXT_FOR_TYPE[type], from: bytes.length, to: stripped.length, scaled: false, reencoded: false, fatGif: false };
   return { bytes: jpeg, type: "jpeg", ext: "jpg", from: bytes.length, to: jpeg.length, scaled, reencoded: true, fatGif: false };
 }
+
+// ── 正文里的贴图（v4.0.25，2026-12-26 Claude Code，会话 wxhw-kb5）：多大由人定，这里先读再缩 ──
+export interface Figure { bytes: Uint8Array; type: ImageType; ext: string; w: number; h: number }
+const asBlob = (bytes: Uint8Array): Blob => new Blob([bytes as unknown as BlobPart]);
+/** 读进来：像素不动，只剥 metadata。躺着的照片（EXIF 方向）先摆正，不然剥掉方向就倒了。 */
+export async function readFigure(file: Blob): Promise<Figure> {
+  const raw = new Uint8Array(await file.arrayBuffer()), type = sniffImageType(raw);
+  if (!type) throw new NotAnImageError();
+  const turned = type === "jpeg" ? readJpegOrientation(raw) : null;
+  if (turned != null && turned !== 1) { const { data, w, h } = await decodeToRgba(asBlob(raw)); return { bytes: await encodeJpeg(data, w, h, IMPORT_JPEG_QUALITY), type, ext: "jpg", w, h }; }
+  const bytes = type === "gif" ? raw : stripMetadata(raw, type);
+  return { bytes, type, ext: EXT_FOR_TYPE[type], ...(sniffImageSize(bytes) ?? await probeSize(asBlob(bytes))) };
+}
+/** 等比缩到短边 = short。PNG 还是 PNG（截图里的字不糊，透明的留着），别的存成 JPEG。动图不缩。 */
+export async function shrinkFigure(figure: Figure, short: number): Promise<Figure> {
+  const { w, h } = fitShort(figure, short);
+  if (figure.type === "gif" || (w === figure.w && h === figure.h)) return figure;
+  const from = await decodeToRgba(asBlob(figure.bytes)), px = areaResampleRgba(from.data, from.w, from.h, w, h);
+  if (figure.type === "png") return { ...figure, bytes: await encodePng(px, w, h, 0), w, h };
+  flattenWhiteInPlace(px);
+  return { bytes: await encodeJpeg(px, w, h, IMPORT_JPEG_QUALITY), type: "jpeg", ext: "jpg", w, h };
+}
+/** 两张图像不像用的小图：64×64 灰度，减掉平均、长度归一；点乘 = 相关系数。 */
+const FACE = 64;
+export async function faceOf(bytes: Uint8Array): Promise<Float64Array> {
+  const { data, w, h } = await decodeToRgba(asBlob(bytes)), px = areaResampleRgba(data, w, h, FACE, FACE), out = new Float64Array(FACE * FACE);
+  flattenWhiteInPlace(px);
+  for (let i = 0; i < out.length; i++) out[i] = 0.299 * px[i * 4]! + 0.587 * px[i * 4 + 1]! + 0.114 * px[i * 4 + 2]!;
+  const mean = out.reduce((a, x) => a + x, 0) / out.length; let norm = 0;
+  for (let i = 0; i < out.length; i++) { out[i]! -= mean; norm += out[i]! ** 2; }
+  norm = Math.sqrt(norm) || 1;
+  for (let i = 0; i < out.length; i++) out[i]! /= norm;
+  return out;
+}
+/** 同一张压缩、缩小、模糊过还在 0.979 以上，不同的整页图最高 0.87（工单 pictures-1 量的）。只拿来提示。 */
+export const LOOKS_SAME = 0.97;
+export const likeness = (a: Float64Array, b: Float64Array): number => a.reduce((sum, x, i) => sum + x * b[i]!, 0);
 
 /** 封面 PNG：白底、≤256²、≤70 KB（gallery 包阶梯）；可带腰封（iTXt Description）。GIF 取首帧。 */
 export async function makeCoverPng(bytes: Uint8Array, blurb: string | null = null): Promise<Uint8Array> {

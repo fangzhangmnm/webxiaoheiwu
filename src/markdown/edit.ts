@@ -47,6 +47,8 @@ export interface EditingPage extends FinishedPage {
   /** 同一份字被别处改了一截（规整标点、拖进来的字）：跟上，能撤销。 */
   adopt(text: string, caret: Caret): void;
   select(caret: Caret): void;
+  /** 光标放到屏幕上这一点（视口坐标）最近的字后面。 */
+  selectAt(x: number, y: number): void;
   /** 暂时不收字（云端快进、换稿途中）。 */
   freeze(on: boolean): void;
   /** 纸的尺寸变了（字号、行宽、上下对行、字体到了）：照新的尺寸重画，字、选区、撤销都不动。 */
@@ -395,6 +397,7 @@ export async function openEditing(host: HTMLElement, read: () => { text: string;
       const { main } = view.state.selection, size = view.state.doc.length;
       if (main.anchor !== anchor || main.head !== head) view.dispatch({ selection: { anchor: Math.min(anchor, size), head: Math.min(head, size) }, annotations: external.of(true) });
     },
+    selectAt: (x, y) => { desk.close(); view.dispatch({ selection: { anchor: view.posAtCoords({ x, y }, false) }, userEvent: "select.pointer" }); },
     freeze: (on) => { if (on === frozen) return; if (on) desk.close(); frozen = on; view.dispatch({ effects: readOnly.reconfigure(EditorState.readOnly.of(on)) }); desk.land(); },
     renew: (next) => {
       desk.close();   // 正在改的那一条照旧的尺寸排着：收掉，照新的画

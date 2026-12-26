@@ -1,7 +1,7 @@
 // 页改名、搬家之后，正文里指着书内的地址跟着改（纯函数，不碰 DOM、不碰书）。created 2026-12-25 by Claude Code（会话 wxhw-kb5；仓主「文件夹结构更好，各种bug修一下」）
 //   只改「原来指得到、现在指不到同一页」的那几处；本来就断着的、外站的、代码里的都不动，别的字一个不变。
 //   改名在主包里当场做完，解析器在「用到才取」的包里，所以这里自己找地址；找得对不对由 test/markdown-readdress.test.mjs 拿 compile 核。
-import { relativeAddress, resolvePageTarget } from "./page-target.ts";
+import { pageLookup, relativeAddress } from "./page-target.ts";
 
 /** 写着地址的那一截（带尖括号）和它的意思（去掉尖括号、反斜杠）。 */
 export interface Address { from: number; to: number; address: string }
@@ -58,13 +58,16 @@ export interface Move {
 }
 /** 改好的正文、改了几处（0 = 原样），和原文里的一个位置现在在哪（放回光标用）。 */
 export function readdress(source: string, { was, now, moved, before, after }: Move): { text: string; count: number; at: (offset: number) => number } {
+  const found = addressesIn(source);
+  if (!found.length) return { text: source, count: 0, at: (offset) => offset };
+  const then = pageLookup(before), today = pageLookup(after), here = new Set(after);
   let text = "", done = 0;
   const ends: { from: number; to: number; end: number }[] = [];   // 换掉的每一处：原文里的起止、新的在哪里结束
-  for (const { from, to, address } of addressesIn(source)) {
-    const old = resolvePageTarget(address, was, before);
-    if (old.kind !== "page") continue;
-    const target = moved.get(old.path) ?? old.path, still = resolvePageTarget(address, now, after);
-    if ((still.kind === "page" && still.path === target) || !after.includes(target)) continue;
+  for (const { from, to, address } of found) {
+    const old = then(address, was);
+    if (old === null) continue;
+    const target = moved.get(old) ?? old;
+    if (today(address, now) === target || !here.has(target)) continue;
     text += source.slice(done, from) + relativeAddress(now, target); done = to; ends.push({ from, to, end: text.length });
   }
   const at = (offset: number): number => { const last = ends.filter((e) => e.from < offset).at(-1); return last ? last.end + Math.max(0, offset - last.to) : offset; };

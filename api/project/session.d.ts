@@ -95,6 +95,7 @@ export declare function createProjectSession(d: ProjectSessionDeps): {
         parent: null;
         siblings: string[];
         children: string[];
+        figures: string[];
         links: string[];
         incoming: string[];
         prev: null;
@@ -105,11 +106,13 @@ export declare function createProjectSession(d: ProjectSessionDeps): {
         parent: string | null;
         siblings: string[];
         children: string[];
+        figures: string[];
         links: string[];
         incoming: string[];
         prev: string | null;
         next: string | null;
     };
+    figures: () => Set<string>;
     sidebar: () => string[];
     backlinksOf: (target: string) => string[];
     find: (q: string, limit?: number) => string[];

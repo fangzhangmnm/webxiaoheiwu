@@ -16,4 +16,8 @@ export type PageTarget =
 };
 /** 从 from 这一页写到 to 那一页的相对地址（原文里能直接用的写法：有空格、括号的套上尖括号）。 */
 export declare function relativeAddress(from: string, to: string): string;
+/** 地址（写在 from 这一页里）指着书里的哪一页；不是书里的 = null。 */
+export type PageLookup = (address: string, from: string) => string | null;
+/** 建一次，查很多次。 */
+export declare function pageLookup(pages: Iterable<string>): PageLookup;
 export declare function resolvePageTarget(address: string, from: string, pages: Iterable<string>): PageTarget;

@@ -74,3 +74,12 @@ export function sniffImageSize(b: Uint8Array): { w: number; h: number } | null {
   }
   return null;
 }
+
+// ── 正文里的贴图（v4.0.25；仓主 2026-12-26「贴图大小 同意」）。上面那一套（2048、转 JPEG）只管单独的图片页和参考窗 ──
+/** 短边到这么大不问，原样进；再大才问要不要缩。竖图 1080×1350、1080×1920，横屏截图 1920×1080 都过。 */
+export const FIGURE_SHORT = 1080;
+/** 等比缩到短边 = short 之后的宽高。不放大。 */
+export function fitShort({ w, h }: { w: number; h: number }, short: number): { w: number; h: number } {
+  const k = Math.min(1, short / Math.min(w, h));
+  return { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
+}

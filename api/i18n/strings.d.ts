@@ -3640,6 +3640,86 @@ export declare const S: {
         readonly zh: "会作为当前页的子节加进书里。要放进参考窗的话，先点一下参考窗再粘贴。";
         readonly en: "They will be added under the current page. To put them in the reference window instead, click the window first, then paste.";
     };
+    readonly "fig.autoName": {
+        readonly zh: "图{n}";
+        readonly en: "fig{n}";
+    };
+    readonly "fig.insert": {
+        readonly zh: "正文里插图…";
+        readonly en: "Insert picture…";
+    };
+    readonly "fig.notHere": {
+        readonly zh: "公式里还放不了图，光标先回到正文";
+        readonly en: "Pictures can't go inside a formula yet; move the caret back to the text";
+    };
+    readonly "fig.sizeTitle": {
+        readonly zh: "这张图放多大？";
+        readonly en: "What size?";
+    };
+    readonly "fig.sizeMany": {
+        readonly zh: "{n} 张图";
+        readonly en: "{n} pictures";
+    };
+    readonly "fig.toShort": {
+        readonly zh: "短边缩到 {n}";
+        readonly en: "Short edge {n}";
+    };
+    readonly "fig.asIs": {
+        readonly zh: "原样";
+        readonly en: "As is";
+    };
+    readonly "fig.custom": {
+        readonly zh: "自己定…";
+        readonly en: "Custom…";
+    };
+    readonly "fig.customTitle": {
+        readonly zh: "短边多少像素";
+        readonly en: "Short edge in pixels";
+    };
+    readonly "fig.customHint": {
+        readonly zh: "只缩小，不放大。下次默认用这个数。";
+        readonly en: "Only shrinks, never enlarges. Becomes the default next time.";
+    };
+    readonly "fig.customBad": {
+        readonly zh: "要填 16 以上的整数";
+        readonly en: "Enter a whole number, 16 or more";
+    };
+    readonly "fig.added": {
+        readonly zh: "放进来了：{name} · {w}×{h} · {size}";
+        readonly en: "Added {name} · {w}×{h} · {size}";
+    };
+    readonly "fig.addedMany": {
+        readonly zh: "放进来 {n} 张图";
+        readonly en: "Added {n} pictures";
+    };
+    readonly "fig.twin": {
+        readonly zh: "和「{name}」完全相同，用的是同一张";
+        readonly en: "Identical to “{name}”; reusing it";
+    };
+    readonly "fig.alike": {
+        readonly zh: "「{a}」和「{b}」像是同一张，两张都留着";
+        readonly en: "“{a}” looks like “{b}”; both are kept";
+    };
+    readonly "fig.row": {
+        readonly zh: "配图 {n}";
+        readonly en: "Pictures · {n}";
+    };
+    readonly "fig.rowTip": {
+        readonly zh: "正文里用着的图。点开逐张看";
+        readonly en: "Pictures used in the text. Click to list them";
+    };
+    readonly "fig.loose": {
+        readonly zh: "正文里没用到的图";
+        readonly en: "Pictures not used in the text";
+    };
+    readonly "fig.clipboard": {
+        readonly zh: "读不到剪贴板里的图：{e}";
+        readonly en: "Can't read the picture on the clipboard: {e}";
+    };
+    readonly "fig.lift": {
+        readonly zh: "单篇稿里放不下图。变成书以后，图就放在光标那儿。原稿留在书库里。";
+        readonly en: "A single draft can't hold pictures. Once it is a book, the picture goes in at the caret. The original draft stays in the library.";
+    };
     readonly "img.pasteAddOk": {
         readonly zh: "加成新页";
         readonly en: "Add as pages";

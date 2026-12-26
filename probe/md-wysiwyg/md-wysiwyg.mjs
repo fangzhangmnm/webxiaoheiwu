@@ -224,7 +224,7 @@ try {
     // 规整标点、贴图、拖进来的文件
     await go(A, "空.md"); await editing(A); await A.eval(() => window.__xhw.focusWriting()); await key(A, "Control+a"); await type(A, "他说,好."); await A.eval(() => document.getElementById("tidyPunctButton").click()); await A.wait(200); s = await look(A); check("规整标点：编辑面跟上", /他说，好。/.test(s.value) && s.drawn.join("\n") === s.value, J([s.value, s.drawn])); await A.eval(() => window.__xhw.focusWriting()); await key(A, "Control+z"); s = await look(A); check("规整标点能撤销", s.value === "他说,好." && s.drawn.join("\n") === s.value, J([s.value, s.drawn]));
     await A.eval((b64) => { const f = new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], "x.png", { type: "image/png" }), dt = new DataTransfer(); dt.items.add(f); document.querySelector("#markdownPage .cm-content").dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); }, PNG.toString("base64")); await A.wait(300);
-    check("贴图片：和正文一样先问加不加成新页，字里不多东西", await A.eval(() => !document.getElementById("sheetModal")?.classList.contains("hidden") && /图/.test(document.body.innerText)) && (await look(A)).value === "他说,好.", J((await look(A)).value)); await key(A, "Escape");
+    check("贴图片：不问，直接放在光标处（v4.0.25）", (await look(A)).value === "他说,好.![](空/x.png)" && await A.eval(() => document.getElementById("sheet").classList.contains("hidden")), J((await look(A)).value));
     check("换这一段没有页面报错", A.errors.length === 0, A.errors.join(" / ")); await A.close();
   }
 

@@ -67,7 +67,7 @@ export function foldDatePrefix(shown: string, hide: boolean): string {
   const pd = pageDate(shown);
   return pd && pd.rest ? pd.rest : shown;
 }
-type Block = "parent" | "siblings" | "children" | "links" | "incoming" | "results";
+type Block = "parent" | "siblings" | "children" | "figures" | "links" | "incoming" | "results";
 const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 /** 页时间戳的短显示：今年 → M/D HH:mm；别的年 → YYYY/M/D。0 = 不知道 → 空。 */
 export function fmtTime(ms: number): string {
@@ -80,6 +80,7 @@ const icon = (id: string) => `<svg class="ico" aria-hidden="true"><use href="#${
 export function createEdgeSidebar(d: EdgeSidebarDeps) {
   const el = d.el;
   let query = "";
+  let figuresOpen = false;   // 「配图 3」点开了没：只在这次开着时记
   el.innerHTML = `
     <div class="edge-entries">
       <button type="button" class="edge-entry" id="edgeLibrary" title="${esc(t("sidebar.library"))}" aria-label="${esc(t("sidebar.library"))}">${icon("bookshelf")}<span>${esc(t("sidebar.library"))}</span></button>
@@ -133,7 +134,7 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
     li.appendChild(main);
     // 右边那格 = 立项日期（v3.1.1，user 2026-12-01「统一显示立项日期…修改日期别的地方显示或者不显示」）：页名开头有日期就显示它，没有 = 淡的「设日期」；点 = 面板。
     // 修改时间在悬停提示和面板底下。检索结果 / 废弃页行不放（那里不是整理的地方）。
-    if (block !== "results" && !d.mode.isDiscarded(name)) {
+    if (block !== "results" && block !== "figures" && !d.mode.isDiscarded(name)) {
       const pd = pageDate(name); const ro = !d.mode.canEdit();
       if (pd || !ro) {
         const db = document.createElement("button"); db.type = "button"; db.className = "edge-date" + (pd ? "" : " unset");
@@ -173,6 +174,8 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
       items.push({ id: "unlink", label: t("edge.unlink"), icon: "x", separatorBefore: true }, { id: "discard", label: t("edge.discard"), icon: "trash-can", danger: true });   // 断开链接 = 只删这一条边；废弃 = 改名 _废-（+ 子树出树）
       return items;
     }
+    if (block === "figures") return [   // 正文里的图：先后由正文定，没有上移下移
+      { id: "move", label: t("edge.moveTo"), icon: "move-to-file" }, { id: "discard", label: t("edge.discard"), icon: "trash-can", danger: true }];
     if (block === "parent") return [{ id: "export", label: t("edge.exportBranch"), icon: "download" }];
     return [   // 树行（兄弟 / 子节）：树移动六件 + 导出这一支
       { id: "up", label: t("edge.up") }, { id: "down", label: t("edge.down") }, { id: "outdent", label: t("edge.outdent") }, { id: "indent", label: t("edge.indent") },
@@ -265,16 +268,29 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
       for (const n of nb.siblings) list.appendChild(row(n, "siblings"));
       list.appendChild(addRow("edgeAddSibling", t("edge.addSibling"), d.onAddSibling));
       list.appendChild(headerRow(t("edge.children"), nb.children.length > 1 ? nb.current : undefined));
-      for (const n of nb.children) list.appendChild(row(n, "children"));
-      list.appendChild(addRow("edgeAddChild", t("edge.addChild"), d.onAddChild));
+      childRows(nb);
     } else {   // 不在主干上：首行「挪到…」（收进主干）；它在别的树里（移出主干 / 废弃的那一支）有父亲、兄弟、孩子的照样画，能走进去
       list.appendChild(addRow("edgeMoveTo", t("edge.moveTo"), () => d.onMove(cur!), "move-to-file"));
       if (nb.parent) { list.appendChild(parentRow(nb.parent)); list.appendChild(headerRow(t("edge.siblings"), nb.siblings.length > 1 ? nb.parent : undefined)); for (const n of nb.siblings) list.appendChild(row(n, "siblings")); }
       list.appendChild(headerRow(t("edge.children"), nb.children.length > 1 ? nb.current : undefined));
-      for (const n of nb.children) list.appendChild(row(n, "children"));
-      list.appendChild(addRow("edgeAddChild", t("edge.addChild"), d.onAddChild));
+      childRows(nb);
     }
     // 链接 / 谁指向这里：这一版下线（契约 ai-docs/20261201-path-identity-contract.md §1 第 8 条；文件里已有的 links 数据不动、不显示）
+  }
+  /** 子节那一组。Markdown 页下面的图片页另放：正文里用着的收成一行「配图 3」，点开才逐张列；没用到的单独列，由人删（v4.0.25，仓主 2026-12-26「贴图管理 同意」）。 */
+  function childRows(nb: { current: string | null; children: string[]; figures: string[] }): void {
+    const loose = nb.current && nodeKind(nb.current) === "md" ? nb.children.filter((n) => nodeKind(n) === "image") : [];
+    for (const n of nb.children) if (!loose.includes(n)) list.appendChild(row(n, "children"));
+    if (nb.figures.length) {
+      const li = document.createElement("li"); li.className = "edge-row figures";
+      const b = document.createElement("button"); b.type = "button"; b.className = "edge-main"; b.id = "edgeFigures"; b.title = t("fig.rowTip"); b.setAttribute("aria-expanded", String(figuresOpen));
+      b.innerHTML = `<svg class="ico edge-kind" aria-hidden="true"><use href="#image"/></svg><span class="edge-name">${esc(t("fig.row", { n: nb.figures.length }))}</span>${icon(figuresOpen ? "chevron-down" : "chevron-right")}`;
+      b.addEventListener("click", () => { figuresOpen = !figuresOpen; render(); });
+      li.appendChild(b); list.appendChild(li);
+      if (figuresOpen) for (const n of nb.figures) { const one = row(n, "figures"); one.classList.add("is-figure"); list.appendChild(one); }
+    }
+    list.appendChild(addRow("edgeAddChild", t("edge.addChild"), d.onAddChild));
+    if (loose.length) { list.appendChild(headerRow(t("fig.loose"))); for (const n of loose) list.appendChild(row(n, "children")); }
   }
   /** `..` 行：父页可点跳上去；顶层 = 书名不可点。 */
   function parentRow(parent: string | null): HTMLLIElement {

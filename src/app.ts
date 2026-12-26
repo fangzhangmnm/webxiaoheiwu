@@ -15,6 +15,8 @@ import { wireCryptoState, onLockChange, ensureUnlocked as cryptoEnsureUnlocked, 
 import { createEditor } from "./editor.ts";
 import { verifyDocPassword, rekeyDoc, moveDoc, renameDoc, dirtyDocCount, neverUploadedDocs, deleteFolder, snapshotFolders, createProjectDoc, exportBranchToLibrary, sealedBlobOf, createDoc } from "./docs.ts";
 import { docKind, formatDate, statsForText, decodeTextBytes, hex4, splitDatedName, isCodeTitle, splitTypedKind, textKind, type TextDocKind } from "./doc-model.ts";
+import { createFigureDesk } from "./figure-desk.ts";
+import { readdress } from "./markdown/readdress.ts";
 import { slimImage, makeCoverPng, NotAnImageError, type SlimResult } from "./image/import-image.ts";
 import { sniffImageSize, importPageName } from "./image/policy.ts";
 import { humanSize, readPngText, withPngText, PNG_BLURB_KEYWORD, type GalleryView } from "@internal/gallery";
@@ -646,7 +648,7 @@ mdPage = createMarkdownDisplay({
     if (!mdEditOn || !open || wysiwygBlocked()) return null;
     const at = { id: pageKey(), seat: textSeat };
     if (open === "read") return { ...at, version: project.session(), edit: false };
-    return { ...at, version: project.active() ? project.nodeNames().filter((n) => nodeKind(n) === "image").join("\n") : "", edit: true };   // 书里多了、少了图片页：写着的这一页要重画图
+    return { ...at, version: project.active() ? project.nodeNames().filter((n) => nodeKind(n) === "image").map((n) => `${n}\t${project.session()?.project.nodes.get(n)?.modified ?? 0}`).join("\n") : "", edit: true };   // 书里多了、少了、换过图片页：写着的这一页要重画图
   },
   label: t("md.editAria"),
   room: () => { const cs = getComputedStyle(sheet); return Math.max(72, 0.4 * (sheet.clientHeight - (parseFloat(cs.scrollPaddingTop) || 0) - (parseFloat(cs.scrollPaddingBottom) || 0))); },
@@ -1305,7 +1307,7 @@ async function exportPdfFlow(scope: LongImageScope): Promise<void> {
 // ── 图片页（2.1，ADR-0012/0013）：单一漏斗 importImageFiles（文件选择 / 多选 / 拖放 / 粘贴 / 替换都走 slimImage）──
 const imageFileInput = $<HTMLInputElement>("imageFileInput"), imageReplaceInput = $<HTMLInputElement>("imageReplaceInput");
 let pendingHd = false;   // 「保留高清」勾（sheet 里选，跟着这一次选择）
-let pendingAs: "sibling" | "child" = "child";   // 「从图片…」的落点（名字框里先选位置再选来源；user 2026-09-10「加图片没说清楚是兄弟还是孩子」）；拖放 / 粘贴没选位置 → 子节（散页上 mode 退成链出）
+let pendingAs: "sibling" | "child" | "text" = "child";   // 「从图片…」的落点（名字框里先选位置再选来源；user 2026-09-10「加图片没说清楚是兄弟还是孩子」）；拖放 / 粘贴没选位置 → 子节（散页上 mode 退成链出）
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const bytesEqual = (a: Uint8Array, b: Uint8Array): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 /** 「从图片…」：一个 sheet（说明 + 保留高清勾）→ 系统文件选择器（多选）。 */
@@ -1317,12 +1319,16 @@ async function pickImagesFlow(replace = false, as: "sibling" | "child" = "child"
   pendingHd = r.checked; if (!replace) pendingAs = as;
   const input = replace ? imageReplaceInput : imageFileInput; input.value = ""; input.click();
 }
-imageFileInput.addEventListener("change", () => { const files = [...(imageFileInput.files ?? [])]; imageFileInput.value = ""; if (files.length) void importImageFiles(files, { hd: pendingHd }); });
+imageFileInput.addEventListener("change", () => { const files = [...(imageFileInput.files ?? [])]; imageFileInput.value = ""; if (!files.length) return; if (pendingAs === "text") { pendingAs = "child"; void figures.insert(files); } else void importImageFiles(files, { hd: pendingHd }); });
 imageReplaceInput.addEventListener("change", () => { const f = imageReplaceInput.files?.[0]; imageReplaceInput.value = ""; if (f) void replaceImageFlow(f, { hd: pendingHd }); });
+/** 正文里的贴图（v4.0.25，figure-desk.ts）：Markdown 页上粘贴、拖进来、「正文里插图…」都走它。别的页照旧加成图片页。 */
+const bodyField = (): Field | null => (adv?.active ? fieldAt(advInput) : mdPage?.formulaField() ? null : mdPage?.field() ?? fieldAt(editorEl));
+const figures = createFigureDesk({ project, body: bodyField, focusBody: () => focusWriting(), setStatus, humanSize, added: () => edgeSidebar.render() });
+function pickFigures(): void { pendingAs = "text"; imageFileInput.value = ""; imageFileInput.click(); }
 async function importImageFiles(files: File[], opts: { hd: boolean; unnamed?: boolean }): Promise<void> {   // unnamed：粘贴的位图浏览器一律叫 image.png，不算有名 → 日期码
   if (!project.active()) { setStatus(t("img.dropTxtMode"), { error: true }); return; }
   if (!project.canEdit()) { setStatus(t("edge.lockedHint"), { error: true }); return; }
-  const as = pendingAs; pendingAs = "child";   // 消费这一次的落点；拖放 / 粘贴走默认（子节；散页上 mode 退成链出）
+  const as = pendingAs === "sibling" ? "sibling" : "child"; pendingAs = "child";   // 消费这一次的落点；拖放 / 粘贴走默认（子节；散页上 mode 退成链出）
   const date = formatDate(Date.now());
   const results: { name: string; r: SlimResult }[] = []; const bad: string[] = [];
   await withBusy(t("img.making"), async () => {
@@ -1432,10 +1438,11 @@ async function importDroppedFiles(all: File[]): Promise<void> {
       const name = normalizeNodeName(f.name) ?? `${formatDate(Date.now())}-${hex4()}.${/\.md$/i.test(f.name) ? "md" : "txt"}`;   // 自己的扩展名留着：.txt = 纯文本页，.md = Markdown 页
       if (project.newNode(name, text)) setStatus(t("img.txtAdded", { name: nodeDisplayName(name) }));
     }
-    if (imgs.length && await confirmAddImagePages(imgs)) await importImageFiles(imgs, { hd: false });
+    if (imgs.length && figures.takes()) await figures.insert(imgs);   // Markdown 页：放进正文，不用先问（一下撤销就退掉）
+    else if (imgs.length && await confirmAddImagePages(imgs)) await importImageFiles(imgs, { hd: false });
     return;
   }
-  if (imgs.length) setStatus(t("img.dropTxtMode"), { error: true });
+  if (imgs.length) { if (!txts.length && await liftForFigures(imgs)) return; setStatus(t("img.dropTxtMode"), { error: true }); }
   const f = txts[0]; if (!f) return;
   const text = decodeTextBytes(new Uint8Array(await f.arrayBuffer())).text;
   const { title: stem, kind } = splitTypedKind(f.name);
@@ -1447,19 +1454,64 @@ async function importDroppedFiles(all: File[]): Promise<void> {
 {
   const paperEl = document.querySelector<HTMLElement>(".page")!;
   paperEl.addEventListener("dragover", (e) => { if (e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files")) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } });
-  paperEl.addEventListener("drop", (e) => { const files = [...(e.dataTransfer?.files ?? [])]; if (!files.length) return; e.preventDefault(); void importDroppedFiles(files); });
-  for (const el of [editorEl, advInput, $("markdownPage")]) el.addEventListener("paste", (e) => { if (el === $("markdownPage") && !mdPage?.editing()) return; const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/")); if (!files.length) return; e.preventDefault(); void confirmAddImagePages(files).then((ok) => { if (ok) return importImageFiles(files, { hd: false, unnamed: true }); }); }, { capture: true });   // 对话框里贴图同正文；抢在编辑面自己的粘贴前面
+  paperEl.addEventListener("drop", (e) => { const files = [...(e.dataTransfer?.files ?? [])]; if (!files.length) return; e.preventDefault(); if (figures.takes() && files.some((f) => f.type.startsWith("image/"))) mdPage?.selectAt(e.clientX, e.clientY); void importDroppedFiles(files); });   // 图落在松手的地方
+  for (const el of [editorEl, advInput, $("markdownPage")]) {   // 对话框里贴图同正文；抢在编辑面自己的粘贴前面
+    const inBody = (): boolean => el !== $("markdownPage") || !!mdPage?.editing();
+    el.addEventListener("keydown", (ev) => { const e = ev as KeyboardEvent; if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.code === "KeyV") askSizeAt = performance.now(); }, { capture: true });
+    for (const type of ["copy", "cut"] as const) el.addEventListener(type, () => { if (inBody()) noteCopied(); }, { capture: true });
+    el.addEventListener("paste", (e) => { if (inBody() && pasteIntoBody(e as ClipboardEvent)) { e.preventDefault(); e.stopPropagation(); } }, { capture: true });
+  }
+}
+let askSizeAt = -Infinity;   // 刚按了 Ctrl+Shift+V：这一次贴图不管多大都问放多大
+let copied: { text: string; book: string | null; page: string } | null = null;   // 从书里哪一页的正文拷的
+function noteCopied(): void {
+  const f = bodyField(), page = project.active() ? project.current() : null, text = f ? f.slice(...f.range()) : "";
+  copied = page && text ? { text, book: project.name(), page } : null;
+}
+/** 正文里粘贴。true = 这里接了；false = 照浏览器、编辑面自己的来。 */
+function pasteIntoBody(e: ClipboardEvent): boolean {
+  const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/")), text = e.clipboardData?.getData("text/plain") ?? "";
+  const ask = performance.now() - askSizeAt < 1000; askSizeAt = -Infinity;
+  if (files.length) {
+    if (figures.takes()) void figures.insert(files, { ask });
+    else if (!project.active()) void liftForFigures(files, ask).then((ok) => { if (!ok) setStatus(t("img.dropTxtMode"), { error: true }); });
+    else void confirmAddImagePages(files).then((ok) => { if (ok) return importImageFiles(files, { hd: false, unnamed: true }); });
+    return true;
+  }
+  if (ask && !text && figures.takes()) { void clipboardPictures().then((got) => { if (got.length) void figures.insert(got, { ask }); }); return true; }   // 「只贴文字」的粘贴，浏览器不把图交给页面：自己去剪贴板拿
+  const here = project.active() ? project.current() : null;
+  if (!copied || !here || copied.page === here || copied.book !== project.name() || text.replace(/\r\n?/g, "\n") !== copied.text || nodeKind(here) !== "md" || !project.canEdit()) return false;
+  const pages = project.nodeNames(), moved = readdress(copied.text, { was: copied.page, now: here, moved: new Map(), before: pages, after: pages });   // 从别的文件夹里的页拷来的：图和链接的地址改成从这一页看过去的
+  const f = moved.count ? bodyField() : null;
+  if (!f) return false;
+  f.insert(moved.text); return true;
+}
+async function clipboardPictures(): Promise<Blob[]> {
+  try {
+    const out: Blob[] = [];
+    for (const item of await navigator.clipboard.read()) { const type = item.types.find((x) => x.startsWith("image/")); if (type) out.push(await item.getType(type)); }
+    return out;
+  } catch (e) { setStatus(t("fig.clipboard", { e: errText(e) }), { error: true }); return []; }
+}
+/** 单篇的 Markdown 稿里贴图：稿子放不下图，先变成书，再放在光标那儿。 */
+async function liftForFigures(files: Blob[], ask = false): Promise<boolean> {
+  if (project.active() || !editor.canEdit() || editor.kind() !== "md") return false;
+  const { selectionStart: a, selectionEnd: b } = editorEl;
+  if (!(await liftDraftToBook({ message: t("fig.lift"), blank: true }))) return true;   // 取消了，或者没建成（已经说过为什么）
+  editorEl.setSelectionRange(a, b);
+  await figures.insert(files, { ask });
+  return true;
 }
 /** 把当前这篇单篇稿变成书（user 2026-09-10「加一个把 draft lift 成书的机制（保留 draft?）」）：正文 → 新书第一页（页名 = 稿名，Markdown 稿 = Markdown 页），书名默认 = 稿名；
  *  原稿**保留**（非破坏；不要了自己送回收站）；原稿是加密的 → 新书立即加密（明文只在本地 IDB 停留一步，同「新建即加密」）。 */
-async function liftDraftToBook(): Promise<boolean> {
+async function liftDraftToBook({ message = t("lift.hint"), blank = false } = {}): Promise<boolean> {   // blank = 空稿也行（贴图带过来的）
   if (project.active() || !editor.canEdit()) return false;
   await editor.flushLocal();
   const text = editorEl.value;
-  if (!text.trim()) { setStatus(t("lift.needText")); return false; }
+  if (!blank && !text.trim()) { setStatus(t("lift.needText")); return false; }
   const stem = editor.displayName() ?? t("project.defaultName");
   const pageName = normalizeNodeName(stem, editor.kind()) ?? `${t("project.defaultName")}.${editor.kind()}`;
-  const raw = await openInputSheet(t("lift.title"), { message: t("lift.hint"), defaultValue: stem, placeholder: t("project.defaultName"), okLabel: t("common.ok") });
+  const raw = await openInputSheet(t("lift.title"), { message, defaultValue: stem, placeholder: t("project.defaultName"), okLabel: t("common.ok") });
   if (raw == null) return false;
   const wasEncrypted = editor.state.encrypted;
   if (wasEncrypted && !(await ensureUnlocked())) { setStatus(t("project.encryptSkipped"), { error: true }); return false; }   // 新书要封：口令拿不到就不建（先问）
@@ -1481,11 +1533,12 @@ addPageButton.addEventListener("click", (e) => {
   togglePopupMenu({ anchor: addPageButton, align: "right", items: () => [
     { id: "sibling", label: t("edge.addSibling"), icon: "new", hidden: !inTree },
     { id: "child", label: t("edge.addChild"), icon: "new" },
+    { id: "figure", label: t("fig.insert"), icon: "image", hidden: !cur || nodeKind(cur) !== "md", disabled: !project.canEdit(), separatorBefore: true },   // 正文里插图（v4.0.25）：没有键盘的设备靠它
     { id: "move", label: t("edge.moveTo"), icon: "move-to-file", separatorBefore: true },   // 挪到…（pick sheet；书的末尾 = 空树唯一入口，v2.1.6 归入主干并入）
     { id: "toRef", label: t("ref.sendToRef"), icon: "picture-in-picture", separatorBefore: true, disabled: !project.canEdit() },   // 这一页 → 参考窗（链接卡；ADR-0016）
     { id: "hide", separatorBefore: true, label: t(cur && project.isHidden(cur) ? "edge.unhide" : "edge.hide"), icon: cur && project.isHidden(cur) ? "visibility-show" : "visibility-hide", disabled: !project.canEdit() },   // 隐藏 = 不出门（导出 / 长图 / 字数），连同子节（Unity 语义；user 2026-09-30）
     { id: "convert", label: t(cur && nodeKind(cur) === "md" ? "edge.toPlain" : "edge.toMarkdown"), hidden: !cur || !isTextPage(cur), disabled: !project.canEdit() },   // 换成另一种正文页（v4.0.1）：只换扩展名，字不动
-  ], onPick: (id) => { if (id === "move") { if (cur) void movePageFlow(cur); } else if (id === "toRef") { if (cur) refHost.sendPage(cur); } else if (id === "hide") { if (cur) toggleHiddenFlow(cur); } else if (id === "convert") { if (cur) convertPageFlow(cur); } else void addPageFlow(id === "sibling" ? "sibling" : "child"); } });
+  ], onPick: (id) => { if (id === "move") { if (cur) void movePageFlow(cur); } else if (id === "toRef") { if (cur) refHost.sendPage(cur); } else if (id === "hide") { if (cur) toggleHiddenFlow(cur); } else if (id === "convert") { if (cur) convertPageFlow(cur); } else if (id === "figure") pickFigures(); else void addPageFlow(id === "sibling" ? "sibling" : "child"); } });
 });
 /** 纯文本页 ↔ Markdown 页（v4.0.1）。 */
 function convertPageFlow(name: string): void {
@@ -3207,4 +3260,4 @@ window.addEventListener("unhandledrejection", (event) => {
 void boot();
 
 // 供 boot smoke / 调试台探针（非 API）
-(window as unknown as { __xhw?: unknown }).__xhw = { gateTune, focusWriting, encDict, rimeEncDict, encContainer: ENC_CONTAINER, exportSheet: exportSheetFlow, importDropped: importDroppedFiles, gate, cloudOnline, newProject: newProjectFlow, liftDraft: liftDraftToBook, looksEncrypted: (b: Blob | Uint8Array) => appEncryption.looksEncryptedContainer(b), version: APP_VERSION, fontReady, setExportFont, exportFontPref, editorFontPref, setPartCover, partCoverOf, setExportEmbed, exportEmbedPref, editor, drawer, project, reference: refHost, sidebar: edgeSidebar, setSidebar, sidebarOpen, openAny, copyPage: copyCurrentPage, exportLongImage: renderLongImageFiles, exportPdf: renderPdfFile, exportTxt: renderTxtFile, renderPageKin, openLocalBook: openLocalHome, exportBranchFlow, store: requireStore, hasVerifier, parseDocName, choice: openChoiceSheet, confirm: openConfirmSheet, asr, models: MODELS, factoryReset, changePassword: changePasswordFlow, verifyDocPassword, forgetFilePassword, deleteFolder, snapshotFolders, ime, setImeEnabled, voiceBackspace: deleteBeforeCaret, lockNow: lockCryptoNow, isUnlocked, remember: { until: rememberedUntil, forget: forgetRemembered }, smartSave, idle, resumeSync, setPassword: setCurrentPassword, newDraft: openNewDraft, pressKey: (key: string) => input.press(key), setVoiceMode: (on: boolean) => { voiceMode = on; renderMicVisibility(); }, recoverEditorFocus, followCaret, pip: () => pip, shieldDocument, formula: { enable: (on: boolean) => mdPage?.enableFormula(on), desk: () => mdPage?.formula() ?? null } };
+(window as unknown as { __xhw?: unknown }).__xhw = { gateTune, focusWriting, encDict, rimeEncDict, encContainer: ENC_CONTAINER, exportSheet: exportSheetFlow, importDropped: importDroppedFiles, gate, cloudOnline, newProject: newProjectFlow, liftDraft: () => liftDraftToBook(), looksEncrypted: (b: Blob | Uint8Array) => appEncryption.looksEncryptedContainer(b), version: APP_VERSION, fontReady, setExportFont, exportFontPref, editorFontPref, setPartCover, partCoverOf, setExportEmbed, exportEmbedPref, editor, drawer, project, reference: refHost, sidebar: edgeSidebar, setSidebar, sidebarOpen, openAny, copyPage: copyCurrentPage, exportLongImage: renderLongImageFiles, exportPdf: renderPdfFile, exportTxt: renderTxtFile, renderPageKin, openLocalBook: openLocalHome, exportBranchFlow, store: requireStore, hasVerifier, parseDocName, choice: openChoiceSheet, confirm: openConfirmSheet, asr, models: MODELS, factoryReset, changePassword: changePasswordFlow, verifyDocPassword, forgetFilePassword, deleteFolder, snapshotFolders, ime, setImeEnabled, voiceBackspace: deleteBeforeCaret, lockNow: lockCryptoNow, isUnlocked, remember: { until: rememberedUntil, forget: forgetRemembered }, smartSave, idle, resumeSync, setPassword: setCurrentPassword, newDraft: openNewDraft, pressKey: (key: string) => input.press(key), setVoiceMode: (on: boolean) => { voiceMode = on; renderMicVisibility(); }, recoverEditorFocus, followCaret, pip: () => pip, shieldDocument, formula: { enable: (on: boolean) => mdPage?.enableFormula(on), desk: () => mdPage?.formula() ?? null } };

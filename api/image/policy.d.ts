@@ -32,3 +32,13 @@ export declare function sniffImageSize(b: Uint8Array): {
     w: number;
     h: number;
 } | null;
+/** 短边到这么大不问，原样进；再大才问要不要缩。竖图 1080×1350、1080×1920，横屏截图 1920×1080 都过。 */
+export declare const FIGURE_SHORT = 1080;
+/** 等比缩到短边 = short 之后的宽高。不放大。 */
+export declare function fitShort({ w, h }: {
+    w: number;
+    h: number;
+}, short: number): {
+    w: number;
+    h: number;
+};

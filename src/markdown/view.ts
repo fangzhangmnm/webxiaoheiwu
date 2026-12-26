@@ -471,7 +471,7 @@ export function decorate(ink: Ink, compiled: Compiled, layout: Layout, reveal: R
         if (seated(s)) { out.push(Decoration.replace({ widget: seat!.widget }).range(s.from, s.to), ...keepTogether(source, s)); continue; }
         if (open(s)) {
           out.push(Decoration.mark({ class: s.box.type === "math" ? "md-tex" : "md-mark" }).range(s.from, s.to));
-          if (isPicture(s)) out.push(Decoration.widget({ side: 1, block: true, widget: new Drawn(ink, key(`picture below ${lead.hang}`, s), () => { const root = el("div", "md-block md-picture"); if (lead.hang) { root.classList.add("is-indented"); root.style.marginLeft = `${lead.hang}px`; } root.append(inlineBox(ink, s)); return root; }) }).range(line.to));   // 图留在原文下面，光标经过时整页不会跳一大截
+          if (s.box.type === "image") out.push(Decoration.widget({ side: 1, block: true, widget: new Drawn(ink, key(`picture below ${lead.hang}`, s), () => { const root = el("div", "md-block md-picture"); if (lead.hang) { root.classList.add("is-indented"); root.style.marginLeft = `${lead.hang}px`; } root.append(inlineBox(ink, s)); return root; }) }).range(line.to));   // 图留在原文下面，光标经过时整页不会跳一大截；夹在字中间的也一样（v4.0.25）：刚贴完光标还挨着，不然只看见一串地址
           continue;
         }
         out.push(swap(ink, key(s.box.type, s), () => inlineBox(ink, s)).range(s.from, s.to));

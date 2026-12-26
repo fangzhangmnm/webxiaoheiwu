@@ -151,6 +151,7 @@ export declare function createProjectMode(d: ProjectModeDeps): {
             parent: null;
             siblings: string[];
             children: string[];
+            figures: string[];
             links: string[];
             incoming: string[];
             prev: null;
@@ -161,11 +162,13 @@ export declare function createProjectMode(d: ProjectModeDeps): {
             parent: string | null;
             siblings: string[];
             children: string[];
+            figures: string[];
             links: string[];
             incoming: string[];
             prev: string | null;
             next: string | null;
         };
+        figures: () => Set<string>;
         sidebar: () => string[];
         backlinksOf: (target: string) => string[];
         find: (q: string, limit?: number) => string[];
@@ -244,6 +247,7 @@ export declare function createProjectMode(d: ProjectModeDeps): {
         parent: null;
         siblings: string[];
         children: string[];
+        figures: string[];
         links: string[];
         incoming: string[];
         prev: null;
@@ -254,6 +258,7 @@ export declare function createProjectMode(d: ProjectModeDeps): {
         parent: string | null;
         siblings: string[];
         children: string[];
+        figures: string[];
         links: string[];
         incoming: string[];
         prev: string | null;
@@ -305,6 +310,14 @@ export declare function createProjectMode(d: ProjectModeDeps): {
     }[], opts?: {
         as?: "sibling" | "child" | "link";
     } | undefined) => boolean;
+    addFigures: (items: readonly {
+        name: string | null;
+        ext: string;
+        bytes: Uint8Array;
+    }[]) => {
+        path: string;
+        twin: boolean;
+    }[] | null;
     lastAdded: () => string[];
     lastPlaced: () => "link" | "sibling" | "child";
     pageBytes: () => Uint8Array | null;

@@ -19,6 +19,21 @@ export interface SlimResult {
 export declare function slimImage(file: Blob, opts: {
     hd: boolean;
 }): Promise<SlimResult>;
+export interface Figure {
+    bytes: Uint8Array;
+    type: ImageType;
+    ext: string;
+    w: number;
+    h: number;
+}
+/** 读进来：像素不动，只剥 metadata。躺着的照片（EXIF 方向）先摆正，不然剥掉方向就倒了。 */
+export declare function readFigure(file: Blob): Promise<Figure>;
+/** 等比缩到短边 = short。PNG 还是 PNG（截图里的字不糊，透明的留着），别的存成 JPEG。动图不缩。 */
+export declare function shrinkFigure(figure: Figure, short: number): Promise<Figure>;
+export declare function faceOf(bytes: Uint8Array): Promise<Float64Array>;
+/** 同一张压缩、缩小、模糊过还在 0.979 以上，不同的整页图最高 0.87（工单 pictures-1 量的）。只拿来提示。 */
+export declare const LOOKS_SAME = 0.97;
+export declare const likeness: (a: Float64Array, b: Float64Array) => number;
 /** 封面 PNG：白底、≤256²、≤70 KB（gallery 包阶梯）；可带腰封（iTXt Description）。GIF 取首帧。 */
 export declare function makeCoverPng(bytes: Uint8Array, blurb?: string | null): Promise<Uint8Array>;
 export { encodePng };
