@@ -2,8 +2,8 @@
 //   工单 ai-docs/workorders/keyboard.md 第 1 刀。键面（第 3 刀）只发 Action；排好的式子（第 2 刀）只看 FormulaState，点一下 = 发一个 place。
 //
 //   调用方可以指望的（test/formula-edit.test.mjs 拿随机公式和随机动作核）：
-//     · 稿子里该写什么只看 texOf(state)。state.tex 是正在编辑的样子，多着还没填的空位（x^{}），不落盘。
-//     · step.did 不是 "text" 就没有改稿：挪光标、进出一层、开一个空标，texOf 一个字不变。
+//     · 稿子里该写什么只看 texOf(state)。没填的空位照写（x^{}、\frac{a}{}）：撤销、走开、重开都还在，人退格了才没有（仓主 2026-12-25）。
+//     · step.did 不是 "text" 就没有改稿：挪光标、进出一层，texOf 一个字不变。
 //     · 只重写碰到的那一层；别处（空格、写法、认不出的命令）逐字不变。
 //     · 打开得了的公式，做什么动作都还打开得了；原来画得出的，做完还画得出（拿 KaTeX 核过）。做不到就 refused，状态不动。
 //     · 状态不可变，撤销由调用方留着旧状态。这里不碰剪贴板、不碰界面。
@@ -48,7 +48,7 @@ export type Action =
   | { type: "place"; caret: Caret; extend?: boolean }
   /** 退出一层。在最外层就停住。 */
   | { type: "out" }
-  /** 回正文：空位都收掉，由调用方把光标放到公式右边。 */
+  /** 回正文，由调用方把光标放到公式右边。 */
   | { type: "leave" }
   | { type: "selectAll" }
   | { type: "copy" }
@@ -201,18 +201,17 @@ function put(d: Draft, all: Places, row: Row, i: number, j: number, piece: Draft
   };
 }
 
-// ── 收空位 ──
+// ── 收花括号 ──
 
-const isHole = (d: Draft, row: Row): boolean => !row.items.length && d.holes.includes(row.from);
 const single = (content: string): boolean => /^(?:\\[a-zA-Z]+|\\[^a-zA-Z]|[^\\\s])$/u.test(content) && canCarryScripts(content);
 
-/** 光标不在里面的空标、空分数、空根号收掉；自己加的、用不着了的花括号拿掉。填了一半的分数留着（填过的字不能丢）。 */
+/** 自己加的、用不着了的花括号拿掉。空位不收：没填的还是没填，由人来删。 */
 function sweep(draft: Draft, carets: readonly Caret[]): { d: Draft; carets: Caret[] } {
   let d = draft, at = [...carets];
   for (;;) {
     const top = parse(d.tex);
     if (!top) return { d, carets: at };
-    const all = places(top), done = tidy(d, all, at);
+    const all = places(top), done = tidy(d, all);
     at = at.map((c) => settle(all, top, c));
     if (!done) return { d, carets: at };
     at = at.map(done.move);
@@ -220,17 +219,7 @@ function sweep(draft: Draft, carets: readonly Caret[]): { d: Draft; carets: Care
   }
 }
 /** 收一处。没有可收的 = null。 */
-function tidy(d: Draft, all: Places, carets: readonly Caret[]): Edited | null {
-  const busy = new Set<number>();
-  for (const c of carets) for (let p = all.get(c.row); p; p = p.up ? all.get(p.up.row.from) : undefined) busy.add(p.row.from);
-  for (const hole of d.holes) {
-    const up = all.get(hole)?.up;
-    if (!up || up.item.kind === "fence" || busy.has(hole)) continue;
-    const { item, slot } = up, whole = (): Edited | null => put(d, all, up.row, up.index, up.index + 1, NOTHING);
-    if (item.kind === "scripts") return item.slots.length + (item.primes ? 1 : 0) === 1 ? whole() : cut(d, slot.from, slot.to);
-    if (item.slots.some((s) => busy.has(s.row.from))) continue;
-    if (item.slots.every((s) => isHole(d, s.row))) return whole();
-  }
+function tidy(d: Draft, all: Places): Edited | null {
   for (const b of d.braces) {
     const p = all.get(b.at), content = p && d.tex.slice(p.row.from, p.row.to);
     if (!p?.up || !content || (content !== b.was && !(p.up.item.kind === "scripts" && single(content)))) continue;
@@ -246,7 +235,7 @@ function settle(all: Places, top: Row, c: Caret): Caret {
   return caretIn(row, indexIn(row, c.at));
 }
 
-/** 该写进稿子的那一份：没填的空位都不算。 */
+/** 该写进稿子的那一份。 */
 export const texOf = (state: Draft): string => sweep(state, []).d.tex;
 
 /** 打开一条公式（不带定界符的 LaTeX）。读不准 = null：用原文改。 */
@@ -336,6 +325,12 @@ function act(s: FormulaState, a: Exclude<Action, { type: "leave" | "copy" }>, to
     }
 
     case "script": {
+      if (a.own && !sel && up?.item.kind === "scripts" && up.slot.name === a.which && !row.items.length) {   // 就在刚开的那个空标里：不要它了，另列一个
+        const less = erase(s, all, s.caret);
+        if (!less || less === "refused") return less;
+        const now = parse(less.tex)!, rows = places(now);
+        return act({ ...less, caret: settle(rows, now, less.caret), anchor: null }, a, now, rows, null);
+      }
       const pos = sel ? sel.j : here, line = sel ? sel.row : row, left = line.items[pos - 1], right = line.items[pos];
       if (a.own && left?.kind === "scripts") return within(put(s, all, line, pos, pos, join("{}", emptyScript(a.which))), 4);
       const cluster = left?.kind === "scripts" ? left : attached(right) || lostBase(s, right) ? right! : null;

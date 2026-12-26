@@ -23,6 +23,8 @@ import { compile, type Attr, type Box, type Cell, type Compiled, type Line, type
 import { depthIn, leadOf, textStart, type Lead, type Piece } from "./lead.ts";
 import { drawMath, type MathEngine } from "./math-render.ts";
 import { Fitter, fitMath } from "./fit.ts";
+import { dress } from "../formula/dress.ts";
+import { open as readable } from "../formula/edit.ts";
 
 /** 图从哪来：url = 直接给 <img> 用的地址；note = 画不出来，照这句话说（external = 外站的图，不取，地址留着让人自己点）。 */
 export type PageImage = { kind: "image"; url: string } | { kind: "note"; text: string; external?: string };
@@ -209,15 +211,21 @@ function sealEnds(node: HTMLElement): void {
 }
 /** 行内公式排好之后还要做的：撑行的占位、头尾粘住标点。 */
 export function dressInline(node: HTMLElement, rows: Rows | null): void { if (rows) giveRoom(node); sealEnds(node); }
+/** 编辑时，还没填的空位画成方框，和点进去之后一样。没有空位 = null。成品照原文画。 */
+function withBoxes(tex: string): string | null {
+  const state = /\{\s*\}/.test(tex) ? readable(tex) : null, shown = state && dress(state)?.shown;
+  return shown && shown !== tex ? shown : null;
+}
 function mathNode(ink: Ink, span: Span, box: Extract<Box, { type: "math" }>): HTMLElement {
   const node = el(box.block ? "div" : "span", box.block ? "md-math-block" : "md-math");
   const { math, rows, deps } = ink.tools, raw = (): HTMLElement => el("span", "md-raw", ink.source.slice(span.from, span.to));
   if (!math) { node.append(raw()); return node; }
-  const why = drawMath(math, box.tex, box.display, node);
+  const boxed = ink.tools.editing ? withBoxes(box.tex) : null, why = drawMath(math, boxed ?? box.tex, box.display, node);
   if (why != null) {
     node.classList.add("is-wrong");
     node.replaceChildren(raw(), el(box.block ? "div" : "span", "md-why", deps.mathError(why)));
   } else {
+    if (boxed) for (const e of node.querySelectorAll(".katex-html .amsrm")) if (e.textContent === "\u25a1") e.classList.add("formula-hole");
     if (!box.block) dressInline(node, rows);
     ink.tools.fitter.add(node);
   }

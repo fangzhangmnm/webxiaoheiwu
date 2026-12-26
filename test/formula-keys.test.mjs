@@ -63,7 +63,7 @@ describe("公式键盘 · 实体键盘", () => {
     eq(texOf(type(chars("x^n^2"))), "x^{n^2}");
     const s = type(chars("f^ab "));
     eq(script("sub", s, true), [{ type: "script", which: "sub", own: true }]);
-    eq(script("sub", apply(s, { type: "script", which: "sub" }).state, true).map((a) => a.type), ["out", "script"]);
+    eq(script("sub", apply(s, { type: "script", which: "sub" }).state), [{ type: "script", which: "sub", own: true }]);
   });
   it("希腊修饰键开着：字母写希腊字母，没有对应的照写拉丁字母，数字和运算符照旧", () => {
     eq(texOf(type(chars("a-b+g-d"), { ...PLAIN, greek: true })), "\\alpha-\\beta+\\gamma-\\delta");
@@ -136,7 +136,7 @@ describe("公式 · 打命令名", () => {
   });
   it("自己带空位的：光标在里面，写了再出来", () => {
     const go = (name, ...rest) => { let s = open(""); for (const a of [command(name), ...rest]) s = apply(s, a).state; return texOf(s); }, x = { type: "insert", tex: "x" }, y = { type: "insert", tex: "y" }, right = { type: "move", dir: "right" }, out = { type: "out" };
-    is(go("hat", x, out, y), "\\hat{x}y"); is(go("overline", x, y), "\\overline{xy}"); is(go("dfrac", x, right, y), "\\dfrac{x}{y}"); is(go("binom", x, right, y, out, x), "\\binom{x}{y}x"); is(go("vec"), "");
+    is(go("hat", x, out, y), "\\hat{x}y"); is(go("overline", x, y), "\\overline{xy}"); is(go("dfrac", x, right, y), "\\dfrac{x}{y}"); is(go("binom", x, right, y, out, x), "\\binom{x}{y}x"); is(go("vec"), "\\vec{}");
   });
   it("不认得的、这里写不了的 = null；\\{ 这种一个符号的单列", () => { for (const n of ["fra", "foo", "", "begin", "left", "text", "displaystyle", "over", "color", "not"]) eq(command(n), null); assert(isCommandMark("{") && isCommandMark(",") && !isCommandMark("a") && !isCommandMark("\\")); });
 });

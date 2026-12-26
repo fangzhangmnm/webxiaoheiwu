@@ -61,9 +61,8 @@ export const SYMBOLS: readonly (readonly (readonly [Mark, Mark])[])[] = [
 
 /** own = 另列一个，不和前面的标叠在一列：f^{ab} 后面另列下标 → f^{ab}{}_c。空标里再按一次同一个标也是它。 */
 export function script(which: "sub" | "sup", s: FormulaState, own = false): Action[] {
-  const { row } = s.caret, again = s.holes.includes(row) && s.tex.slice(0, row).endsWith(which === "sub" ? "_{" : "^{");
-  const add: Action = own || again ? { type: "script", which, own: true } : { type: "script", which };
-  return again ? [{ type: "out" }, add] : [add];
+  const { row } = s.caret, again = /^\s*\}/.test(s.tex.slice(row)) && s.tex.slice(0, row).endsWith(which === "sub" ? "_{" : "^{");
+  return [own || again ? { type: "script", which, own: true } : { type: "script", which }];
 }
 
 // ── 修饰键：⇧、希腊、符号同一条规则（照 MoonSinger src/keyboard/latch.ts）──

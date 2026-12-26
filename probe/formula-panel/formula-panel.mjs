@@ -142,6 +142,18 @@ try {
     await type("+2a%%b"); check("%% 把左边的收进分子", (await val()) === "字$x+\\frac{2a}{b}$", J(await val())); await clean(A, "代");
   }
 
+  if (part("框")) {   // 没填的空位照写进稿子：撤销、走开、重开都还在（v4.0.22）
+    const A = await start("holes", "", { width: 1100, height: 800 }), type = async (x) => { await A.page.keyboard.type(x); await A.wait(60); }, boxes = () => A.eval(() => document.querySelectorAll("#markdownPage .formula-hole").length), left = () => A.eval(() => { const r = document.querySelector("#markdownPage .katex-html .mord.mathnormal").getBoundingClientRect(); return [r.left, r.top]; }); let s;
+    for (const block of [false, true]) {
+      const n = block ? "公式块" : "行内", m = block ? "$$" : "$"; await fill(A, ""); await keys(A, block ? "Alt+Shift+Equal" : "Alt+Equal"); await A.wait(250); await type("a+%"); s = await look(A); check(`${n}：开一个空分数：稿子里就有了，两个框`, s.value === `${m}a+\\frac{}{}${m}` && (await boxes()) === 2, J(s.value));
+      await keys(A, "Control+z"); s = await look(A); check(`${n}：撤一步：分数没了，还在公式里`, s.value === `${m}a+${m}` && s.focus === "formula", J(s)); await keys(A, "Control+y"); check(`${n}：重做：两个框回来`, (await boxes()) === 2 && (await look(A)).value === `${m}a+\\frac{}{}${m}`);
+      await type("k"); await keys(A, "Control+z"); s = await look(A); check(`${n}：填了再撤：框还在`, s.value === `${m}a+\\frac{}{}${m}` && (await boxes()) === 2, J(s.value)); await shot(A, `holes-${block ? "block" : "inline"}-open`); const at = await left();
+      await keys(A, "Enter"); await A.wait(250); s = await look(A); const out = await left(); check(`${n}：回正文：框还画着，字没挪`, s.tex === null && (await boxes()) === 2 && Math.abs(out[0] - at[0]) < 1 && Math.abs(out[1] - at[1]) < 1, J([at, out, await boxes()])); await shot(A, `holes-${block ? "block" : "inline"}-shut`);
+      await A.eval(() => { const h = [...document.querySelectorAll("#markdownPage .formula-hole")].map((e) => e.getBoundingClientRect()).sort((a, b) => a.top - b.top)[0]; window.__at = [h.left + h.width / 2, h.top + h.height / 2]; }); await hit(A, ...(await A.eval(() => window.__at))); await A.wait(300); await type("k"); await keys(A, "ArrowDown"); await type("2"); s = await look(A); check(`${n}：点框进去，填上`, s.value.startsWith(`${m}a+\\frac{k}{2}${m}`), J(s.value)); await keys(A, "Enter"); await A.wait(200); check(`${n}：填满了就没有框`, (await boxes()) === 0);
+    }
+    await clean(A, "框");
+  }
+
   if (part("宽")) for (const [tag, width, height] of [["desk", 1100, 800], ["phone", 390, 844]]) {   // 太宽的公式缩小到一行放得下
     const terms = (n) => Array.from({ length: n }, (_, i) => `\\frac{a_{${i}}+b}{c}`).join("+"), n = tag === "desk" ? 11 : 7;
     const A = await start(`wide-${tag}`, `短\n\n$$x+1$$\n\n$$${terms(n)}$$\n\n- 项\n    $$${terms(n)}$$\n\n字 $\\sqrt{${terms(n)}}$，尾\n`, { width, height, ...(tag === "phone" ? { context: TOUCH } : {}) }); A.touch = tag === "phone"; await A.wait(500);

@@ -96,7 +96,7 @@ try {
     // ── 改一个指标 ──
     await d.kb("open", DOC, 0, { row: 3, at: 4 }); await d.shot("1-caret-in-subscript");
     await d.press({ type: "backspace" }); let s = await d.look();
-    check(tag("删掉唯一的下标：空位看得见，稿子里没有空的花括号"), s.holes === 1 && s.text === DOC.replace("J_m^a", "J^a"), JSON.stringify(s)); await d.shot("2-hole");
+    check(tag("删掉唯一的下标：空位看得见，稿子里留着空的花括号"), s.holes === 1 && s.text === DOC.replace("J_m^a", "J_{}^a"), JSON.stringify(s)); await d.shot("2-hole");
     await d.press(type("p")); s = await d.look();
     check(tag("填上：只有那一个字变了"), s.text === swap(DOC, DOC.indexOf("J_m") + 2, DOC.indexOf("J_m") + 3, "p"), s.text);
     await d.kb("undo"); await d.kb("undo"); check(tag("撤回两次：逐字回到原样"), (await d.kb("text")) === DOC && !(await d.kb("undo")));

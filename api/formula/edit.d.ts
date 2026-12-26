@@ -69,7 +69,7 @@ export type Action =
  | {
     type: "out";
 }
-/** 回正文：空位都收掉，由调用方把光标放到公式右边。 */
+/** 回正文，由调用方把光标放到公式右边。 */
  | {
     type: "leave";
 } | {
@@ -92,7 +92,7 @@ export declare function stops(tex: string): Caret[];
 export declare const attached: (item: Item | undefined) => item is Item;
 /** {}_c 的 {} 是删掉底字留下的空位。 */
 export declare const lostBase: (d: Draft, item: Item | undefined) => boolean;
-/** 该写进稿子的那一份：没填的空位都不算。 */
+/** 该写进稿子的那一份。 */
 export declare const texOf: (state: Draft) => string;
 /** 打开一条公式（不带定界符的 LaTeX）。读不准 = null：用原文改。 */
 export declare function open(tex: string, where?: "start" | "end" | Caret): FormulaState | null;

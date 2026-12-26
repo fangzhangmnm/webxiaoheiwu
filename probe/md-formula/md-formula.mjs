@@ -82,7 +82,7 @@ try {
       check(`空${display ? "公式块" : "公式"}，${name}：什么都不留`, ok && inside(opened) && shut(s) && s.value === TEXT && s.tex === 0, J([ok, opened.state, s]));
     }
     await caret(A, "甲乙"); await desk(A, "insert", false); await keys(A, "Space"); check("空格 = 退出一层：在最外层就停住，不出去", inside(await look(A))); await type(A, "xy"); await keys(A, "Backspace", "Backspace"); s = await look(A); check("写了又删光：稿子里已经没有定界符", s.value === TEXT && inside(s), J(s)); await keys(A, "ArrowRight"); await type(A, "字"); s = await look(A); check("走开接着写正文，落在原来那里", s.value === "甲乙字丙。\n\n下一段\n", J(s.value));
-    await keys(A, "Control+z"); await caret(A, "甲乙"); await desk(A, "insert", false); await type(A, "x_"); await keys(A, "Enter"); s = await look(A); check("没填的下标：不进稿子", s.value === "甲乙$x$丙。\n\n下一段\n", J(s.value));
+    await keys(A, "Control+z"); await caret(A, "甲乙"); await desk(A, "insert", false); await type(A, "x_"); await keys(A, "Enter"); s = await look(A); check("没填的下标：留着空框", s.value === "甲乙$x_{}$丙。\n\n下一段\n", J(s.value));
     // 不该插的地方
     await fill(A, "`代码 a` 和 [网](https://a.b/c) 和 $x$\n"); await caret(A, "`代码"); check("代码里插不进", (await desk(A, "insert", false)) === false && (await look(A)).value.startsWith("`代码 a`")); s = await look(A); check("插不进：没开着什么", shut(s), J(s.state));
     // 选着字插 = 替掉

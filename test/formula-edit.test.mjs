@@ -88,7 +88,7 @@ describe("公式编辑 · 光标和层", () => {
   it("出：一次一层，最外层停住；回正文是另一回事", () => {
     eq(steps("x^{\\frac{a_{b‸}}{c}}", "出 出 出 出"), "x^{\\frac{a_{b}‸}{c}}  x^{\\frac{a_{b}}{c}‸}  x^{\\frac{a_{b}}{c}}‸  x^{\\frac{a_{b}}{c}}‸");
     const r = apply(typed("x 上标"), KEYS.回正文);
-    eq(r.did, "leave"); eq(r.state.tex, "x"); eq(r.state.holes.length, 0);
+    eq(r.did, "leave"); eq(r.state.tex, "x^{}");
   });
   it("点一下：只认停靠点", () => {
     const s = at("J_m^a‸");
@@ -99,14 +99,17 @@ describe("公式编辑 · 光标和层", () => {
 
 describe("公式编辑 · 空位", () => {
   const tex = (keys) => { const s = typed(keys); return `${s.tex} / ${texOf(s)}`; };
-  it("空标不进稿，出去就没了", () => { eq(tex("J 下标"), "J_{} / J"); eq(tex("J 下标 出"), "J / J"); eq(tex("J 下标 ←"), "J / J"); });
+  it("没填的空标照写进稿，走开也不收", () => { for (const k of ["J 下标", "J 下标 出", "J 下标 ←", "J 下标 出 回正文"]) eq(tex(k), "J_{} / J_{}", k); eq(texOf(typed("J 下标 出 + 1")), "J_{}+1"); });
+  it("重新打开：空位还在，走得进去，填得上，退得掉", () => {
+    eq(texOf(press(at("a\\frac{‸}{}"), "k ↓ 2")), "a\\frac{k}{2}"); eq(texOf(press(at("a\\frac{‸}{}"), "退")), "a"); eq(texOf(press(at("x^{‸}y"), "2")), "x^{2}y"); eq(texOf(press(at("x^{‸}y"), "退")), "xy"); eq(show(press(at("\\sqrt{}‸"), "←")), "\\sqrt{‸}");
+  });
   it("空标退格只退空位，底字还在", () => { eq(show(typed("J 下标 退")), "J‸"); eq(show(typed("J 下标 m 出 上标 退")), "J_m‸"); eq(show(typed("f 上标 a 出 另列下标 退")), "f^a‸"); });
-  it("分数两头都空才收；填了一头就留着", () => {
-    eq(tex("a 分数"), "a\\frac{}{} / a"); eq(tex("a 分数 ↓"), "a\\frac{}{} / a"); eq(tex("a 分数 出"), "a / a");
+  it("空分数、填了一半的分数都留着", () => {
+    for (const k of ["a 分数", "a 分数 ↓", "a 分数 出"]) eq(tex(k), "a\\frac{}{} / a\\frac{}{}", k);
     eq(tex("a 分数 k"), "a\\frac{k}{} / a\\frac{k}{}"); eq(tex("a 分数 k 出"), "a\\frac{k}{} / a\\frac{k}{}");
   });
   it("空分母里退格 = 分数撤掉，分子留下", () => { eq(show(typed("a 分数 k + 1 ↓ 退 b")), "ak+1b‸"); eq(show(press(at("\\frac{‸a}{b}"), "→ 退 退")), "‸b"); });
-  it("一层套一层的空位一起收", () => eq(tex("a 上标 根号 分数 出 出 出"), "a / a"));
+  it("一层套一层的空位也留着，一下一下退得干净", () => { eq(texOf(typed("a 上标 根号 分数 出 出 出")), "a^{\\sqrt{\\frac{}{}}}"); eq(texOf(typed("a 上标 根号 分数 退 退 退")), "a"); });
   it("原来就写着的空括号不算空位，看一眼不收", () => {
     let s = at("‸x^{}\\frac{}{}y{}");
     for (let n = 0; n < 12; n++) s = press(s, "→");
@@ -115,7 +118,7 @@ describe("公式编辑 · 空位", () => {
   it("删空再填：原来有花括号的留着，没有的不加", () => { eq(texOf(press(at("x_{m‸}+1"), "退 n")), "x_{n}+1"); eq(texOf(press(at("x_m‸"), "← 退 n")), "x_n"); });
   it("自己加的花括号用不着了就拿掉，原来写着的不动", () => {
     eq(texOf(typed("J 下标 m n 退")), "J_m"); eq(texOf(press(at("J_{mn‸}"), "退")), "J_{m}");
-    for (const f of ["x^2", "{}_c", "\\frac12", "x^\\mathbf{A}", "\\sqrt\\alpha b"]) for (const c of stops(f)) { const r = apply(open(f, c), KEYS.下标); assert(r.did === "caret" && texOf(r.state) === f && texOf(press(r.state, "出")) === f, `${f} at ${c.row}/${c.at}: ${r.state.tex}`); }
+    for (const f of ["x^2", "{}_c", "\\frac12", "x^\\mathbf{A}", "\\sqrt\\alpha b"]) for (const c of stops(f)) { const r = apply(open(f, c), KEYS.下标); assert(texOf(press(r.state, r.did === "text" ? "退" : "出")) === f, `${f} at ${c.row}/${c.at}: ${r.state.tex}`); }
   });
   it("底字删掉再补，还是它的标；左边没有能挂的字就留一个空位，不和前一个标并成一列", () => {
     eq(show(press(at("aJ‸_m"), "退")), "a‸_m"); eq(show(press(at("aJ‸_m"), "退 K")), "aK‸_m"); eq(show(press(at("J‸_m"), "退")), "‸{}_m"); eq(show(press(at("J‸_m"), "退 K")), "K‸_m");
@@ -227,7 +230,7 @@ describe("公式编辑 · 随机", () => {
         const why = () => `${f}\n    ${log.join("\n    ")}\n    ${s.tex}  →  ${r.state.tex}`;
         if (r.did === "leave") { eq(after, before, why()); assert(r.state.tex === after, why()); break; }
         eq(after !== before, r.did === "text", `did=${r.did}: ${why()}`);
-        if (["move", "place", "out", "copy", "selectAll", "script"].includes(a.type)) assert(r.did !== "text", why());
+        if (["move", "place", "out", "copy", "selectAll"].includes(a.type)) assert(r.did !== "text", why());
         if (r.did === "none" || r.did === "refused") assert(r.state === s, why());
         assert(draws(after), `KaTeX cannot draw: ${why()}`);
         assert(draws(r.state.tex), `KaTeX cannot draw the working text: ${why()}`);
