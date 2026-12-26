@@ -39,6 +39,6 @@
     "crelt": "file:./vendor-pkgs/crelt-1.0.7.tgz",
     "style-mod": "file:./vendor-pkgs/style-mod-4.1.5.tgz",
     "w3c-keyname": "file:./vendor-pkgs/w3c-keyname-2.2.8.tgz",
-    "@internal/whiteboard": "file:./vendor-pkgs/internal-whiteboard-0.0.0.tgz"
+    "@internal/whiteboard": "file:./vendor-pkgs/internal-whiteboard-1.0.0.tgz"
   }
 }
