@@ -1,6 +1,6 @@
 /* ═══ z-index band 表（2026-09-10，抄 WeebPaint styles.css 顶部：**全仓唯一允许出现 z-index 数字的地方**；test/z-index.test.mjs 机械执法，局部 ≤3 的层内小序放行）
-   不变量：page（纸面内浮件：话筒/候选/锁卡/横幅）< window（目录 / 参考窗）< chrome（顶栏）< overlay（书库一屏）< drawer（设置抽屉，能开在书库之上；其遮罩 = drawer-1）
-           < menu（弹出菜单，能从抽屉行弹）< popover（菜单内再弹）< toast < idle（闲置模糊）< busy < modal（sheet；解锁循环在 busy 外）< gate（冲突必 surface）< notice < error
+   不变量：page（纸面内浮件：话筒/候选/锁卡/横幅）< window（目录 / 参考窗）< chrome（顶栏）< overlay（书库一屏）< drawer（设置抽屉，能开在书库之上；其遮罩 = drawer-1） < menu（弹出菜单、☰ 面板）
+           < popover（菜单内再弹）< toast < idle（闲置模糊）< busy < modal（sheet；解锁循环在 busy 外）< gate（冲突必 surface）< notice < error
    user 2026-09-10「麦克风按钮和边栏的 z order 乱了。z order 的问题系统解决一下」：话筒以前 7 > 侧栏 5。 ═══ */
 :root {
   --z-page: 5;
@@ -8,7 +8,6 @@
   --z-window: 7;      /* 浮窗那一叠（目录 / 参考窗）的底数：零件库按叠放次序往上加，要是纯数字；纸面之上、顶栏之下 */
   --z-chrome: 10;
   --z-overlay: 300;
-  --z-drawer: 350;
   --z-menu: 400;
   --z-popover: 420;
   --z-toast: 450;
@@ -346,9 +345,9 @@ html:has(> body.pip-body) { overflow: hidden; height: 100%; }   /* 挡住 body �
   background: transparent;
   cursor: pointer;
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
-  color: var(--ink-muted);
+  color: var(--ink);
   height: 26px;
   line-height: 26px;
   padding: 0 6px;
@@ -450,52 +449,6 @@ html:has(> body.pip-body) { overflow: hidden; height: 100%; }   /* 挡住 body �
   background: rgba(157, 46, 33, 0.18);
 }
 
-.doc-row .doc-name.ghost::after {
-  content: "";   /* 同步态徽标由 meta 行的文字说明承担（家规：不用 emoji 当图标） */
-  color: var(--danger);
-  font-size: 11px;
-}
-
-.doc-row .doc-name.stub::after {
-  content: " ⋯";
-  color: var(--ink-muted);
-  font-size: 11px;
-}
-
-.doc-row .doc-name.local-only::after {
-  content: "";
-  color: var(--ink-muted);
-  font-size: 11px;
-}
-
-/* Encryption indicator: small key glyph rendered as SVG prefix injected by
-   renderDocList. Lives inside the same .doc-main as the name. */
-
-.doc-row .doc-name-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-
-.doc-row .doc-crypto-prefix {
-  display: inline-flex;
-  align-items: center;
-  color: var(--accent);
-  flex: 0 0 auto;
-}
-
-.doc-row .doc-crypto-prefix svg {
-  width: 12px;
-  height: 12px;
-}
-
-.doc-row .doc-name.encrypted-locked {
-  color: var(--ink-muted);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
-}
-
 .body {
   flex: none;
   display: block;
@@ -523,7 +476,6 @@ html:has(> body.pip-body) { overflow: hidden; height: 100%; }   /* 挡住 body �
 .body::selection {
   background: rgba(160, 88, 38, 0.22);
 }
-
 
 /* 候选：样式全在文件末尾「输入法附件」一节（v2.1.16；悬浮条 .candidates + 手机式 .ime-dock） */
 
@@ -628,53 +580,6 @@ html:has(> body.pip-body) { overflow: hidden; height: 100%; }   /* 挡住 body �
   .mic-button[data-state="listening"] { transform: none; }
 }
 
-/* Drawer */
-
-.backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-  z-index: calc(var(--z-drawer) - 1);
-}
-
-.backdrop.hidden { display: none; }
-
-.drawer {   /* 右侧滑出（user 2026-09-10「那么设置和三条杠也应该在右边」：与右侧栏同边） */
-  position: fixed;
-  top: 0;
-  right: 0;
-  height: 100dvh;
-  width: min(320px, 86vw);
-  background: var(--bg-1);
-  border-left: 1px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  z-index: var(--z-drawer);
-  transition: transform 200ms cubic-bezier(0.2, 0.7, 0.3, 1);
-}
-
-.drawer.hidden {
-  transform: translateX(102%);
-  pointer-events: none;
-}
-
-.drawer-header {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 12px 10px;
-  border-bottom: 1px solid var(--line);
-}
-
-.drawer-header h2 {
-  flex: 1;
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink-soft);
-  letter-spacing: 0.06em;
-}
-
 .settings-build {
   padding: 8px 12px;
   border-bottom: 1px solid var(--line);
@@ -688,35 +593,11 @@ html:has(> body.pip-body) { overflow: hidden; height: 100%; }   /* 挡住 body �
 .settings-build:empty { display: none; }
 .settings-row > .settings-build { padding: 0; border: 0; align-self: center; }   /* 开发者节：「还原出厂设置」旁边那个（v3.0.1） */
 
-.icon-button {
-  width: 32px;
-  height: 32px;
-  border: 0;
-  background: transparent;
-  color: var(--ink-soft);
-  border-radius: 7px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 120ms, color 120ms;
-}
-
-.icon-button:hover,
-.icon-button:focus-visible {
-  background: var(--bg-2);
-  color: var(--ink);
-  outline: none;
-}
-
-.drawer-back[hidden] { display: none; }
-
 .auth-row {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--line);
+  padding: 0;
   font-size: 12px;
   color: var(--ink-muted);
 }
@@ -762,26 +643,6 @@ html:has(> body.pip-body) { overflow: hidden; height: 100%; }   /* 挡住 body �
   background: rgba(160, 88, 38, 0.22);
 }
 
-/* Settings view (separate drawer page; hosts auth + voice config) */
-
-.settings-view {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-  padding: 0;
-  scrollbar-width: thin;
-  scrollbar-color: var(--bg-3) transparent;
-}
-
-.settings-view::-webkit-scrollbar { width: 6px; }
-.settings-view::-webkit-scrollbar-track { background: transparent; }
-.settings-view::-webkit-scrollbar-thumb {
-  background: var(--bg-3);
-  border-radius: 3px;
-}
-.settings-view::-webkit-scrollbar-thumb:hover { background: var(--ink-muted); }
-
 .voice-config-vocab {
   scrollbar-width: thin;
   scrollbar-color: var(--bg-3) transparent;
@@ -793,8 +654,6 @@ html:has(> body.pip-body) { overflow: hidden; height: 100%; }   /* 挡住 body �
   background: var(--bg-3);
   border-radius: 3px;
 }
-
-.settings-view[hidden] { display: none; }
 
 .settings-section {
   padding: 12px 12px 14px;
@@ -1022,130 +881,6 @@ html:has(> body.pip-body) { overflow: hidden; height: 100%; }   /* 挡住 body �
   line-height: 1.4;
 }
 
-.drawer-actions {
-  display: flex;
-  gap: 6px;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--line);
-}
-
-.drawer-actions.hidden { display: none; }
-
-.drawer-action {
-  flex: 1 1 auto;
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--ink);
-  font-family: inherit;
-  font-size: 13px;
-  padding: 7px 12px;
-  border-radius: 7px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  transition: background 120ms, border-color 120ms;
-}
-
-.drawer-action:hover,
-.drawer-action:focus-visible {
-  background: var(--bg-2);
-  border-color: var(--line-strong);
-  outline: none;
-}
-
-.drawer-action.danger {
-  color: var(--danger);
-  border-color: rgba(248, 113, 113, 0.3);
-}
-
-.drawer-action.danger:hover { background: var(--danger-soft); }
-
-.doc-list {
-  list-style: none;
-  margin: 0;
-  padding: 4px 6px 12px;
-  overflow-y: auto;
-  flex: 1;
-  scrollbar-width: thin;
-  scrollbar-color: var(--bg-3) transparent;
-}
-
-.doc-list::-webkit-scrollbar { width: 6px; }
-.doc-list::-webkit-scrollbar-thumb {
-  background: var(--bg-3);
-  border-radius: 3px;
-}
-
-.doc-list-empty {
-  padding: 28px 16px;
-  text-align: center;
-  color: var(--ink-muted);
-  font-size: 12px;
-}
-
-.doc-list-empty.hidden { display: none; }
-
-.doc-row {
-  display: flex;
-  align-items: stretch;
-  gap: 2px;
-  border-radius: 7px;
-  margin: 1px 0;
-  position: relative;
-}
-
-.doc-row:hover { background: var(--bg-2); }
-.doc-row.active { background: var(--accent-soft); }
-
-.doc-main {
-  flex: 1;
-  min-width: 0;
-  text-align: left;
-  background: transparent;
-  border: 0;
-  color: var(--ink);
-  font-family: inherit;
-  padding: 8px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  cursor: pointer;
-  border-radius: 6px;
-}
-
-.doc-main:disabled { cursor: default; }
-
-.doc-main:focus-visible {
-  outline: 1px solid var(--line-strong);
-  outline-offset: -1px;
-}
-
-.doc-name {
-  font-size: 13px;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-
-.doc-preview {
-  font-size: 11px;
-  color: var(--ink-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.doc-row-actions {
-  display: flex;
-  align-items: center;
-  gap: 1px;
-  padding-right: 4px;
-}
-
 .row-icon-button {
   width: 28px;
   height: 28px;
@@ -1161,11 +896,6 @@ html:has(> body.pip-body) { overflow: hidden; height: 100%; }   /* 挡住 body �
   transition: opacity 120ms, color 120ms, background 120ms;
 }
 
-.doc-row:hover .row-icon-button,
-.doc-row:focus-within .row-icon-button {
-  opacity: 1;
-}
-
 .row-icon-button:hover,
 .row-icon-button:focus-visible {
   background: var(--bg-3);
@@ -1178,38 +908,6 @@ html:has(> body.pip-body) { overflow: hidden; height: 100%; }   /* 挡住 body �
 .row-icon-button.danger:focus-visible {
   background: var(--danger-soft);
   color: var(--danger);
-}
-
-.drawer-foot {
-  border-top: 1px solid var(--line);
-  padding: 6px 8px;
-  display: flex;
-  gap: 4px;
-}
-
-.drawer-foot-button {
-  flex: 1 1 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink-muted);
-  font-family: inherit;
-  font-size: 12px;
-  padding: 7px 10px;
-  border-radius: 7px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  text-align: center;
-  transition: background 120ms, color 120ms;
-}
-
-.drawer-foot-button:hover,
-.drawer-foot-button:focus-visible {
-  background: var(--bg-2);
-  color: var(--ink);
-  outline: none;
 }
 
 /* Idle overlay — half-locked state after N min of no input */
@@ -1318,7 +1016,6 @@ body.adv:has(.offline-bar:not(.hidden)) :is(.status-toast, .notice-stack) { bott
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .drawer { transition: none; }
 }
 
 /* Crypto modal — centred card for setup / unlock / decrypt-confirm */
@@ -1449,13 +1146,11 @@ body.adv:has(.offline-bar:not(.hidden)) :is(.status-toast, .notice-stack) { bott
 
 /* ── v2 追加（2026-09-03，Claude Fable 5.1）：共享 sprite 图标 / 通用 sheet / sync gate / 错误横幅 / 设置页零件 ── */
 .ico { width: 18px; height: 18px; display: inline-block; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.menu-button .ico, .icon-button .ico { width: 18px; height: 18px; }
-.crypto-toggle .ico, .lock-toggle .ico, .doc-crypto-prefix .ico { width: 14px; height: 14px; }
-.drawer-action .ico, .drawer-foot-button .ico { width: 14px; height: 14px; margin-right: 6px; }
+.menu-button .ico { width: 18px; height: 18px; }
+.crypto-toggle .ico, .lock-toggle .ico { width: 14px; height: 14px; }
 .row-icon-button .ico { width: 15px; height: 15px; }
 .mic-button .ico { width: 22px; height: 22px; }
 .update-dismiss .ico { width: 14px; height: 14px; }
-.doc-main.static { cursor: default; }
 .sheet-choices { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 4px; }
 .sheet-choices.hidden { display: none; }
 /* pick sheet 的自绘列表（sheets.ts openPickSheet；user 2026-09-10「弹一个对话框，搜索，下拉，选中」「不用原生 select」）：封顶后内滚（Quest 竖向空间紧） */
@@ -1512,7 +1207,6 @@ body.adv:has(.offline-bar:not(.hidden)) :is(.status-toast, .notice-stack) { bott
 .settings-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .diag-log { font: 11px/1.4 ui-monospace, monospace; white-space: pre-wrap; word-break: break-all; max-height: 40vh; overflow: auto; background: rgba(0,0,0,.05); padding: 8px; border-radius: 8px; margin: 8px 0 0; }
 
-
 /* 语音包（离线模型）行：状态 + 进度 + 三个动作钮 */
 .voice-pack-row { display: flex; flex-direction: column; gap: 8px; }
 .voice-pack-progress { width: 100%; height: 8px; accent-color: var(--accent, #6aa8ff); }
@@ -1531,36 +1225,10 @@ body.adv:has(.offline-bar:not(.hidden)) :is(.status-toast, .notice-stack) { bott
 .key-banner { position: fixed; top: calc(var(--sheet-top) + 4px); left: 50%; transform: translateX(-50%); width: min(100% - 16px, var(--box-max, 720px)); z-index: var(--z-page); margin: 0; box-sizing: border-box; }   /* 不挤走 .page（审计 UI-7） */
 .status { min-width: 0; overflow: hidden; text-overflow: ellipsis; }   /* 长状态别把标题挤没（审计 UI-11） */
 .voice-config-save.is-danger { color: var(--danger, #b0413e); }   /* 暗色遗留的 #ff8a8a 在淡底上看不见（审计 UI-17） */
-.drawer.hidden { visibility: hidden; transition: transform 0.25s ease, visibility 0s linear 0.25s; }   /* 屏外按钮不可 Tab 到（审计 UI-18） */
-.drawer-status { margin: 6px 12px 0; font-size: 12px; opacity: 0.85; }
-.drawer-status.error { color: var(--danger, #b0413e); opacity: 1; }
-.drawer-status[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .mic-button[data-state="recording"] .mic-pulse { animation: none; } .mic-button[data-state="recording"] { transform: none; } }
 
-/* ── 多文件夹（ADR-0006）── */
-.doc-breadcrumb { display: flex; align-items: center; gap: 6px; padding: 6px 14px 2px; font-size: 13px; opacity: 0.9; }
-.doc-breadcrumb[hidden] { display: none; }
-.crumb-link { background: none; border: 0; padding: 0; font: inherit; color: var(--accent, #6aa8ff); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
-.crumb-sep { opacity: 0.5; }
-.crumb-current { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
-.folder-row .doc-name { font-weight: 600; }
-.drawer-action[hidden] { display: none; }
-
-/* ── 对齐 WeebPaint（2026-09-03）：紧凑单行 + 云状态 badge + ⋯ 弹出菜单 + 抽屉头云钮 ── */
-.doc-main { flex-direction: row; align-items: center; gap: 8px; padding: 6px 10px; min-height: 34px; }
-.doc-enc { display: inline-flex; flex: none; color: var(--enc); }
-.doc-enc svg, .doc-enc .ico { width: 13px; height: 13px; }
-.doc-folder-ic { color: var(--ink-soft); }
-.doc-badge { margin-left: auto; display: inline-flex; flex: none; color: var(--ink-soft); }
-.doc-badge svg { width: 12px; height: 12px; display: block; }
-.doc-badge.b-conflict { color: var(--warn); }
-.doc-badge.b-newer { color: var(--accent); }
-.doc-more { align-self: center; }
-.doc-more .ico { width: 16px; height: 16px; }
-.doc-row .row-icon-button { opacity: 0.55; }
-.doc-row:hover .row-icon-button, .doc-row:focus-within .row-icon-button { opacity: 1; }
 .menu-panel { background: var(--bg); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: var(--shadow); padding: 6px; min-width: 180px; max-width: min(92vw, 320px); }
-.popup-menu { z-index: var(--z-menu); }   /* 抽屉 11 之上、sheet 40 之下 */
+.popup-menu { z-index: var(--z-menu); }
 .menu-item { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: transparent; border: 0; border-radius: 6px; font: inherit; font-size: 14px; color: var(--ink); cursor: pointer; text-align: left; }
 .menu-item:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .menu-item:disabled { opacity: 0.6; cursor: default; }
@@ -1615,13 +1283,7 @@ body[data-page-kind="image"] .page-body { flex: none; }
 .node-title::selection { background: rgba(160, 88, 38, 0.22); }
 #saveStatus:empty + .sep { display: none; }
 
-
-
 /* 写字线：样式在文件末尾「稿纸几何」一节（v2.1.17；行高 / 线位由 src/ui/paper.ts 量了写） */
-/* 列表行：名字左缘对齐（锁挪到云图标左边；有夹时正文行补一个夹图标宽的留白——user 2026-09-04「锁放在云图标左边…看起来对齐」） */
-.doc-main .doc-name { flex: 1 1 auto; min-width: 0; }
-.doc-badge { margin-left: 0; }
-.doc-lead { width: 13px; flex: none; }
 .status-toast {
   position: fixed; left: 50%; bottom: calc(var(--sheet-bottom) + 14px); transform: translateX(-50%); z-index: var(--z-toast);   /* 图库屏（8）之上：图库里的状态提示也得看见 */
   max-width: min(86%, 560px); padding: 6px 12px; border-radius: 999px;
@@ -1671,23 +1333,21 @@ body[data-project] .parent-link:not([hidden]) { display: inline-flex; }
 @media (orientation: landscape) and (max-height: 460px) { :root[data-standalone] { --top-floor: max(env(safe-area-inset-top, 0px), 20px); } }
 
 /* 纸的上下留白 = .surface 的 padding（--sheet-top / --sheet-bottom，见文件头「一张纸模型」） */
-.drawer { box-sizing: border-box; padding-top: calc(var(--top-floor) - 4px); padding-bottom: calc(var(--bottom-floor) - 14px); padding-right: var(--sa-right); }
 
 /* ── 双击放大 / 长按菜单（移植 WeebPaint 20260530 iPad 双击误触四层防御的兜底层；user 2026-09-04「触屏会不小心双击放大」）──
    通配而不是逐元素：动态生成的 DOM（列表行、弹出菜单、候选条）逐个标注必漏。manipulation = 允许 pan/pinch、禁双击 zoom；
    配 viewport user-scalable=no。编辑器里长按选字/复制菜单保留（只压 chrome 上的 callout）。 */
 * { touch-action: manipulation; }
 html, body { -webkit-tap-highlight-color: transparent; }
-button, .top-bar, .drawer, .menu-panel, .mic-button, .lock-card, .candidates { -webkit-touch-callout: none; }
+button, .top-bar, .menu-panel, .mic-button, .lock-card, .candidates { -webkit-touch-callout: none; }
 
-/* ── smart save 钮（顶栏，触屏的 Ctrl+S；状态色同抽屉 badge）── */
+/* ── smart save 钮（顶栏，触屏的 Ctrl+S）── */
 .save-btn.s-clean { color: var(--info); }
 .save-btn.s-unsynced { color: var(--accent); }
 .save-btn.s-local, .save-btn.s-offline { color: var(--quiet); }
 .save-btn.s-pending { color: var(--warn); }
 .save-btn.flash { color: var(--ok); }
 /* ── iOS 软键盘：visualViewport → --kb-offset，进 --sheet-bottom（.surface 底部让位；光标 / 候选 / 话筒都在可见区，user 2026-09-04「屏幕没跟上，被键盘遮挡，候选也看不到」）── */
-
 
 /* ═══ 目录浮窗（v4.0.29，用户 2026-12-29「右栏非常反人类」「catsup是可以显示树」；工单 ai-docs/workorders/toc-window.md）═══
    行、拖拽、圆钮、斜纹角的样子归零件库（vendor/internal-css/workbench-elements.css）；这里只有窗的底色边框、头上那两行和空状态。 */
@@ -1710,19 +1370,29 @@ button, .top-bar, .drawer, .menu-panel, .mic-button, .lock-card, .candidates { -
 .toc-empty[hidden] { display: none; }
 .toc-download { flex: none; margin: 6px 24px 8px 10px; }
 .toc-download[hidden] { display: none; }
-/* ═══ 看法面板（v4.0.29，用户 2026-12-29「看法也是专门分出来」）：只管怎么显示。零件库收养成弹层，位置它算。 ═══ */
-.look-panel .settings-section { padding-left: 2px; padding-right: 2px; }
-.look-panel { width: min(340px, calc(100vw - 16px)); max-width: none; max-height: calc(100vh - 72px); box-sizing: border-box; padding: 10px; overflow-y: auto; overscroll-behavior: contain; color: var(--ink); font-family: var(--font-ui); font-size: 13px; }
-.look-panel.hidden { display: none; }
+/* ═══ ☰ 面板（v4.0.31）：稿子 / 看法 / 设置三页。零件库收养成弹层，位置它算；宽固定、页签钉在顶上，换页时钮不挪。 ═══ */
+.main-panel .settings-section { padding-left: 2px; padding-right: 2px; }
+.main-panel { width: min(340px, calc(100vw - 16px)); max-width: none; max-height: calc(100dvh - var(--sheet-top) - var(--dock-h, 0px) - 16px); box-sizing: border-box; padding: 0 10px 10px; overflow-y: auto; overscroll-behavior: contain; color: var(--ink); font-family: var(--font-ui); font-size: 13px; scrollbar-width: thin; scrollbar-color: var(--bg-3) transparent; }
+.main-panel.hidden, .menu-page.hidden { display: none; }
+.menu-tabs { position: sticky; top: 0; z-index: 1; display: flex; gap: 4px; margin: 0 -10px 8px; padding: 8px 10px 6px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.main-panel.is-single .menu-tabs { display: none; }   /* 书库的扳手：只露设置那一页 */
+.main-panel.is-single { padding-top: 6px; }
+.menu-tab { flex: 1 1 0; min-height: 34px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-soft); font: inherit; font-size: 14px; cursor: pointer; }
+.menu-tab:hover, .menu-tab:focus-visible { background: color-mix(in srgb, var(--ink) 8%, transparent); outline: none; }
+.menu-tab[aria-selected="true"] { background: var(--accent-soft); color: var(--accent-strong); font-weight: 600; }
+.menu-item[hidden] { display: none; }
+.menu-item.has-sep { position: relative; margin-top: 9px; }
+.menu-item.has-sep::before { content: ""; position: absolute; left: 4px; right: 4px; top: -5px; border-top: 1px solid var(--line); }
+.voice-source { overflow-wrap: anywhere; }
 .look-panel .reading-mode-option { text-align: center; }
 /* 设置的行（v4.0.30）：样子归零件库的 .wbe-row，这里只管名字太长时自己折行、控件不掉到下一行，和下拉的宽 */
 .settings-section > .wbe-row:last-child { border-bottom: 0; }
-:is(.look-panel, .settings-view) .wbe-row-head { flex-wrap: nowrap; }
-:is(.look-panel, .settings-view) .wbe-row-label { flex: 1 1 auto; min-width: 0; font-size: 13px; }
-:is(.look-panel, .settings-view) .wbe-row-label label { cursor: pointer; }
-:is(.look-panel, .settings-view) .wbe-row-ctl { max-width: 60%; min-width: 0; }
-:is(.look-panel, .settings-view) .wbe-row-ctl input[type="checkbox"] { width: 18px; height: 18px; margin: 0 1px; accent-color: var(--accent); cursor: pointer; }
-:is(.look-panel, .settings-view) .wbe-row > .reading-mode-picker { margin: 0 0 4px; }
+.main-panel .wbe-row-head { flex-wrap: nowrap; }
+.main-panel .wbe-row-label { flex: 1 1 auto; min-width: 0; font-size: 13px; }
+.main-panel .wbe-row-label label { cursor: pointer; }
+.main-panel .wbe-row-ctl { max-width: 60%; min-width: 0; }
+.main-panel .wbe-row-ctl input[type="checkbox"] { width: 18px; height: 18px; margin: 0 1px; accent-color: var(--accent); cursor: pointer; }
+.main-panel .wbe-row > .reading-mode-picker { margin: 0 0 4px; }
 button.setting-select { box-sizing: border-box; width: 164px; max-width: 100%; min-height: 32px; padding: 5px 16px 5px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg-1); color: var(--ink); font: inherit; font-size: 13px; }
 .popup-menu--compact [aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-strong); font-weight: 600; }   /* 下拉里现在选着的那一项：库只给记号，颜色归宿主 */
 button.setting-select .select-field-label { flex: 1 1 auto; }
@@ -1753,7 +1423,6 @@ button.setting-select:hover, button.setting-select:focus-visible { background: c
 .page-nav-btn[hidden] { display: none; }
 .page-nav-btn:hover:not(:disabled), .page-nav-btn:focus-visible:not(:disabled) { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
 .page-nav-btn:disabled { opacity: .3; cursor: default; }
-
 
 /* ═══ 2.0 图库屏（@internal/gallery card view，独立一屏替代抽屉列表；网格/tile 皮在 vendor/internal-css/gallery.css）═══ */
 .gallery-full { position: fixed; inset: 0; z-index: var(--z-overlay);   /* 包内菜单/弹层用 :root 的 --z-menu/--z-popover/--z-modal/--z-toast/--z-notice（与 WeebPaint 同表） */ display: flex; flex-direction: column; background: var(--bg-0); color: var(--ink); font-family: var(--font-ui); }
@@ -1798,7 +1467,6 @@ body.ime-docked .crypto-modal { --modal-floor: calc(var(--dock-h, 0px) + 6px); }
   body.ime-docked .crypto-button { padding: 4px 14px; }
   body.ime-docked .crypto-actions { margin-top: 0; }
 }
-body.ime-docked .drawer { padding-bottom: var(--dock-h, 0px); }
 body.ime-docked .gallery-full { bottom: var(--dock-h, 0px); }
 
 .ime-dock {
@@ -1946,7 +1614,6 @@ body.ime-docked .gallery-full { bottom: var(--dock-h, 0px); }
   .candidates .cand .index { font-size: calc(12px * var(--cand-scale)); }
 }
 
-
 /* 键盘钮：纸面左下角（与右下角的话筒对称） */
 .mic-button.kb-toggle { right: auto; left: calc(max(0px, 50% - var(--box-max) / 2) + 14px); }
 .kb-toggle .ico { width: 22px; height: 22px; }
@@ -2004,7 +1671,6 @@ li.drop-after::after { bottom: -1px; }
 body.paper-short .page { --page-pad-y: 6px; }
 body.paper-short .page:has(> .mic-button:not([hidden])) { --floater-band: 44px; }
 body.paper-short .mic-button { width: 40px; height: 40px; bottom: calc(var(--sheet-bottom) + 8px); }
-
 
 /* ═══ 书库封面（v2.1.19 立，v2.1.21 改成两层；2026-09-29；排版规则在 src/ui/book-cover.ts）═══
    user 2026-09-29「封面上印书名…配色用花璃同人的那个。但是更加哑一点，不要渐变，扁平，不过花璃那本旁边的装订线很漂亮，保留。然后最好下面的日期 大小也收上来？」
@@ -2123,7 +1789,6 @@ body.paper-short .mic-button { width: 40px; height: 40px; bottom: calc(var(--she
 #galleryMount .gallery-grid:not(.list) .gallery-tile.folder .gallery-tile-name-row { background: transparent; border-top: 0; color: var(--ink); }
 #galleryMount .gallery-grid:not(.list) .gallery-tile.folder .gallery-tile-meta { color: var(--ink-soft); }
 #galleryMount .gallery-grid:not(.list) .gallery-tile.folder .gallery-tile-thumb svg { width: 46%; height: auto; margin-bottom: 18%; }
-
 
 /* ═══ 参考窗（ADR-0016，2026-09-29；本体 = @internal/reference-window，chrome / 手势 / 排版全在 shadow 里；宿主接线 src/reference-host.ts）═══
    宿主只管三件：① 层级（band 表里的 --z-popover，压在纸面 / 浮窗之上、toast / 锁屏之下）；② define 前不闪 light DOM；③ 书库那一屏盖住时不露。

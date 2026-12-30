@@ -33,11 +33,11 @@ for (const key of KEYS) {
   await page.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: "load" });
   await page.waitForFunction(() => !!window.__xhw?.asr, null, { timeout: 30_000 });
   // 设置页：开语音 → 选模型 → 模型源指向本地 → 下载
-  await page.evaluate(() => { window.__xhw.drawer.open("settings"); document.getElementById("voiceConfigSection").open = true; });
+  await page.evaluate(() => { document.getElementById("menuButton").click(); document.querySelector('#mainPanel [data-id="settings"]').click(); document.getElementById("voiceConfigSection").open = true; });
   await page.waitForTimeout(400);   // 抽屉动画
   await page.evaluate((key) => {
     window.__xhw.settingSelect("voiceModelSelect").pick(key);
-    const src = document.getElementById("voiceSourceInput"); src.value = "/models"; src.dispatchEvent(new Event("change"));
+    document.getElementById("voiceSourceButton").click(); document.getElementById("sheetInput").value = "/models"; document.getElementById("sheetConfirm").click();
   }, key);
   await page.waitForFunction(() => !document.getElementById("voicePackDownload").hidden && !document.getElementById("voicePackDownload").disabled, null, { timeout: 10_000 });
   const t0 = Date.now();

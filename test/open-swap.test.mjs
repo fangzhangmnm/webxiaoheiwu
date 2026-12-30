@@ -103,13 +103,6 @@ describe("换稿守卫 · app 那一头", () => {
     assert(iRes > 0 && iOpen > iRes, "先 resume 后 open");
     assert(!/\bawait\b/.test(b.slice(iRes, iOpen)), "中间没有 await");
   });
-  it("回收站那条路：先 editor.leave() 再 editor.clear()；没离开就不扔（v3.0.19）", () => {
-    const b = body(app, /onActiveTrashed: async \(\) =>/).text;
-    const iLeave = b.indexOf("await editor.leave()"), iClear = b.lastIndexOf("editor.clear(");
-    assert(iLeave > 0 && iClear > iLeave, "leave 在 clear 前面");
-    assert(/if \(!\(await editor\.leave\(\)\)\) return false;/.test(b), "没离开 = 返回 false");
-    assert(/if \(wasActive && !\(await d\.onActiveTrashed\(\)\)\) return;/.test(readFileSync("src/drawer.ts", "utf8")), "抽屉：false 就不扔");
-  });
   it("放下编辑器（进书 / 进书库 / 新建书 / 开本机的书）没放下就不往下走", () => {
     const hits = app.match(/editor\.park\(\)/g) ?? [];
     const guarded = app.match(/!\(await editor\.park\(\)\)/g) ?? [];
@@ -149,11 +142,10 @@ describe("换稿守卫 · 同一时刻只有一个模式管着编辑框（不变
     assert(!/if \(gen !== loadGen\) return false/.test(after), "readDoc 之后不再只看 loadGen");
     eq((after.match(/if \(superseded\(\)\) return false/g) ?? []).length, 5, "每个 await 之后都核");
   });
-  it("书还没开着时，文本稿接管编辑框之前作废那一次开书（leaveProject / 进书库 / 回收站那条路）", () => {
+  it("书还没开着时，文本稿接管编辑框之前作废那一次开书（leaveProject / 进书库）", () => {
     assert(/function abandonOpen\(\): void \{ if \(!active\(\)\) gen\+\+; \}/.test(mode), "mode.abandonOpen = 书没开着时 gen++");
     assert(/if \(!project\.active\(\)\) \{ project\.abandonOpen\(\); return; \}/.test(body(app, /async function leaveProject\(\)/).text), "leaveProject 书没开着的分支");
     assert(/else project\.abandonOpen\(\)/.test(body(app, /async function releaseForLibrary\(\)/).text), "进书库");
-    assert(/project\.abandonOpen\(\)/.test(body(app, /onActiveTrashed: async \(\) =>/).text), "回收站那条路");
   });
   it("开书 / 新建书 / 开本机的书：切成书的样子之前核对「开着的就是它」", () => {
     for (const [h, open, check] of [[/async function openAny\(name: string/, "project.openStore(", "if (!bookIsOpen(name)) return false;"], [/async function newProjectFlow\(\)/, "project.createInStore(", "if (!bookIsOpen(name)) return;"], [/async function openLocalHome\(lh: LocalHome\)/, "project.openLocal(lh)", "h.home === lh"]]) {

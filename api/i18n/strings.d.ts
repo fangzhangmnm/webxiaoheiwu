@@ -196,22 +196,6 @@ export declare const S: {
         readonly zh: "忽略";
         readonly en: "Dismiss";
     };
-    readonly "ui.drawerBack": {
-        readonly zh: "返回";
-        readonly en: "Back";
-    };
-    readonly "ui.drawerReload": {
-        readonly zh: "刷新页面（从云端拉最新）";
-        readonly en: "Reload page (pull latest from cloud)";
-    };
-    readonly "ui.drawerClose": {
-        readonly zh: "关闭";
-        readonly en: "Close";
-    };
-    readonly "ui.newMenu": {
-        readonly zh: "新建…";
-        readonly en: "New…";
-    };
     readonly "ui.newDoc": {
         readonly zh: "新建稿";
         readonly en: "New draft";
@@ -228,45 +212,9 @@ export declare const S: {
         readonly zh: "新建文件夹";
         readonly en: "New folder";
     };
-    readonly "ui.breadcrumbAria": {
-        readonly zh: "文件夹";
-        readonly en: "Folder";
-    };
     readonly "list.root": {
         readonly zh: "全部稿件";
         readonly en: "All drafts";
-    };
-    readonly "list.emptyFolderDocs": {
-        readonly zh: "这个夹里还没有稿。";
-        readonly en: "No drafts in this folder yet.";
-    };
-    readonly "list.moveTo": {
-        readonly zh: "移到…";
-        readonly en: "Move to…";
-    };
-    readonly "list.more": {
-        readonly zh: "更多";
-        readonly en: "More";
-    };
-    readonly "list.rename": {
-        readonly zh: "改名…";
-        readonly en: "Rename…";
-    };
-    readonly "list.stalled": {
-        readonly zh: "列表读取超时（本机存储没有响应）";
-        readonly en: "List timed out (local storage did not respond)";
-    };
-    readonly "list.stalledFailed": {
-        readonly zh: "列表读取失败";
-        readonly en: "List failed to load";
-    };
-    readonly "list.retry": {
-        readonly zh: "重试";
-        readonly en: "Retry";
-    };
-    readonly "list.encrypted": {
-        readonly zh: "加密稿";
-        readonly en: "Encrypted";
     };
     readonly "ui.cloud": {
         readonly zh: "云端";
@@ -332,41 +280,9 @@ export declare const S: {
         readonly zh: "建文件夹失败：{e}";
         readonly en: "Could not create folder: {e}";
     };
-    readonly "folder.delete": {
-        readonly zh: "删除空文件夹";
-        readonly en: "Delete empty folder";
-    };
     readonly "folder.deleting": {
         readonly zh: "正在删除文件夹…";
         readonly en: "Deleting folder…";
-    };
-    readonly "folder.deleteTitle": {
-        readonly zh: "删除文件夹「{name}」？";
-        readonly en: "Delete folder \"{name}\"?";
-    };
-    readonly "folder.deleteMsg": {
-        readonly zh: "只能删空文件夹；里面还有稿（含云端）会被拒绝，不会碰任何稿。";
-        readonly en: "Only empty folders can be deleted; if drafts remain (including in the cloud) it is refused and nothing is touched.";
-    };
-    readonly "folder.deleted": {
-        readonly zh: "已删除文件夹「{name}」";
-        readonly en: "Folder \"{name}\" deleted";
-    };
-    readonly "folder.deleteFailed": {
-        readonly zh: "删不掉（可能不是空的，或云端无法确认）：{e}";
-        readonly en: "Could not delete (not empty, or cloud could not confirm): {e}";
-    };
-    readonly "move.title": {
-        readonly zh: "移到哪个文件夹？";
-        readonly en: "Move to which folder?";
-    };
-    readonly "move.msg": {
-        readonly zh: "「{name}」";
-        readonly en: "\"{name}\"";
-    };
-    readonly "move.noTarget": {
-        readonly zh: "还没有别的文件夹可以移过去";
-        readonly en: "No other folder to move to yet";
     };
     readonly "st.moved": {
         readonly zh: "已移到「{dir}」";
@@ -376,17 +292,9 @@ export declare const S: {
         readonly zh: "移动失败";
         readonly en: "Move failed";
     };
-    readonly "ui.emptyTrash": {
-        readonly zh: "清空回收站";
-        readonly en: "Empty trash";
-    };
     readonly "ui.settings": {
         readonly zh: "设置";
         readonly en: "Settings";
-    };
-    readonly "ui.trash": {
-        readonly zh: "回收站";
-        readonly en: "Trash";
     };
     readonly "ui.sec.account": {
         readonly zh: "账号";
@@ -877,16 +785,28 @@ export declare const S: {
         readonly en: "Delete voice pack";
     };
     readonly "ui.voice.source": {
-        readonly zh: "模型源（可换镜像；字节到手都先校验）";
-        readonly en: "Model source (any mirror; bytes are verified on arrival)";
+        readonly zh: "模型源";
+        readonly en: "Model source";
+    };
+    readonly "ui.voice.sourceEdit": {
+        readonly zh: "更改…";
+        readonly en: "Change…";
+    };
+    readonly "ui.voice.sourceHint": {
+        readonly zh: "语音包从哪里下载，可以换成任何镜像；下到手都先校验。清空就回到出厂地址。";
+        readonly en: "Where voice packs are downloaded from. Any mirror works; bytes are verified on arrival. Clear it to go back to the default.";
     };
     readonly "ui.font.credit": {
         readonly zh: "正文字体：思源黑体（Noto Sans SC）© Adobe，SIL OFL 1.1。拼音字体：萌神手写体 © 萌神 PROJECT / LXGW，SIL OFL 1.1。像素字体：TinyChinese 内测版，汉字由作者自己画；没画的字借 k6x8（© 門真なむ，littlelimit.net，可自由使用、修改、再发布）。许可证全文随 app 附带（vendor/fonts/）。";
         readonly en: "Body font: Noto Sans SC (Source Han Sans) © Adobe, SIL OFL 1.1. Pinyin font: Mengshen-Handwritten © mengshen project / LXGW, SIL OFL 1.1. Pixel font: TinyChinese beta, Chinese glyphs drawn by the author; others borrowed from k6x8 (© Kadoma Namu, littlelimit.net, free to use, modify and redistribute). Full license texts ship with the app (vendor/fonts/).";
     };
-    readonly "ui.sec.maintenance": {
-        readonly zh: "维护";
-        readonly en: "Maintenance";
+    readonly "ui.sec.general": {
+        readonly zh: "通用";
+        readonly en: "General";
+    };
+    readonly "ui.reload": {
+        readonly zh: "刷新页面";
+        readonly en: "Reload page";
     };
     readonly "ui.sec.developer": {
         readonly zh: "开发者";
@@ -1119,46 +1039,6 @@ export declare const S: {
     readonly "st.decryptFailed": {
         readonly zh: "解密失败：{e}";
         readonly en: "Decrypt failed: {e}";
-    };
-    readonly "st.cancelled": {
-        readonly zh: "已取消";
-        readonly en: "Cancelled";
-    };
-    readonly "st.movedToTrash": {
-        readonly zh: "已移到回收站：{name}";
-        readonly en: "Moved to trash: {name}";
-    };
-    readonly "st.cloudCopyStillThere": {
-        readonly zh: "（云端那份稍后随队列删）";
-        readonly en: " (cloud copy queued)";
-    };
-    readonly "st.trashFailed": {
-        readonly zh: "移到回收站失败：{e}";
-        readonly en: "Trash failed: {e}";
-    };
-    readonly "st.restored": {
-        readonly zh: "已恢复：{name}";
-        readonly en: "Restored: {name}";
-    };
-    readonly "st.restoredRenamed": {
-        readonly zh: "已恢复（改名为 {name}）";
-        readonly en: "Restored (renamed to {name})";
-    };
-    readonly "st.restoreFailed": {
-        readonly zh: "恢复失败：{e}";
-        readonly en: "Restore failed: {e}";
-    };
-    readonly "st.purged": {
-        readonly zh: "已永久删除：{name}";
-        readonly en: "Permanently deleted: {name}";
-    };
-    readonly "st.purgeFailed": {
-        readonly zh: "删除失败：{e}";
-        readonly en: "Delete failed: {e}";
-    };
-    readonly "st.trashEmptied": {
-        readonly zh: "回收站已清空（{n} 项）";
-        readonly en: "Trash emptied ({n} items)";
     };
     readonly "st.reloading": {
         readonly zh: "刷新中…";
@@ -1431,126 +1311,6 @@ export declare const S: {
     readonly "replay.collision": {
         readonly zh: "「{name}」云端已有同名文件，本地这份未覆盖上去（请改个文件名再存）";
         readonly en: "“{name}” already exists in the cloud; the local copy was not uploaded (rename the file and save again)";
-    };
-    readonly "drawer.files": {
-        readonly zh: "文件";
-        readonly en: "Files";
-    };
-    readonly "drawer.trash": {
-        readonly zh: "回收站";
-        readonly en: "Trash";
-    };
-    readonly "drawer.settings": {
-        readonly zh: "设置";
-        readonly en: "Settings";
-    };
-    readonly "list.empty": {
-        readonly zh: "这里还没有任何文件。";
-        readonly en: "No files yet.";
-    };
-    readonly "list.loading": {
-        readonly zh: "加载中…";
-        readonly en: "Loading…";
-    };
-    readonly "list.toTrash": {
-        readonly zh: "移到回收站";
-        readonly en: "Move to trash";
-    };
-    readonly "sync.synced": {
-        readonly zh: "已同步";
-        readonly en: "Synced";
-    };
-    readonly "sync.unpushed": {
-        readonly zh: "未上传";
-        readonly en: "Not uploaded";
-    };
-    readonly "sync.cloudOnly": {
-        readonly zh: "仅云端";
-        readonly en: "Cloud only";
-    };
-    readonly "sync.localOnly": {
-        readonly zh: "仅本机";
-        readonly en: "Local only";
-    };
-    readonly "sync.newerOnCloud": {
-        readonly zh: "云端有新版";
-        readonly en: "Newer in cloud";
-    };
-    readonly "sync.conflict": {
-        readonly zh: "冲突";
-        readonly en: "Conflict";
-    };
-    readonly "sync.ghost": {
-        readonly zh: "云端已删";
-        readonly en: "Gone from cloud";
-    };
-    readonly "sync.pendingGone": {
-        readonly zh: "云端似已删";
-        readonly en: "Possibly gone";
-    };
-    readonly "sync.float": {
-        readonly zh: "游离";
-        readonly en: "Float";
-    };
-    readonly "trash.empty": {
-        readonly zh: "回收站是空的。";
-        readonly en: "Trash is empty.";
-    };
-    readonly "trash.sideBoth": {
-        readonly zh: "本机 + 云端";
-        readonly en: "Local + cloud";
-    };
-    readonly "trash.sideCloud": {
-        readonly zh: "云端";
-        readonly en: "Cloud";
-    };
-    readonly "trash.sideLocal": {
-        readonly zh: "本机";
-        readonly en: "Local";
-    };
-    readonly "trash.conflictLive": {
-        readonly zh: "原名仍在云端";
-        readonly en: "Original still live in cloud";
-    };
-    readonly "trash.restore": {
-        readonly zh: "恢复";
-        readonly en: "Restore";
-    };
-    readonly "trash.purge": {
-        readonly zh: "永久删除";
-        readonly en: "Delete permanently";
-    };
-    readonly "trash.purgeTitle": {
-        readonly zh: "永久删除「{name}」？";
-        readonly en: "Delete “{name}” permanently?";
-    };
-    readonly "trash.purgeMsg": {
-        readonly zh: "此文件将永久删除，无法恢复。";
-        readonly en: "This file will be deleted permanently and cannot be recovered.";
-    };
-    readonly "trash.emptyTitle": {
-        readonly zh: "清空回收站？";
-        readonly en: "Empty the trash?";
-    };
-    readonly "trash.emptyMsg": {
-        readonly zh: "回收站里的全部文件将永久删除（本机与云端），无法恢复。";
-        readonly en: "All files in the trash (local and cloud) will be deleted permanently.";
-    };
-    readonly "trash.emptyAction": {
-        readonly zh: "清空";
-        readonly en: "Empty";
-    };
-    readonly "busy.restoring": {
-        readonly zh: "恢复「{name}」…";
-        readonly en: "Restoring “{name}”…";
-    };
-    readonly "busy.purging": {
-        readonly zh: "永久删除「{name}」…";
-        readonly en: "Deleting “{name}”…";
-    };
-    readonly "busy.emptyingTrash": {
-        readonly zh: "清空回收站…";
-        readonly en: "Emptying trash…";
     };
     readonly "busy.encrypting": {
         readonly zh: "加密中…";
@@ -2580,6 +2340,10 @@ export declare const S: {
         readonly zh: "本地没有这本书，云端也拿不到";
         readonly en: "Book not available locally, and the cloud is unreachable";
     };
+    readonly "menu.tab.file": {
+        readonly zh: "稿子";
+        readonly en: "Writing";
+    };
     readonly "look.title": {
         readonly zh: "看法";
         readonly en: "View";
@@ -3113,8 +2877,8 @@ export declare const S: {
         readonly en: "Tidy punctuation";
     };
     readonly "ui.ime.tidyNowHint": {
-        readonly zh: "引号统一成上面的样式、西文标点换成中文。正文里选中了一截就只改那一截，否则改整页。";
-        readonly en: "Unifies quotes to the style above and turns Western marks into Chinese ones. With a selection in the text, only that part; otherwise the whole page.";
+        readonly zh: "引号统一成设置里选的样式、西文标点换成中文。正文里选中了一截就只改那一截，否则改整页。";
+        readonly en: "Unifies quotes to the style chosen in Settings and turns Western marks into Chinese ones. With a selection in the text, only that part; otherwise the whole page.";
     };
     readonly "punct.done": {
         readonly zh: "整页已规整 {n} 处标点";

@@ -1,4 +1,4 @@
-// 组合根：把 store 接缝 / 编辑器 / 抽屉 / IME / 语音 / 闲置锁屏 / PWA 壳接成一个 app。created 2026-09-03 by Claude Fable 5.1
+// 组合根：把 store 接缝 / 编辑器 / IME / 语音 / 闲置锁屏 / PWA 壳接成一个 app。created 2026-09-03 by Claude Fable 5.1
 // 这里只有接线与事件编排，没有业务规则（规则住各模块头注释）。
 import { APP_VERSION } from "./version.ts";
 import { IS_QUEST_BROWSER, PTT_HOLD_MS, USER_DICT_PUSH_INTERVAL_MS, FOREGROUND_POLL_MS, IDLE_OVERLAY_MS, OFFLINE_RETRY_MS, COLLECTIONS } from "./config.ts";
@@ -13,8 +13,8 @@ import { createEncDict } from "./enc-dict.ts";
 import { auth, prefs, appState, rimeDict, rimeEncDict, initCollections, reconcileCollections, flushCollections, requireStore, requestStoragePersistence, cloudReachable } from "./app-store.ts";
 import { wireCryptoState, onLockChange, ensureUnlocked as cryptoEnsureUnlocked, ensureFileUnlocked as cryptoEnsureFileUnlocked, isUnlocked, lock as cryptoLock, hasVerifier, currentPassword, setCurrentPassword, resetVerifier, rememberFilePassword, forgetFilePassword, fileUsesOtherPassword, type VerifierRecord } from "./crypto-state.ts";
 import { createEditor } from "./editor.ts";
-import { verifyDocPassword, rekeyDoc, moveDoc, renameDoc, dirtyDocCount, neverUploadedDocs, deleteFolder, snapshotFolders, createProjectDoc, exportBranchToLibrary, sealedBlobOf, createDoc } from "./docs.ts";
-import { docKind, formatDate, statsForText, decodeTextBytes, hex4, splitDatedName, isCodeTitle, splitTypedKind, textKind, type TextDocKind } from "./doc-model.ts";
+import { verifyDocPassword, rekeyDoc, moveDoc, renameDoc, dirtyDocCount, neverUploadedDocs, deleteFolder, snapshotFolders, newFolder, createProjectDoc, exportBranchToLibrary, sealedBlobOf, createDoc } from "./docs.ts";
+import { docKind, formatDate, statsForText, decodeTextBytes, hex4, splitDatedName, isCodeTitle, splitTypedKind, textKind, sanitizeFolderName, type TextDocKind } from "./doc-model.ts";
 import { createFigureDesk } from "./figure-desk.ts";
 import { readBoard } from "./whiteboard/board-file.ts";
 import { createBoardDesk, type BoardDesk } from "./whiteboard/desk.ts";
@@ -44,7 +44,7 @@ import { estimateLongImageHeight, planLongImage, SINGLE_IMAGE_MAX_HEIGHT, screen
 import { seedBook, treeChildren, treePath } from "./project/graph.ts";
 import { normalizeNodeName } from "./project/name-input.ts";
 import { initGalleryHost } from "./gallery-host.ts";
-import { createDrawer } from "./drawer.ts";
+import { createDocList } from "./doc-list.ts";
 import { initIdleGate } from "./idle-gate.ts";
 import type { SyncKind } from "./editor.ts";
 import { initPwaShell } from "./pwa-shell.ts";
@@ -65,7 +65,7 @@ import { wireRememberPassword, restoreRemembered, rememberCurrent, forgetRemembe
 import { deviceKvGet, deviceKvSet } from "./device-kv.ts";
 import { parseDocName } from "./doc-model.ts";
 import { runFactoryReset } from "./factory-reset.ts";
-import { showNotice, wireSettingRows, togglePopupMenu, currentPopupMenu, closePopupMenu, toggleAdoptedPopup, configureFloatingWindows, joinFloatingWindowStack } from "@internal/workbench-elements";
+import { showNotice, wireSettingRows, togglePopupMenu, currentPopupMenu, closePopupMenu, toggleAdoptedPopup, isPopupOpen, iconHtml, configureFloatingWindows, joinFloatingWindowStack } from "@internal/workbench-elements";
 import { setQuoteStyle, tidyPunctuation as tidyPunct } from "./zh-punct.ts";
 import { replaceRange } from "./text-edit.ts";
 import { createInputPipeline } from "./input/pipeline.ts";
@@ -186,11 +186,7 @@ function setStatus(text: string, opts: { error?: boolean; unsynced?: boolean } =
   toastEl.textContent = text;
   toastEl.classList.toggle("error", !!opts.error);
   toastEl.classList.toggle("show", !!text);
-  // 抽屉开着时纸面被遮罩压住，用户看不到 toast（审计 UI-6）：镜像一份到抽屉底部，随 toast 同步淡出
-  const ds = document.getElementById("drawerStatus");
-  const mirror = ds && !document.getElementById("drawer")!.classList.contains("hidden") ? ds : null;
-  if (mirror) { mirror.textContent = text; mirror.classList.toggle("error", !!opts.error); mirror.hidden = !text; }
-  if (text) toastTimer = setTimeout(() => { toastEl.classList.remove("show"); if (mirror) mirror.hidden = true; toastTimer = null; }, opts.error ? 8000 : 3000);
+  if (text) toastTimer = setTimeout(() => { toastEl.classList.remove("show"); toastTimer = null; }, opts.error ? 8000 : 3000);
 }
 initErrorBadge({ status: (text) => setStatus(text), dismissHint: () => t("err.dismissHint") });
 initDiagLog();   // 2026-09-09 黑匣子：页面生命周期/在线态面包屑 + pagehide flush（record 不依赖它）
@@ -349,7 +345,7 @@ const ensureFileUnlocked = (name: string) => cryptoEnsureFileUnlocked(name,
 const editor = createEditor({
   editor: editorEl, sheet: paperScroll, setStatus, setState, onTextLoaded: textLoaded, focusText: () => focusWriting(),
   isSignedIn: () => auth.isSignedIn(),
-  onDocChanged: () => { renderTopbar(); renderLockCard(); renderSaveButton(); renderWordCount(); renderCoverButton(); renderHiddenBadge(); syncEditorChars(); syncEditorFont(); renderAdvLines(); renderAdvStage(); renderPageKin(); boards?.sync(); syncMarkdown(); drawer.refresh(); rememberLastActive(); },   // renderPageKin：离开书回 txt 稿时收掉「..」与子节目录
+  onDocChanged: () => { renderTopbar(); renderLockCard(); renderSaveButton(); renderWordCount(); renderCoverButton(); renderHiddenBadge(); syncEditorChars(); syncEditorFont(); renderAdvLines(); renderAdvStage(); renderPageKin(); boards?.sync(); syncMarkdown(); rememberLastActive(); },   // renderPageKin：离开书回 txt 稿时收掉「..」与子节目录
   ensureUnlocked, ensureFileUnlocked,
   onBeforeLoad: () => { voiceAbortHook?.(); if (ime.isComposing()) { ime.resetComposition(); renderImeState(); } },   // 没提交的拼音别漏进下一篇（2026-09-04 复现：上一篇残留「def」进了新稿）
   onReplacing: (on) => setReplacing(on),
@@ -377,7 +373,7 @@ const project = createProjectMode({
   imageBox: $("pageImage"), imageEl: $<HTMLImageElement>("pageImageImg"), imageMeta: $("pageImageMeta"),
   imageMetaText: (o) => t("img.meta", { name: o.name, w: o.w, h: o.h, size: humanSize(o.bytes) }),
   isSignedIn: () => auth.isSignedIn(),
-  onChanged: () => { renderTopbar(); renderLockCard(); renderSaveButton(); renderWordCount(); renderCoverButton(); renderHiddenBadge(); syncEditorChars(); syncEditorFont(); renderAdvLines(); renderAdvStage(); renderMicVisibility(); renderPageNav(); renderPageKin(); boards?.sync(); syncMarkdown(); toc.render(); drawer.refresh(); rememberLastActive(); },   // renderLockCard：书开/新建时重画锁卡，否则上一篇锁定加密稿留下的「xxx 是加密稿」卡一直盖着（user 2026-09-10）
+  onChanged: () => { renderTopbar(); renderLockCard(); renderSaveButton(); renderWordCount(); renderCoverButton(); renderHiddenBadge(); syncEditorChars(); syncEditorFont(); renderAdvLines(); renderAdvStage(); renderMicVisibility(); renderPageNav(); renderPageKin(); boards?.sync(); syncMarkdown(); toc.render(); rememberLastActive(); },   // renderLockCard：书开/新建时重画锁卡，否则上一篇锁定加密稿留下的「xxx 是加密稿」卡一直盖着（user 2026-09-10）
   onBeforeLoad: () => { voiceAbortHook?.(); if (ime.isComposing()) { ime.resetComposition(); renderImeState(); } },
   onReplacing: (on) => { setReplacing(on); boards?.sync(); },
   askName: (title, def, hint) => openInputSheet(title, { message: hint, defaultValue: def, placeholder: t("edge.namePh"), okLabel: t("common.ok") }),
@@ -871,7 +867,6 @@ function tidyPunctuation(): void {
   adv?.sync();   // 对话框开着：框跟上正文（正文框藏着拿不到焦点，上面走的是 setRangeText）
   setStatus(t(hadSel ? "punct.doneSel" : "punct.done", { n: changes }));
 }
-$("tidyPunctButton").addEventListener("click", () => tidyPunctuation());   // 设置 → 输入法（v3.0.1 从侧栏顶行搬来，文字钮）
 async function exportSheetFlow(): Promise<void> {
   const inBook = project.active();
   if (inBook ? project.locked() : editor.state.locked) { setStatus(t("export.locked"), { error: true }); return; }
@@ -1596,7 +1591,7 @@ async function openAny(name: string, opts: { promptUnlock?: boolean } = {}): Pro
   if (editor.isParked()) editor.resume();   // 进书库时 park 过（见 releaseForLibrary）
   return editor.open(name, opts);
 }
-/** 换成一张空新稿——**任何入口都走这里**（书库 / 抽屉的「新建…」、锁卡、拖进 txt、打不开时退回、书库返回无处可回、开机）。
+/** 换成一张空新稿——**任何入口都走这里**（书库的「新建…」、锁卡、拖进 txt、打不开时退回、书库返回无处可回、开机）。
  *  v2.3.30 以前各处直接调 `editor.newDoc`（user 2026-10-04「新建稿为什么会跳到上一本书。出了故障」），三个洞：
  *    ① 新稿没打字前没有名字，书库返回（`returnFromLibrary`）拿「有没有名字」猜「书库里换没换文档」→ 猜成没换 → 重开上一本，之后打的字写进上一本；
  *    ② 书库里编辑器是 park 着的，`newDoc` 不解 park；③ 书开着时（锁卡「新建稿」）书不关。
@@ -1642,14 +1637,14 @@ async function newProjectFlow(): Promise<void> {
   const firstNode = `${t("project.firstPage")}.txt`;   // 唯一的默认页名 =「目录」及各语言对应词（user 2026-09-30「书创建的第一页叫目录吧，不叫作品」；此前 2026-09-10 =「作品」）
   try {
     const empty = await packProject(emptyProject());
-    const name = await createProjectDoc(raw.trim() || t("project.defaultName"), empty, date, galleryHost.isOpen() ? galleryHost.currentFolder() : drawer.currentFolder(), { encrypted: wantEncrypt });
+    const name = await createProjectDoc(raw.trim() || t("project.defaultName"), empty, date, galleryHost.isOpen() ? galleryHost.currentFolder() : "", { encrypted: wantEncrypt });
     const parkNow = !editor.isParked();
     if (parkNow && !(await editor.park())) return;   // 没放下（存不上、另存不了，人选了留下）：书建好了留在书库里，人留在这一篇上
     await project.createInStore(name, firstNode, { encrypted: wantEncrypt });
     if (!bookIsOpen(name)) return;   // 建的那一下里又换了别的（v3.0.19 丁）：书在书库里，界面不切
     document.body.dataset.project = "1";
     libraryReturn = "replaced";
-    if (galleryHost.isOpen()) galleryHost.close(); else drawer.close();
+    if (galleryHost.isOpen()) galleryHost.close();
     setStatus((parkNow ? editor.takeLeaveNote() : null) ?? t("project.created", { name: parseDocName(name).stem }));
   } catch (e) { reportError(e); setStatus(t("project.createFailed", { e: e instanceof Error ? e.message : String(e) }), { error: true }); }
 }
@@ -1669,21 +1664,21 @@ async function openLocalHome(lh: LocalHome): Promise<void> {
   if (!(project.active() && h?.kind === "local" && h.home === lh)) return;   // 读的那一下里又换了别的（v3.0.19 丁）
   document.body.dataset.project = "1";
   libraryReturn = "replaced";
-  if (galleryHost.isOpen()) galleryHost.close(); else drawer.close();
+  if (galleryHost.isOpen()) galleryHost.close();
   const note = parkNow ? editor.takeLeaveNote() : null;
   if (note) setStatus(note); else if (ok) setStatus(lh.canWriteBack ? t("project.localWriteBack") : t("project.localDownloadOnly"));
 }
-// ── 2.0 图库屏（@internal/gallery）：☰ 打开独立一屏；抽屉只剩设置。──
+// ── 2.0 图库屏（@internal/gallery）：独立一屏。──
 const galleryHost = initGalleryHost({
   mountEl: $("galleryMount"), fullEl: $("galleryFull"),
   activeName: () => activeName(), isDirty: () => isDirtyAny(),
   openAny, renameActive: () => renameCurrentDoc(), pushNow: () => pushNowAny(), flushLocal: () => flushLocalAny(),
   ensureUnlocked, setStatus, currentDir: () => (project.active() ? parseDocName(project.name() ?? "").dir : editor.currentDir()),
-  onOpened: () => { closePipIfOpen(); showLibraryView("files"); void releaseForLibrary(); },   // 进书库 = 放下手上的稿：纸先从小窗收回来
+  onOpened: () => { closePopupMenu(); closePipIfOpen(); showLibraryView("files"); void releaseForLibrary(); },   // 进书库 = 放下手上的稿：纸先从小窗收回来
   onClosed: () => { void returnFromLibrary(); },
 });
 $("galleryBack").addEventListener("click", () => galleryHost.close());
-$("gallerySettingsBtn").addEventListener("click", () => openSettings());
+$("gallerySettingsBtn").addEventListener("click", (e) => { e.stopPropagation(); toggleMainPanel($("gallerySettingsBtn"), "settings"); });   // 同一块面板，只露设置那一页
 // 书库的回收站 / 备份箱：同一条栏上的两个页签（图库包里它们是同一种视图的两个 kind）。列表、恢复、彻底删、清空全是图库包的；
 //   这里只有外壳：哪个页签亮着、清空钮上写什么。备份箱 = 同步冲突里被换下的那一版（store 留的底）。
 function showLibraryView(v: GalleryView): void {
@@ -1703,33 +1698,7 @@ $("galleryAsideEmpty").addEventListener("click", () => {
     { label: t("gal.emptyLocal"), value: "local" }, { label: t("gal.emptyCloud"), value: "cloud" }, { label: t("gal.emptyBoth"), value: "both" },
   ]).then((scope) => { if (scope) galleryHost.emptyAside(v, scope); });
 });
-const drawer = createDrawer({
-  drawer: $("drawer"), backdrop: $("drawerBackdrop"), title: $("drawerTitle"), backButton: $("drawerBackButton"),
-  docList: $("docList"), docListEmpty: $("docListEmpty"), docActions: $("drawerActions"), trashActions: $("trashActions"), settingsView: $("settingsView"),
-  breadcrumb: $("docBreadcrumb"),
-  activeName: () => activeName(),
-  currentDir: () => editor.currentDir(),
-  onMoveDoc: async (name, toDir) => {
-    if (editor.state.name === name) { await editor.moveTo(toDir); return; }
-    try {
-      const r = await moveDoc(name, toDir);
-      if (!r) { setStatus(t("st.moveFailed"), { error: true }); return; }
-      if (r.cancelled) { setStatus(t("st.renameCancelled")); return; }
-      setStatus(r.oldKeptByUser ? t("st.renameOldKeptByUser") : r.oldKept ? t("st.renameOldKept") : t("st.moved", { dir: toDir || t("list.root") }), { error: !!r.oldKept && !r.oldKeptByUser });
-    } catch (e) { reportError(e); setStatus(t("st.moveFailed"), { error: true }); }
-  },
-  onOpenDoc: async (name) => { await openAny(name, { promptUnlock: true }); },
-  onRenameDoc: async (name) => { if (name === editor.state.name) await renameCurrentDoc(); else await renameOtherDoc(name); },   // 2026-09-09 审计 #6
-  onActiveTrashed: async () => {   // 抽屉先调它、再把这一篇挪进回收站；返回 false = 别扔
-    if (project.active()) { await leaveProject(); editor.clear(); return true; }
-    project.abandonOpen(); input.flushText();
-    if (!(await editor.leave())) return false;   // leave 不只等在飞的那一轮：排着的、改名中的也等完，不会在挪进回收站之后把字写回旧名字（v3.0.18）；存不上、另存不了，人选了留着（v3.0.19）= 不扔
-    editor.clear(); return true;
-  },
-  onSettingsShown: () => renderSettings(),
-  focusEditor: () => focusWriting(),
-  setStatus,
-});
+const docList = createDocList();   // 稿件清单，没有界面
 
 // ── 顶栏（文件名 / 加密钮 / 只读钮）──
 const cryptoToggle = $<HTMLButtonElement>("cryptoToggle");
@@ -1899,7 +1868,7 @@ pip = createPip(pageEl, [$("candidateBar")], {
   onEnter: enterPip,
   onLeave: leavePip,
 });
-setBeforeModal(closePipIfOpen);
+setBeforeModal(() => { closePopupMenu(); closePipIfOpen(); });   // 面上来之前菜单先收：Esc 归最上面那一个
 function renderTopbar(): void {
   syncImeMemoryOnly();
   if (project.active()) {   // 工程模式：顶栏 = 工程名（节点名住纸面顶部的章节名框）；加密/只读钮属于 txt 稿
@@ -1943,39 +1912,58 @@ function renderTopbar(): void {
   renderMicVisibility();
 }
 const keyBanner = $("keyBanner");
-// ── 顶栏右边三颗（v4.0.29，工单 toc-window）：目录（浮窗，toc-window.ts）/ 看法 / ☰ ──
-const menuButton = $<HTMLButtonElement>("menuButton"), lookButton = $<HTMLButtonElement>("lookButton"), lookPanel = $("lookPanel");
-const settingsShown = (): boolean => drawer.currentView() === "settings";
-/** 设置 = 抽屉，关一次就回到原来的地方，没有上一级可退。 */
-function openSettings(): void { drawer.open("settings"); $("drawerBackButton").hidden = true; }
-/** 看法：只管怎么显示的。上下键在一组单选里挪，别处不管。 */
-lookButton.addEventListener("click", (e) => {
-  e.stopPropagation();
-  toggleAdoptedPopup(lookPanel, { anchor: lookButton, align: "right", band: "menu", mountToBody: true, onArrow: (dir) => {
-    const a = document.activeElement; if (!(a instanceof HTMLInputElement) || a.type !== "radio") return;
-    const all = [...lookPanel.querySelectorAll<HTMLInputElement>(`input[type="radio"][name="${a.name}"]`)], next = all[(all.indexOf(a) + dir + all.length) % all.length]!; next.focus(); next.click();
+// ── 顶栏右边：目录（浮窗，toc-window.ts）和 ☰。☰ = 一块面板三页（v4.0.31，工单 toc-window 第 5 刀）：稿子（对这篇 / 这本做的动作）/ 看法（只管怎么显示）/ 设置（app 自己的）。
+//   每样只住一处。书库的扳手开的是同一块、只露设置那一页。──
+type PanelPage = "file" | "look" | "settings";
+const menuButton = $<HTMLButtonElement>("menuButton"), mainPanel = $("mainPanel"), filePage = $("filePage");
+let panelPage: PanelPage = "file", lastPage: PanelPage = "file";   // lastPage = ☰ 上次停的那一页，只在这次打开里记
+const settingsShown = (): boolean => isPopupOpen(mainPanel) && panelPage === "settings";
+function showPanelPage(p: PanelPage): void {
+  panelPage = p;
+  for (const b of mainPanel.querySelectorAll<HTMLElement>(".menu-tab")) b.setAttribute("aria-selected", String(b.dataset.id === p));
+  for (const el of mainPanel.querySelectorAll<HTMLElement>(".menu-page")) el.classList.toggle("hidden", el.dataset.page !== p);
+  mainPanel.scrollTop = 0;
+  if (p === "file") renderFilePage(); else if (p === "settings") renderSettings();
+}
+function toggleMainPanel(anchor: HTMLElement, only?: PanelPage): void {
+  if (!isPopupOpen(mainPanel)) { mainPanel.classList.toggle("is-single", !!only); showPanelPage(only ?? lastPage); }
+  toggleAdoptedPopup(mainPanel, { anchor, align: "right", band: "menu", mountToBody: true, onArrow: (dir) => {   // 上下键：单选在自己那一组里挪，别处在看得见的钮之间挪
+    const a = document.activeElement;
+    if (a instanceof HTMLInputElement && a.type === "radio") {
+      const all = [...mainPanel.querySelectorAll<HTMLInputElement>(`input[type="radio"][name="${a.name}"]`)], next = all[(all.indexOf(a) + dir + all.length) % all.length]!; next.focus(); next.click(); return;
+    }
+    const btns = [...mainPanel.querySelectorAll<HTMLElement>("button:not(:disabled), summary, input")].filter((b) => b.getClientRects().length > 0); if (!btns.length) return;
+    const i = btns.indexOf(a as HTMLElement); btns[i < 0 ? (dir > 0 ? 0 : btns.length - 1) : (i + dir + btns.length) % btns.length]!.focus();
   } });
-});
-wireSettingRows(lookPanel); wireSettingRows($("settingsView"));   // 每行名字后面的「?」：点开说明，再点收
+}
+for (const b of mainPanel.querySelectorAll<HTMLElement>(".menu-tab")) b.addEventListener("click", () => { lastPage = b.dataset.id as PanelPage; showPanelPage(lastPage); });
+wireSettingRows(mainPanel);   // 每行名字后面的「?」：点开说明，再点收
 $("lookWysiwyg").addEventListener("click", () => { closePopupMenu(); setMdEdit(!mdEditOn); });
 $("lookAdv").addEventListener("click", () => { closePopupMenu(); setAdv(!advOn); });   // 同 Alt+T；焦点进框
-function openMainMenu(): void {
-  const draft = !project.active() && editor.canEdit() ? editor.kind() : null;
-  togglePopupMenu({ anchor: menuButton, align: "right", ariaLabel: t("ui.menu"), items: () => [
-    { id: "export", label: t("menu.export"), icon: "export" },
-    { id: "reference", label: t(refHost.isOpen() ? "menu.referenceOff" : "ref.title"), icon: "picture-in-picture" },
-    { id: "pip", label: t(pip?.active ? "menu.pipOff" : "pip.entryShort"), icon: "mini-window", hidden: !pipSupported() },   // 同 Alt+P
-    { id: "lift", label: t("lift.entry"), icon: "book", separatorBefore: true, hidden: !draft || !editorEl.value.trim() },   // 单篇稿的两个动词（有正文才能变成书）
-    { id: "convert", label: t(draft === "md" ? "draft.toPlain" : "draft.toMarkdown"), icon: "file", hidden: !draft },
-    { id: "settings", label: t("ui.settings"), icon: "wrench", separatorBefore: true },
-  ], onPick: (id) => {
-    if (id === "export") void exportSheetFlow();
-    else if (id === "reference") refHost.toggle();
-    else if (id === "pip") void togglePip();
-    else if (id === "lift") void liftDraftToBook();
-    else if (id === "convert") void editor.convertTo(editor.kind() === "md" ? "txt" : "md");
-    else openSettings();
-  } });
+/** 「稿子」页的每一行。用不上的藏起来，暂时做不了的变灰；做完一项面板就关。 */
+const FILE_ITEMS: { id: string; icon: string; sep?: boolean; label: () => string; hidden?: () => boolean; disabled?: () => boolean; run: () => void }[] = (() => {
+  const draft = (): TextDocKind | null => (!project.active() && editor.canEdit() ? editor.kind() : null);
+  return [
+    { id: "export", icon: "export", label: () => t("menu.export"), run: () => { void exportSheetFlow(); } },
+    { id: "tidy", icon: "text", label: () => t("ui.ime.tidyNow"), disabled: () => !pageWritable, run: () => tidyPunctuation() },   // 是动作不是设置：从设置的输入法那一节搬来
+    { id: "reference", icon: "picture-in-picture", sep: true, label: () => t(refHost.isOpen() ? "menu.referenceOff" : "ref.title"), run: () => refHost.toggle() },
+    { id: "pip", icon: "mini-window", label: () => t(pip?.active ? "menu.pipOff" : "pip.entryShort"), hidden: () => !pipSupported(), run: () => { void togglePip(); } },   // 同 Alt+P
+    { id: "lift", icon: "book", sep: true, label: () => t("lift.entry"), hidden: () => !draft() || !editorEl.value.trim(), run: () => { void liftDraftToBook(); } },   // 单篇稿的两个动词（有正文才能变成书）
+    { id: "convert", icon: "file", label: () => t(draft() === "md" ? "draft.toPlain" : "draft.toMarkdown"), hidden: () => !draft(), run: () => { void editor.convertTo(editor.kind() === "md" ? "txt" : "md"); } },
+  ];
+})();
+for (const it of FILE_ITEMS) {
+  const b = document.createElement("button"); b.type = "button"; b.className = "menu-item popup-menu-item menu-item-with-icon"; b.dataset.id = it.id; b.id = it.id === "tidy" ? "tidyPunctButton" : "";
+  b.innerHTML = `${iconHtml(it.icon)}<span class="menu-item-label"></span>`;
+  b.classList.toggle("has-sep", !!it.sep);
+  b.addEventListener("click", () => { closePopupMenu(); it.run(); }); filePage.append(b);
+}
+function renderFilePage(): void {
+  for (const it of FILE_ITEMS) {
+    const b = filePage.querySelector<HTMLButtonElement>(`[data-id="${it.id}"]`)!;
+    b.hidden = it.hidden?.() ?? false; b.disabled = it.disabled?.() ?? false;
+    const label = it.label(); b.querySelector(".menu-item-label")!.textContent = label; b.title = it.id === "tidy" ? t("ui.ime.tidyNowHint") : "";
+  }
 }
 docNameButton.addEventListener("click", () => { void renameCurrentDoc(); });
 $("libraryButton").addEventListener("click", () => { void galleryHost.open(); });   // 顶栏最左 = 回书库（user 2026-09-10「标题左边放书库图标。标题还是改名」）
@@ -2014,27 +2002,6 @@ async function renameProjectFile(): Promise<void> {
     } catch (e) { reportError(e); setStatus(t("st.renameFailed"), { error: true }); }
   }
 }
-/** 抽屉行改名（不是当前稿）：docs.renameDoc（tryMove；撞名加后缀）→ 状态行 + 列表重拉。文件名只是管理句柄（ADR-0007），文案同顶栏。 */
-async function renameOtherDoc(name: string): Promise<void> {
-  const enc = drawer.findByName(name)?.encrypted === true;
-  let typed = parseDocName(name).stem;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const v = await openInputSheet(t("fn.title"), { message: attempt ? t("fn.retryHint") : t(enc ? "fn.hintEnc" : "fn.hint"), defaultValue: typed, placeholder: t("fn.ph"), okLabel: t("fn.ok") });
-    if (v == null || !v.trim()) return;
-    typed = v;
-    try {
-      const rr = await renameDoc(name, v);
-      if (!rr) { setStatus(t("st.renameFailed"), { error: true }); continue; }
-      if (rr.cancelled) { setStatus(t("st.renameCancelled")); return; }
-      if (rr.oldKeptByUser) setStatus(t("st.renameOldKeptByUser"));
-      else if (rr.oldKept) setStatus(t("st.renameOldKept"), { error: true });
-      else if (rr.cloudDeferred) setStatus(t("st.renameCloudDeferred"), { unsynced: true });
-      else setStatus(t("st.renamed", { name: parseDocName(rr.name).stem }));
-      drawer.subscribe();
-      return;
-    } catch (e) { reportError(e); setStatus(t("st.renameFailed"), { error: true }); }
-  }
-}
 $("rekeyButton").addEventListener("click", () => { void editor.rekeyToCurrent(withBusy); });
 cryptoToggle.addEventListener("click", () => {
   if (project.active()) { void project.toggleEncryption(() => openConfirmSheet(t("enc.decryptTitle"), t("enc.decryptWarning"), { danger: true, okLabel: t("enc.decryptAction"), warning: true }), withBusy); return; }
@@ -2062,8 +2029,8 @@ function renderLockCard(): void {
   lockCardText.textContent = t(kind === "other" ? "lock.otherPw" : kind === "locked" ? "lock.locked" : "lock.unavailable", { name: parseDocName(st.name!).title }) + (kind === "unavailable" ? "" : unpushedHint(st.name));
   lockCardUnlock.hidden = kind === "unavailable"; lockCardRetry.hidden = kind !== "unavailable";
 }
-/** 锁着的稿 / 书有没有未推字节（drawer 当前帧的 per-item dirty，best-effort：不在帧里 = 不说）→ 锁卡多一句「解锁后会自动上传」（2026-09-26：别让人对着「上传」角标干等）。 */
-const unpushedHint = (name: string | null): string => (name && drawer.findByName(name)?.dirty ? " " + t("lock.unpushedHint") : "");
+/** 锁着的稿 / 书有没有未推字节（docList 当前帧的 per-item dirty，best-effort：不在帧里 = 不说）→ 锁卡多一句「解锁后会自动上传」（2026-09-26：别让人对着「上传」角标干等）。 */
+const unpushedHint = (name: string | null): string => (name && docList.findByName(name)?.dirty ? " " + t("lock.unpushedHint") : "");
 const reopenWithPrompt = () => { if (project.active()) { void project.unlock(); return; } const n = editor.state.name; if (n) void editor.open(n, { promptUnlock: true }); };
 lockCardUnlock.addEventListener("click", reopenWithPrompt);
 lockCardRetry.addEventListener("click", reopenWithPrompt);
@@ -2649,7 +2616,6 @@ function renderAuthRow(): void {
     const label = (stt.account as { username?: string; name?: string }).username || (stt.account as { name?: string }).name || t("auth.signedIn");
     const span = document.createElement("span"); span.className = "auth-account"; span.title = label; span.textContent = t("auth.signedInAs", { name: label });
     authRow.appendChild(span);
-    if (isUnlocked()) { const b = document.createElement("button"); b.className = "auth-action"; b.textContent = t("auth.lockCrypto"); b.title = t("auth.lockCryptoHint"); b.addEventListener("click", () => { void lockCryptoNow(); }); authRow.appendChild(b); }
     const out = document.createElement("button"); out.className = "auth-action"; out.textContent = t("auth.signOut"); out.addEventListener("click", () => { void onSignOut(); }); authRow.appendChild(out);
     return;
   }
@@ -2657,8 +2623,8 @@ function renderAuthRow(): void {
   btn.addEventListener("click", () => { void onSignIn(); });
   authRow.appendChild(btn);
 }
-/** 云状态钮 ×2 = 抽屉头 + 书库顶栏（user 2026-09-10「书库刷新和云状态不应跟藏扳手里面，而是外面和菜单里都有吧，当时 weebpaint 也是这么拍板的」——WeebPaint 图库 header 同款：云图标 + 刷新钮露在外面，菜单里照旧有）。 */
-const cloudButton = $<HTMLButtonElement>("cloudButton"), galleryCloudBtn = $<HTMLButtonElement>("galleryCloudBtn"), galleryRefreshBtn = $<HTMLButtonElement>("galleryRefreshBtn");
+/** 云状态钮 = 书库顶栏（user 2026-09-10「书库刷新和云状态不应跟藏扳手里面，而是外面和菜单里都有吧，当时 weebpaint 也是这么拍板的」——WeebPaint 图库 header 同款：云图标 + 刷新钮露在外面，菜单里照旧有）。 */
+const galleryCloudBtn = $<HTMLButtonElement>("galleryCloudBtn"), galleryRefreshBtn = $<HTMLButtonElement>("galleryRefreshBtn");
 const cloudWho = (): string => { const stt = auth.getAuthState(); return stt.signedIn ? ((stt.account as { username?: string; name?: string } | null)?.username || (stt.account as { name?: string } | null)?.name || t("auth.signedIn")) : ""; };
 function renderCloudButton(): void {
   const stt = auth.getAuthState();
@@ -2666,7 +2632,7 @@ function renderCloudButton(): void {
   const state = stt.signedIn ? (offline ? "offline" : "signedin") : "out";
   const who = cloudWho();
   const title = state === "signedin" ? t("cloud.titleIn", { who }) : state === "offline" ? t("cloud.titleOffline", { who }) : t("cloud.titleOut");
-  for (const b of [cloudButton, galleryCloudBtn]) {
+  for (const b of [galleryCloudBtn]) {
     b.dataset.cloudState = state;
     b.innerHTML = `<svg class="ico" aria-hidden="true"><use href="#${state === "signedin" ? "cloud-synced" : state === "offline" ? "cloud-unavailable" : "cloud"}"/></svg>`;
     b.title = title; b.setAttribute("aria-label", title);
@@ -2676,7 +2642,7 @@ function renderCloudButton(): void {
 /** 刷新云端（云菜单项 + 书库顶栏刷新钮走同一条路）：离线→在线后第一次按、没登录但有缓存账号 → 先静默补登一次（WeebPaint 同款）；然后重订阅列表 + 书库重列 + 推 / 拉活稿。 */
 async function refreshCloudNow(): Promise<void> {
   if (!auth.isSignedIn() && cloudOnline()) { await auth.retrySilentSignIn().catch((e) => reportError(e, "log")); renderCloudButton(); }
-  drawer.subscribe(); galleryHost.refresh(); void resumeSync();
+  docList.subscribe(); galleryHost.refresh(); void resumeSync();
 }
 function openCloudMenu(anchor: HTMLElement): void {
   const stt = auth.getAuthState();
@@ -2704,7 +2670,6 @@ function openCloudMenu(anchor: HTMLElement): void {
     },
   });
 }
-cloudButton.addEventListener("click", () => openCloudMenu(cloudButton));
 galleryCloudBtn.addEventListener("click", (e) => { e.stopPropagation(); openCloudMenu(galleryCloudBtn); });
 galleryRefreshBtn.addEventListener("click", () => { void refreshCloudNow(); });
 /** 登录（#60-C 两步手势，2026-09-09 对账 WeebPaint redirectAfterFlush）：先落盘（活稿 + collections），落盘失败不跳（响亮）；再弹「去登录」，
@@ -2741,7 +2706,7 @@ async function lockCryptoNow(): Promise<void> {
   cryptoLock();
   try { await forgetRemembered(); } catch (e) { reportError(e); }   // 锁定 = 这台设备也忘掉（订阅里已经在忘，这里等它落地）
   if (editor.state.name && editor.state.encrypted) await editor.reload(editor.state.name);
-  renderAuthRow(); renderTopbar(); drawer.refresh();
+  renderAuthRow(); renderTopbar();
   if (settingsShown()) renderPasswordSection();
   setStatus(t(wasRemembered ? "enc.lockedNowForgot" : "enc.lockedNow"));
 }
@@ -2754,12 +2719,11 @@ const voicePackDownload = $<HTMLButtonElement>("voicePackDownload");
 const voicePackImport = $<HTMLButtonElement>("voicePackImport");
 const voicePackDelete = $<HTMLButtonElement>("voicePackDelete");
 const voicePackFile = $<HTMLInputElement>("voicePackFile");
-const voiceSourceInput = $<HTMLInputElement>("voiceSourceInput");
 const mbOf = (n: number) => String(Math.round(n / 1048576));
 let packBusy = false;
 function renderVoiceConfig(): void {
   voiceModelSelect.value = voiceModel();
-  voiceSourceInput.value = voiceSource();
+  $("voiceSourceNow").textContent = voiceSource();
   $("voiceAttribution").textContent = t(MODELS[voiceModel()].attrKey);
   void renderPackStatus();
 }
@@ -2778,13 +2742,17 @@ async function runPackJob(job: (onProgress: (p: { done: number; total: number })
   if (packBusy) return;
   packBusy = true; voicePackProgress.value = 0; void renderPackStatus();
   try {
-    await job((p) => { voicePackProgress.value = p.total ? p.done / p.total : 0; const txt = t("voice.pack.downloading", { done: mbOf(p.done), total: mbOf(p.total) }); voicePackStatus.textContent = txt; if (drawer.currentView() === "closed") setStatus(txt); });
+    await job((p) => { voicePackProgress.value = p.total ? p.done / p.total : 0; const txt = t("voice.pack.downloading", { done: mbOf(p.done), total: mbOf(p.total) }); voicePackStatus.textContent = txt; if (!settingsShown()) setStatus(txt); });
     setStatus(doneText);
   } catch (e) { reportError(e, "warning"); voicePackStatus.textContent = t("voice.pack.failed", { e: e instanceof Error ? e.message : String(e) }); }
   finally { packBusy = false; void renderPackStatus(); }
 }
 prefs.onChange("voiceProvider", () => { if (settingsShown()) renderVoiceConfig(); });
-voiceSourceInput.addEventListener("change", () => { const v = voiceSourceInput.value.trim(); deviceKvSet("voiceModelSource", v && v !== MODEL_SOURCE_DEFAULT ? v : null); voiceSourceInput.value = voiceSource(); });
+$("voiceSourceButton").addEventListener("click", () => { void (async () => {
+  const raw = await openInputSheet(t("ui.voice.source"), { message: t("ui.voice.sourceHint"), defaultValue: voiceSource(), placeholder: MODEL_SOURCE_DEFAULT, okLabel: t("common.ok") });
+  if (raw == null) return;
+  const v = raw.trim(); deviceKvSet("voiceModelSource", v && v !== MODEL_SOURCE_DEFAULT ? v : null); renderVoiceConfig();   // 清空 = 回到出厂地址
+})(); });
 voicePackDownload.addEventListener("click", () => { const m = MODELS[voiceModel()]; void runPackJob((p) => asr.download(m.slug, voiceSource(), p)); });
 voicePackImport.addEventListener("click", () => { voicePackFile.value = ""; voicePackFile.click(); });
 voicePackFile.addEventListener("change", () => { const files = Array.from(voicePackFile.files ?? []); if (!files.length) return; const m = MODELS[voiceModel()]; void runPackJob((p) => asr.importFiles(m.slug, files, p)); });
@@ -2818,7 +2786,7 @@ async function changePasswordFlow(): Promise<void> {
     await encDict.rekey(old, next);   // 加密词库跟图库口令走，不管稿子换不换
     if (mode === "keep" && openName && editor.state.encrypted && !editor.state.locked) rememberFilePassword(openName, old);   // 正开着的这篇是用旧密码开的：登记，重载不用再问
     if (mode === "migrate") {
-      for (const it of drawer.items()) {
+      for (const it of docList.items()) {
         if (it.encrypted === false) continue;
         try {
           if (!(await verifyDocPassword(it.name, old))) { if (it.encrypted) kept++; continue; }   // 别的密码 / 其实不是加密件
@@ -2832,14 +2800,14 @@ async function changePasswordFlow(): Promise<void> {
   });
   if (openName && editor.state.name === openName) await editor.reload(openName);
   setStatus(mode === "migrate" ? t("cp.done", { n: String(moved), m: String(kept) }) : t("cp.doneKeep"));
-  drawer.refresh();
+ 
 }
 async function resetPasswordFlow(): Promise<void> {
   if (!(await openConfirmSheet(t("rp.title"), t("rp.msg"), { danger: true, warning: true, okLabel: t("rp.action") }))) return;
   resetVerifier();
   try { await forgetRemembered(); } catch (e) { reportError(e); }
   if (editor.state.name && editor.state.encrypted) await editor.reload(editor.state.name);
-  renderTopbar(); drawer.refresh();
+  renderTopbar();
   setStatus(t("rp.done"));
 }
 // ── 设置页：输入法（方案 per-device + 「用系统输入法」逃生开关）──
@@ -2917,13 +2885,17 @@ $("factoryResetButton").addEventListener("click", () => { void factoryReset(); }
 initDiagLogUi({ status: (text) => setStatus(text) });   // 2026-09-09 黑匣子：看/复制/分享或下载 .txt/清空（数据源 diag-log）
 function renderSettings(): void { renderAuthRow(); renderImeSection(); renderPasswordSection(); renderVoiceConfig(); }
 
-// ── 抽屉按钮 ──
-menuButton.addEventListener("click", (e) => { e.stopPropagation(); if (galleryHost.isOpen()) galleryHost.close(); else if (drawer.currentView() !== "closed") drawer.close(); else openMainMenu(); });
-$("drawerCloseButton").addEventListener("click", () => drawer.close());
-$("drawerBackButton").addEventListener("click", () => drawer.open("active"));
-$("drawerBackdrop").addEventListener("click", () => drawer.close());
+menuButton.addEventListener("click", (e) => { e.stopPropagation(); toggleMainPanel(menuButton); });
 // 「新建…」= 弹出菜单（WeebPaint 图库 ＋ 同形；user 2026-09-04「新建文件夹收到新建里面…新建菜单里面可以加新建加密文件」）
-const newDocButton = $("newDocButton");
+/** 新建文件夹（只在根；撞名、坏名字响亮）。 */
+async function newFolderFlow(): Promise<void> {
+  const raw = await openInputSheet(t("folder.newTitle"), { message: t("folder.newHint"), placeholder: t("folder.namePh"), okLabel: t("common.ok") });
+  if (raw == null) return;
+  const name = sanitizeFolderName(raw);
+  if (!name) { setStatus(t("folder.badName"), { error: true }); return; }
+  try { await newFolder(name); setStatus(t("folder.created", { name })); }
+  catch (e) { reportError(e); setStatus(t("folder.createFailed", { e: e instanceof Error ? e.message : String(e) }), { error: true }); }
+}
 function openNewMenu(anchor: HTMLElement, currentFolder: () => string, afterNew: () => void): void {
   togglePopupMenu({
     anchor, align: "left",
@@ -2936,23 +2908,18 @@ function openNewMenu(anchor: HTMLElement, currentFolder: () => string, afterNew:
       { id: "folder", label: t("ui.newFolder"), icon: "create-folder", separatorBefore: true, hidden: !!currentFolder() },   // 只一层：夹里不再建夹（ADR-0006）
     ],
     onPick: (id) => {
-      if (id === "folder") { void drawer.newFolder(); return; }
+      if (id === "folder") { void newFolderFlow(); return; }
       if (id === "project") { void newProjectFlow(); return; }
       if (id === "local") { void openLocalProjectFlow(); return; }
       void openNewDraft({ dir: currentFolder(), encrypted: id === "enc", kind: id === "md" ? "md" : "txt" }).then((ok) => { if (ok) afterNew(); });   // 加密稿取消密码 = 什么都没换，书库 / 抽屉留着
     },
   });
 }
-newDocButton.addEventListener("click", (e) => { e.stopPropagation(); openNewMenu(newDocButton, () => drawer.currentFolder(), () => drawer.close()); });
 $("galleryNewBtn").addEventListener("click", (e) => { e.stopPropagation(); openNewMenu($("galleryNewBtn"), () => galleryHost.currentFolder(), () => galleryHost.close()); });
-$("openTrashButton").addEventListener("click", () => drawer.open("trash"));
-$("settingsButton").addEventListener("click", () => openSettings());   // 设置入口在抽屉头云图标旁（user 2026-09-04「扳手还是收到 gallery 里面吧…看看 weebpaint 的布局」）
-$("emptyTrashButton").addEventListener("click", () => { void drawer.onEmptyTrash(); });
 $("reloadButton").addEventListener("click", () => { void (async () => { await flushLocalAny(); await flushCollections(); setStatus(t("st.reloading")); location.reload(); })(); });
 // app 快捷键（具名：小窗开着时也挂在小窗的 document 上，v2.3.60）
 function onAppKeydown(event: KeyboardEvent): void {
   if (event.isComposing) return;   // 系统输入法组字中的按键归输入法（v2.1.13；检索框 / sheet 里组字按 Esc 不该顺手把窗关了）
-  if (event.key === "Escape" && !event.defaultPrevented && drawer.currentView() !== "closed") { drawer.close(); return; }
   if (event.key === "Escape" && !event.defaultPrevented && galleryHost.isOpen()) { galleryHost.close(); return; }
   if ((event.ctrlKey || event.metaKey) && (event.key === "s" || event.key === "S")) { event.preventDefault(); void smartSave(); return; }
   // 对话框模式 Alt+T（打字机模式那颗键照搬，user 2026-10-24「你可以编一个」；Alt+P 留给小窗）。认物理键位：Mac 的 Option+T 出的是「†」；内置输入法不碰 Alt 组合
@@ -3024,7 +2991,7 @@ async function resumeSync(): Promise<void> {
   await pushNowAny();          // 只推 pending（编辑器 / 书各自的「不脏不推」门）
   await requireStore().files.drainOfflineQueue().catch((e) => reportError(e, "log"));
   await reconcileCollections();
-  drawer.subscribe();   // 2026-09-09 审计 #8：refresh 只重画缓存帧，回线/复查要重拉
+  docList.subscribe();   // 2026-09-09 审计 #8：refresh 只重画缓存帧，回线/复查要重拉
   setState(stateAny());
   void offerPushLocalOnly();   // 2026-09-26：开着的推完再问库还有谁没推（顺序保证开着的那篇不会被推两遍）。2026-11-03 不等人答（工单 D3 核 F-182）：这条路是闸门的「正在同步」，等人 = 条一直亮着、词库偏好也对不齐
 }
@@ -3069,7 +3036,7 @@ const idle = initIdleGate({
 });
 // ── Quest：放下手柄时系统键盘焦点会跑去别的 app（空格在 VRChat 里跳起来）——拦不住，能做的 = 焦点回来 / 页内任意处敲键时
 //   静默回到编辑器，第一击不丢（user 2026-09-04）。「键盘不在本页」提示条 + 压暗同日撤：光标失踪本身看得见，没有煤气灯疑惑。
-function modalOpen(): boolean { return gate.locked() || !!document.querySelector('[role="dialog"]:not(.hidden)') || !!currentPopupMenu() || drawer.currentView() !== "closed" || idle.isShown(); }
+function modalOpen(): boolean { return gate.locked() || !!document.querySelector('[role="dialog"]:not(.hidden)') || !!currentPopupMenu() || idle.isShown(); }
 function recoverEditorFocus(): boolean {
   const a = document.activeElement;
   if (a && a !== document.body && a !== document.documentElement) return writingFocused();
@@ -3098,11 +3065,11 @@ window.addEventListener("pageshow", (e: PageTransitionEvent) => { if (e.persiste
 window.addEventListener("online", () => {
   renderCloudButton(); renderSaveButton();
   if (gate.netBack()) return;   // 选了离线 / 闸着：闸门接手（续签 → 补 → 条收掉）
-  if (auth.isSignedIn()) { setStatus(t("st.online")); drawer.subscribe(); void resumeSync(); }
+  if (auth.isSignedIn()) { setStatus(t("st.online")); docList.subscribe(); void resumeSync(); }
   else void auth.retrySilentSignIn().then((ok) => diagNote("auth", `retrySilentSignIn on online → ${String(ok)}`)).catch((e) => reportError(e, "log"));   // 2026-09-09 审计 #3：登出态回线也试一次静默补登（store 0.12.1 有 60s 闩，不会风暴）
 });
 window.addEventListener("offline", () => { renderCloudButton(); renderSaveButton(); gate.netLost(); });
-setInterval(() => { if (document.visibilityState === "visible" && !idle.isShown()) { void refreshIfCleanAny(); if (drawer.currentView() === "active") drawer.subscribe(); } }, FOREGROUND_POLL_MS);
+setInterval(() => { if (document.visibilityState === "visible" && !idle.isShown()) { void refreshIfCleanAny(); } }, FOREGROUND_POLL_MS);
 
 // ── standalone 标记：贴边件地板（styles.css --top-floor / --bottom-floor）按它切换；display-mode 媒体查询 + iOS 的 navigator.standalone 双保险 ──
 {
@@ -3124,11 +3091,11 @@ const shell = initPwaShell({
     hiddenAt = 0;
     if (away >= 0 && homeKnown) {   // 醒来 + 有家 = 闸门那条路（§2）。离开不久不罩：写作 app 切个标签回来不吃字（和闲置锁屏同一个 2 分钟）；核不上才弹闸
       void gate.wake(away >= IDLE_OVERLAY_MS);
-      drawer.subscribe(); void reconcileCollections().then(() => drawer.refresh());
+      docList.subscribe(); void reconcileCollections();
       return;
     }
     if (!auth.isSignedIn() && cloudOnline()) void auth.retrySilentSignIn().catch((e) => reportError(e, "log"));   // 2026-09-09 审计 #3：登出态回前台也试一次静默补登（store 闩住不风暴）
-    void refreshIfCleanAny(); drawer.subscribe(); void reconcileCollections().then(() => drawer.refresh());
+    void refreshIfCleanAny(); docList.subscribe(); void reconcileCollections();
   },
   onBeforeReload: async () => { const how = await authBootSettled(); diagNote("sw", `reload requested (auth boot ${how})`); await flushLocalAny(); await flushCollections(); },
 });
@@ -3163,12 +3130,12 @@ async function boot(): Promise<void> {
     });
   }
   renderImeState();
-  drawer.subscribe();
+  docList.subscribe();
 
   // auth（后台探测，不挡首帧）
   auth.onAuthChanged((st) => {
     diagNote("auth", `changed signedIn=${String(st.signedIn)} reason=${String(st.reason ?? "?")}`);
-    renderAuthRow(); renderTopbar(); drawer.subscribe();
+    renderAuthRow(); renderTopbar(); docList.subscribe();
     if (st.signedIn) homeKnown = true; else if (st.reason === "signOut") homeKnown = false;
     gate.authChanged(st.signedIn, st.reason as string | undefined);
     renderCloudButton();
@@ -3190,8 +3157,8 @@ async function boot(): Promise<void> {
     const opened = await openAny(last);   // 失败时 openAny 已退到新稿
     if (!opened) { if (!editor.state.pendingDate) await openNewDraft(); setStatus(t("st.lastOpenFailed", { name: parseDocName(last).stem }), { error: true }); }
   } else {
-    await Promise.race([drawer.firstFrame(), new Promise((r) => setTimeout(r, 3000))]);   // 等列表首帧（最多 3s），不再死等 1.5s 后开空新稿
-    const first = drawer.items()[0]?.name ?? null;
+    await Promise.race([docList.firstFrame(), new Promise((r) => setTimeout(r, 3000))]);   // 等列表首帧（最多 3s），不再死等 1.5s 后开空新稿
+    const first = docList.items()[0]?.name ?? null;
     if (first) await openAny(first); else await openNewDraft();
   }
   booted = true;
@@ -3227,12 +3194,12 @@ function afterSignIn(): Promise<void> {
         void bootDocReady.then(async () => {
           const remote = appState.getItem<{ name?: string }>("lastActive");
           if (remote?.name && remote.name !== activeName() && !isDirtyAny() && !editor.state.pendingDate) {
-            const known = drawer.findByName(remote.name);
+            const known = docList.findByName(remote.name);
             if (known && !known.encrypted) await openAny(remote.name);   // 换稿 = open() 自带新鲜度门，不用再快进一次
           }
         }).catch((e) => reportError(e, "warning"));
       }
-      drawer.subscribe();   // 重拉（drawer.refresh 只重画缓存帧——审计 #8）
+      docList.subscribe();   // 重拉（审计 #8）
     } catch (e) { reportError(e, "warning"); }
   })().finally(() => { afterSignInInFlight = null; });
   return afterSignInInFlight;
@@ -3249,4 +3216,4 @@ window.addEventListener("unhandledrejection", (event) => {
 void boot();
 
 // 供 boot smoke / 调试台探针（非 API）
-(window as unknown as { __xhw?: unknown }).__xhw = { settingSelect: settingSelectOf, gateTune, focusWriting, encDict, rimeEncDict, encContainer: ENC_CONTAINER, exportSheet: exportSheetFlow, importDropped: importDroppedFiles, gate, cloudOnline, newProject: newProjectFlow, liftDraft: () => liftDraftToBook(), looksEncrypted: (b: Blob | Uint8Array) => appEncryption.looksEncryptedContainer(b), version: APP_VERSION, fontReady, setExportFont, exportFontPref, editorFontPref, setPartCover, partCoverOf, setExportEmbed, exportEmbedPref, editor, drawer, project, reference: refHost, toc, openAny, copyPage: copyCurrentPage, exportLongImage: renderLongImageFiles, exportPdf: renderPdfFile, exportTxt: renderTxtFile, renderPageKin, openLocalBook: openLocalHome, exportBranchFlow, store: requireStore, hasVerifier, parseDocName, choice: openChoiceSheet, confirm: openConfirmSheet, asr, models: MODELS, factoryReset, changePassword: changePasswordFlow, verifyDocPassword, forgetFilePassword, deleteFolder, snapshotFolders, ime, setImeEnabled, voiceBackspace: deleteBeforeCaret, lockNow: lockCryptoNow, isUnlocked, remember: { until: rememberedUntil, forget: forgetRemembered }, smartSave, idle, resumeSync, setPassword: setCurrentPassword, newDraft: openNewDraft, pressKey: (key: string) => input.press(key), setVoiceMode: (on: boolean) => { voiceMode = on; renderMicVisibility(); }, recoverEditorFocus, followCaret, pip: () => pip, shieldDocument, formula: { enable: (on: boolean) => mdPage?.enableFormula(on), desk: () => mdPage?.formula() ?? null } };
+(window as unknown as { __xhw?: unknown }).__xhw = { settingSelect: settingSelectOf, gateTune, focusWriting, encDict, rimeEncDict, encContainer: ENC_CONTAINER, exportSheet: exportSheetFlow, importDropped: importDroppedFiles, gate, cloudOnline, newProject: newProjectFlow, liftDraft: () => liftDraftToBook(), looksEncrypted: (b: Blob | Uint8Array) => appEncryption.looksEncryptedContainer(b), version: APP_VERSION, fontReady, setExportFont, exportFontPref, editorFontPref, setPartCover, partCoverOf, setExportEmbed, exportEmbedPref, editor, docList, project, reference: refHost, toc, openAny, copyPage: copyCurrentPage, exportLongImage: renderLongImageFiles, exportPdf: renderPdfFile, exportTxt: renderTxtFile, renderPageKin, openLocalBook: openLocalHome, exportBranchFlow, store: requireStore, hasVerifier, parseDocName, choice: openChoiceSheet, confirm: openConfirmSheet, asr, models: MODELS, factoryReset, changePassword: changePasswordFlow, verifyDocPassword, forgetFilePassword, deleteFolder, snapshotFolders, ime, setImeEnabled, voiceBackspace: deleteBeforeCaret, lockNow: lockCryptoNow, isUnlocked, remember: { until: rememberedUntil, forget: forgetRemembered }, smartSave, idle, resumeSync, setPassword: setCurrentPassword, newDraft: openNewDraft, pressKey: (key: string) => input.press(key), setVoiceMode: (on: boolean) => { voiceMode = on; renderMicVisibility(); }, recoverEditorFocus, followCaret, pip: () => pip, shieldDocument, formula: { enable: (on: boolean) => mdPage?.enableFormula(on), desk: () => mdPage?.formula() ?? null } };

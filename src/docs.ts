@@ -3,7 +3,7 @@
 // 红线全在库里 enforce（If-Match / .trash / 冲突 sheet / dirty 永不驱逐）；本层只做：文件名约定、文本编码、把库的结果式返回翻成 UI 能画的东西。
 // 类型只从 @internal/store 拿（import type）；值级 store 面一律经 app-store 的 requireStore()。
 
-import type { SyncState, FolderSnapshot, SaveResult, FreshResult, TrashOutcome, TrashItem, RawFile, WatchFolderErrorPhase } from "@internal/store";
+import type { SyncState, FolderSnapshot, SaveResult, FreshResult, RawFile, WatchFolderErrorPhase } from "@internal/store";
 import { requireStore, isCached, isDirty, setActiveFileName, makeDocPeek } from "./app-store.ts";
 import { isUnlocked, getPassword } from "./crypto-state.ts";
 import { appEncryption } from "./encryption.ts";
@@ -226,7 +226,6 @@ async function tryMoveWithCollision(name: string, target: string): Promise<Renam
   return null;
 }
 
-export function trashDoc(name: string): Promise<TrashOutcome> { return anyFile(name).trash(); }   // store 2.1.2：delete() 改叫 trash()（移进回收站）
 
 /** 事件驱动干净快进（focus/online/idle 复查）。status: fast-forwarded → 调用方整体重载；escaped/其余 → 不动。 */
 export function pullDocIfClean(name: string, opts?: PullIfCleanOpts): Promise<FreshResult> {
@@ -242,22 +241,3 @@ export async function decryptDoc(name: string): Promise<{ status: string }> { co
  *  换密码迁移 / 横幅「换成当前密码」只准走这个——以前 decryptDoc→encryptDoc 的中间态把明文 push 上 OneDrive（版本历史永久留明文；2026-09-09 加密合规审计 ①②）。 */
 export async function rekeyDoc(name: string, newPassword: string): Promise<{ status: string }> { const r = await anyFile(name).rekey({ newPassword }); invalidateEncryptedFlag(name); return r; }
 export function verifyDocPassword(name: string, pw: string): Promise<boolean> { return anyFile(name).verifyPassword(pw); }
-
-// ── 回收站（两端聚合；只元数据）──
-export interface TrashDocItem { name: string; stem: string; ts: string | null; side: TrashItem["side"]; encrypted: boolean; conflictLive: boolean; localKey: string | null; cloudRef: string | null }
-export async function listTrash(): Promise<TrashDocItem[]> {
-  const items = await requireStore().files.listTrash();
-  return items.map((it) => ({ name: it.identifier, stem: parseDocName(it.identifier).stem, ts: it.ts, side: it.side, encrypted: it.encrypted, conflictLive: it.conflictLive, localKey: it.localKey, cloudRef: it.cloudRef }))
-    .sort((a, b) => (b.ts ?? "").localeCompare(a.ts ?? "") || compareDocNamesDesc(a.name, b.name));
-}
-export async function restoreDoc(it: TrashDocItem): Promise<string> {
-  const r = await requireStore().files.restoreTrash({ trashKey: it.localKey, fromCloud: !!it.cloudRef, cloudRef: it.cloudRef, targetName: it.name, encrypted: it.encrypted });
-  return r.name ?? it.name;
-}
-export async function purgeDoc(it: TrashDocItem): Promise<void> {
-  await requireStore().files.purgeTrash({ trashKey: it.localKey, cloudRef: it.cloudRef });
-}
-export async function emptyTrash(): Promise<number> {
-  const r = await requireStore().files.emptyTrash({ scope: "both" });
-  return r.purged ?? 0;
-}

@@ -72,13 +72,13 @@ try {
   check("勾选框被改成文本框时补上", a2 === "false", String(a2));
   await page.evaluate(() => document.getElementById("lateBox").remove());
 
-  await page.evaluate(() => window.__xhw.drawer.open("active")); await page.waitForTimeout(400);
+  await page.click("#libraryButton"); await page.waitForTimeout(600);
   const a3 = await page.evaluate(() => window.__auditNoAssist());
   check(`书库开着：${a3.n} 个框全带开关`, a3.bad.length === 0, JSON.stringify(a3.bad));
-  await page.evaluate(() => window.__xhw.drawer.open("settings")); await page.waitForTimeout(300);
+  await page.click("#gallerySettingsBtn"); await page.waitForTimeout(300);
   const a4 = await page.evaluate(() => window.__auditNoAssist());
   check(`设置开着：${a4.n} 个框全带开关`, a4.bad.length === 0, JSON.stringify(a4.bad));
-  await page.evaluate(() => window.__xhw.drawer.close());
+  await page.keyboard.press("Escape"); await page.click("#galleryBack"); await page.waitForTimeout(300);
 
   // 小窗 = 另一个 document（Document PiP 在无头里开不了，用同源 iframe 的 document 代替；pip.ts 调的是同一个 shieldDocument，结构守卫核那一处接线）
   const pipDoc = await page.evaluate(async () => {

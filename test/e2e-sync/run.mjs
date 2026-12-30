@@ -854,7 +854,7 @@ scenario("闸门 ③ 续签失败：闸 + 两个钮；离线继续能写、零�
   check("条显示 1 份", true);
   // 这段时间里后台该发生的都发生一遍：切后台（会 push）/ 回前台 / 前台那些刷新
   await D.hide(); await D.wait(200); await D.show(); await D.wait(800);
-  await D.eval(() => window.__xhw.drawer.subscribe()); await D.wait(300);
+  await D.eval(() => window.__xhw.docList.subscribe()); await D.wait(300);
   v = await D.gateView();
   check("网络里零云端请求（离线继续之后）", netCalls(w) === netBefore, w.log.slice(netBefore).join(","));
   check("离线且仍没登录：回前台不再弹闸", !v.up && v.phase === "open" && /1 份/.test(v.bar ?? ""), JSON.stringify(v));
@@ -1117,7 +1117,7 @@ scenario("闸门 ⑤ 云端慢：先离线用 立刻放行", async (w) => {
   check("能写", (await D.text()).includes("能写。"));
   await D.wait(16000);   // 过一个推云防抖（15 s）：选了离线就不该推
   await D.hide(); await D.wait(200); await D.net(false); await D.show(); await D.wait(600);
-  await D.eval(() => window.__xhw.drawer.subscribe()); await D.wait(300);
+  await D.eval(() => window.__xhw.docList.subscribe()); await D.wait(300);
   await D.eval(() => { const t = document.getElementById("wordCountToggle"); t.checked = !t.checked; t.dispatchEvent(new Event("change")); });   // 改一个偏好
   await D.wait(2000);   // 过库 collection 的推云防抖（1.5 s）
   const leak = (await D.eval(() => window.__e2eCalls)).slice(before);
@@ -1448,7 +1448,7 @@ scenario("词库：用系统输入法时清空入口照样看得见；先清网�
   await A.eval(() => { document.getElementById("imeSection").open = true; }); await A.wait(150);
   const vis = await A.eval((src) => { const shown = new Function("id", src); return { builtinHidden: document.getElementById("imeBuiltinOptions").hidden, btn: shown("clearUserDictButton"), enc: shown("clearEncDictButton"), schema: shown("imeSchemaSelect"), label: document.getElementById("clearUserDictButton").textContent }; }, `const el = document.getElementById(id); const r = el.getBoundingClientRect(); return el.offsetParent !== null && r.width > 0 && r.height > 0;`);
   check("设置 → 输入法：内置输入法那一组藏着（方案选单看不见），清空的两个钮看得见", vis.builtinHidden && !vis.schema && vis.btn && vis.enc, JSON.stringify(vis));
-  await A.page.click("#drawerCloseButton"); await A.wait(200);
+  await A.page.keyboard.press("Escape"); await A.wait(200);
   check("钮上写清是哪本：明文", /明文/.test(vis.label), vis.label);
   await A.eval(() => document.getElementById("clearUserDictButton").click());
   await A.page.waitForFunction(() => !document.getElementById("sheet").classList.contains("hidden"), null, { timeout: 5000 });
@@ -2238,7 +2238,7 @@ for (const encrypted of [false, true]) scenario(`换种类（改名同一条路�
   await B.eval((e) => window.__xhw.newDraft({ encrypted: e }), encrypted); await B.wait(200);
   await B.eval(() => window.__xhw.editor.renameTo("稿子")); await B.type("另一篇同名的"); await B.wait(500); await B.pushNow(); await B.wait(400);
   check("同名的 .txt 和 .md 是两篇", (await root()).join() === [at("稿子.md"), at("稿子.txt")].sort().join(), (await root()).join());
-  await A.eval(() => window.__xhw.drawer.subscribe()); await A.wait(600);
+  await A.eval(() => window.__xhw.docList.subscribe()); await A.wait(600);
   check("改回纯文本稿：撞名加后缀", (await convert(A, "txt")) === true && /^稿子-[0-9a-f]{4}\.txt$/.test(await name(A)), await name(A));
   await A.wait(600);
   const back = await name(A);
@@ -2517,28 +2517,6 @@ scenario("换稿 ⑯ 存不上、另存也失败 → 选「丢掉没存上的字
   check("书库里还是这两篇", names.length === 2 && names.includes(a) && names.includes(b), JSON.stringify(names));
   await A.type("k"); await A.wait(700);
   check("接着写：第一篇本机 = 原文 + k", (await localText(A, a)) === ORIG_A + "k", await localText(A, a));
-  await A.close();   // 不查零报错：这一条故意让写盘抛错
-});
-
-scenario("换稿 ⑰ 抽屉里把开着的这一篇移到回收站，可它存不上、另存也失败 → 问人；选「先留着它」= 不扔、还开着、字还在", async (w) => {
-  const A = await w.device("A");
-  const { a, b } = await seedTwo(w, A);
-  if (!(await breakSaves(A, "all"))) { check("能在页面里让写盘失败（测试前提）", false, "store.file is not writable"); await A.close(); return; }
-  await A.type("qq");
-  await A.eval(() => window.__xhw.drawer.open()); await A.wait(800);
-  const clicked = await A.eval((n) => { const row = [...document.querySelectorAll("#docList .doc-row")].find((li) => li.querySelector(".doc-main")?.title === n); if (!row) return false; row.querySelector(".doc-more").click(); return true; }, b);
-  check("测试前提：抽屉里找到第二篇那一行", clicked);
-  await A.wait(200);
-  await A.eval(() => document.querySelector('.popup-menu [data-id="trash"]').click());
-  await waitSheet(A, CANNOT_KEEP);
-  await clickChoice(A, /先留着它/);
-  await A.wait(600);
-  check("还开着第二篇、编辑框能打字、字还在", (await A.eval(() => window.__xhw.editor.state.name)) === b && !(await editorReadOnly(A)) && (await A.text()) === ORIG_B + "qq", await A.text());
-  const names = await libraryNames(A);
-  check("第二篇没进回收站（书库里还在）", names.includes(b) && names.includes(a), JSON.stringify(names));
-  await A.eval(() => window.__restoreSaves());
-  await A.type("w"); await A.wait(700);
-  check("修好后：字都存进第二篇", (await localText(A, b)) === ORIG_B + "qqw", await localText(A, b));
   await A.close();   // 不查零报错：这一条故意让写盘抛错
 });
 

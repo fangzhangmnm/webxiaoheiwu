@@ -34,7 +34,7 @@ export const SOURCES = [
   { re: /^src\/editor\.ts$/, areas: ["swap", "conflict", "wake", "enc", "rename"], why: "文本稿：换稿、保存、推送、快进、改名" },
   { re: /^src\/project\//, areas: ["swap", "conflict", "enc"], why: "书：开 / 关 / 保存 / 快进 / 格式" },
   { re: /^src\/(docs|rescue|doc-model|identifiers|zip|sevenzip)\.ts$/, areas: ["swap", "conflict", "wake", "enc", "rename"], why: "稿的读写、留底、命名、容器" },
-  { re: /^src\/drawer\.ts$/, areas: ["swap", "gate"], why: "抽屉：扔稿、列表" },
+  { re: /^src\/doc-list\.ts$/, areas: ["swap", "gate"], why: "稿件清单" },
   { re: /^src\/gallery-host\.ts$/, areas: ["conflict", "gate", "swap"], why: "书库：备份箱、要处理的、进出书库" },
   { re: /^src\/(cloud-gate|cloud-gate-ui|cloud-return|idle-gate|settle-hold)\.ts$/, areas: ["gate", "wake"], why: "闸门、回来补传、闲置" },
   { re: /^src\/(crypto-state|encryption|remember-password)\.ts$/, areas: ["enc", "dict"], why: "口令、封 / 解", note: "记住密码另跑 npm run e2e:remember" },

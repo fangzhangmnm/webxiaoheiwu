@@ -82,7 +82,7 @@ for (const dpr of (process.env.DPRS ?? "2,1.75").split(",").map(Number)) {
   const night = await page.evaluate(() => ({ theme: document.documentElement.dataset.theme, bg: getComputedStyle(document.querySelector(".page")).backgroundColor }));
   check(`${tag}：夜间配色`, night.theme === "night" && night.bg === "rgb(18, 17, 16)", JSON.stringify(night));
   await page.screenshot({ path: join(SHOTS, `book-night-dpr${dpr}.png`) });
-  await page.click("#lookButton");
+  await page.click("#menuButton"); await page.click('#mainPanel [data-id="look"]');
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(SHOTS, `look-night-dpr${dpr}.png`) });
   check(`${tag}：没有页面错误`, errors.length === 0, errors.slice(0, 3).join(" | "));

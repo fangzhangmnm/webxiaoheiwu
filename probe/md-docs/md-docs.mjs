@@ -12,15 +12,15 @@ try {
   const st = () => A.eval(() => { const s = window.__xhw.editor.state; return { name: s.name, kind: window.__xhw.editor.kind(), enc: s.encrypted, title: s.pendingTitle }; });
   const top = () => A.eval(() => { const b = document.getElementById("docNameButton"); return { text: b.textContent, ext: b.querySelector(".doc-ext")?.textContent ?? null }; });
   /** 开 ☰，回 { id: 字 }；菜单留着开。 */
-  const menuOf = async () => { await A.page.click("#menuButton"); await A.wait(200); return A.eval(() => Object.fromEntries([...document.querySelectorAll(".popup-menu [data-id]")].map((b) => [b.dataset.id, b.textContent.trim()]))); };
+  const menuOf = async () => { await A.page.click("#menuButton"); await A.wait(200); return A.eval(() => Object.fromEntries([...document.querySelectorAll(".popup-menu [data-id]:not([hidden])")].map((b) => [b.dataset.id, b.textContent.trim()]))); };
   const pick = (id) => A.page.click(`.popup-menu [data-id="${id}"]`);
   const vis = (id) => A.eval((x) => { const e = document.getElementById(x); return !!e && e.getClientRects().length > 0; }, id);
   const sheetUp = () => A.page.waitForFunction(() => !document.getElementById("sheet").classList.contains("hidden"), null, { timeout: 8000 });
-  const names = () => A.eval(() => window.__xhw.drawer.items().map((i) => i.name).sort());
+  const names = () => A.eval(() => window.__xhw.docList.items().map((i) => i.name).sort());
 
   // ── 新建菜单 ──
   await A.page.click("#libraryButton"); await A.wait(500); await A.page.click("#galleryNewBtn"); await A.wait(200);
-  const menu = await A.eval(() => [...document.querySelectorAll(".popup-menu [data-id]")].map((b) => b.dataset.id + ":" + b.textContent.trim()));
+  const menu = await A.eval(() => [...document.querySelectorAll(".popup-menu [data-id]:not([hidden])")].map((b) => b.dataset.id + ":" + b.textContent.trim()));
   await shot("new-menu"); check("新建菜单里有「新建 Markdown 稿」，挨着新建稿", menu[0].startsWith("doc:") && menu[1] === "md:新建 Markdown 稿" && menu[2].startsWith("enc:"), menu.join(" | "));
   await A.page.click('.popup-menu [data-id="md"]'); await A.wait(500);
   check("开出来的是一张空的 Markdown 新稿，顶栏名字后面写着 .md", (await st()).name === null && (await st()).kind === "md" && (await top()).ext === ".md", JSON.stringify([await st(), await top()]));

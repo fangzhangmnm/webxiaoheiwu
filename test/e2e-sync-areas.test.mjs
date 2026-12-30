@@ -28,6 +28,6 @@ describe("端到端同步测试 · 分区表", () => {
     eq(areasForPath("src/cloud-gate.ts").areas.join(), "gate,wake");
     eq(areasForPath("ai-docs/x.md").areas.length, 0);
     eq(areasForPath("src/brand-new-file.ts").areas, "all");   // 没登记的源码 = 整套
-    for (const f of ["src/editor.ts", "src/project/mode.ts", "src/docs.ts", "src/rescue.ts", "src/drawer.ts", "src/gallery-host.ts", "src/cloud-gate.ts", "src/cloud-return.ts", "src/crypto-state.ts", "src/encryption.ts", "src/ime.ts", "src/enc-dict.ts", "src/sheets.ts", "src/app-store.ts"]) assert(existsSync(f), `分区表守卫点名的文件不在了：${f}（改名了就把表和这里一起改）`);
+    for (const f of ["src/editor.ts", "src/project/mode.ts", "src/docs.ts", "src/rescue.ts", "src/doc-list.ts", "src/gallery-host.ts", "src/cloud-gate.ts", "src/cloud-return.ts", "src/crypto-state.ts", "src/encryption.ts", "src/ime.ts", "src/enc-dict.ts", "src/sheets.ts", "src/app-store.ts"]) assert(existsSync(f), `分区表守卫点名的文件不在了：${f}（改名了就把表和这里一起改）`);
   });
 });

@@ -49,14 +49,14 @@ try {
     return [...document.querySelectorAll("use")].map((u) => (u.getAttribute("href") || "").slice(1)).filter((id) => !ids.has(id));
   });
   check("所有 <use> 都有 symbol", missingUse.length === 0, missingUse.join(","));
-  // v4.0.29：☰ = 菜单（导出 / 参考窗 / 小窗 / 设置）；目录是浮窗，书里才有；书库在顶栏左边，独立一屏；抽屉只剩设置。
+  // v4.0.29：☰ = 一块面板三页：稿子 / 看法 / 设置（v4.0.31）；目录是浮窗，书里才有；书库在顶栏左边，独立一屏。没有抽屉。
   check("没开书：没有目录钮、没有目录窗", await page.evaluate(() => document.getElementById("tocButton").hidden && document.getElementById("tocWindow").hidden));
   await page.click("#menuButton");
   await page.waitForTimeout(300);
   check("☰ → 菜单里有导出、参考窗、设置", await page.evaluate(() => ["export", "reference", "settings"].every((id) => document.querySelector(`.popup-menu [data-id="${id}"]`))));
   await page.keyboard.press("Escape");
-  await page.click("#lookButton"); await page.waitForTimeout(200);
-  check("看法钮 → 面板打开，配色和逐段在里面；Esc 关", await page.evaluate(() => { const p = document.getElementById("lookPanel"); return p.getClientRects().length > 0 && p.contains(document.getElementById("themePicker")) && p.contains(document.getElementById("lookAdv")); }));
+  await page.click("#menuButton"); await page.waitForTimeout(200); await page.click('#mainPanel [data-id="look"]'); await page.waitForTimeout(100);
+  check("☰ → 看法那一页打开，配色和逐段在里面；Esc 关", await page.evaluate(() => { const p = document.getElementById("lookPanel"); return p.getClientRects().length > 0 && p.contains(document.getElementById("themePicker")) && p.contains(document.getElementById("lookAdv")); }));
   await page.keyboard.press("Escape"); await page.waitForTimeout(200);
   check("看法面板关了", await page.evaluate(() => document.getElementById("lookPanel").getClientRects().length === 0));
   await page.click("#libraryButton");
@@ -66,9 +66,9 @@ try {
   check("图库空态文案（写作口吻，非包默认的「作品」）", !!emptyText && !emptyText.includes("作品"), emptyText);
   await page.click("#gallerySettingsBtn");
   await page.waitForTimeout(300);
-  check("图库设置钮 → 抽屉设置视图显示 + 登录钮", await page.evaluate(() => !document.getElementById("settingsView").hidden && !!document.querySelector("#authRow button")));
+  check("书库的扳手 → 同一块面板，只露设置页 + 登录钮", await page.evaluate(() => document.getElementById("settingsView").getClientRects().length > 0 && document.querySelector(".menu-tabs").getClientRects().length === 0 && !!document.querySelector("#authRow button")));
   check("版本显示在设置页", (await page.textContent("#settingsBuild")).includes(version));
-  await page.click("#drawerCloseButton");
+  await page.keyboard.press("Escape");
   await page.waitForTimeout(200);
   await page.click("#galleryBack");
   await page.waitForTimeout(200);
@@ -177,27 +177,23 @@ try {
   // 多文件夹（ADR-0006）：新建夹 → 夹里新稿物化在夹下 → 移回根（撞名追加后缀）→ 删空夹（离线可能拒删：必须响亮，不静默）
   const folderFlow = await page.evaluate(async () => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const { drawer, editor } = window.__xhw;
+    const { editor } = window.__xhw;
     const sheet = document.getElementById("sheet"), input = document.getElementById("sheetInput");
-    drawer.open("active"); await wait(200);
-    const p = drawer.newFolder();
+    document.getElementById("libraryButton").click(); await wait(800);
+    document.getElementById("galleryNewBtn").click(); await wait(100);
+    document.querySelector('.popup-menu [data-id="folder"]').click();
     for (let i = 0; i < 50 && (sheet.classList.contains("hidden") || input.classList.contains("hidden")); i++) await wait(100);
-    input.value = "测试夹"; document.getElementById("sheetConfirm").click(); await p; await wait(300);
-    if (drawer.currentFolder() !== "测试夹") return "did not enter new folder: " + drawer.currentFolder();
-    if (!document.getElementById("docBreadcrumb").textContent.includes("测试夹")) return "breadcrumb missing";
+    input.value = "测试夹"; document.getElementById("sheetConfirm").click(); await wait(800);
+    if (!(await window.__xhw.snapshotFolders("")).includes("测试夹")) return "folder not created";
+    document.getElementById("galleryBack").click(); await wait(500);
     await editor.newDoc({ dir: "测试夹" });
     const ed = document.getElementById("editor"); ed.focus(); ed.value = "in folder"; ed.dispatchEvent(new Event("input"));
     for (let i = 0; i < 50 && !editor.state.name; i++) await wait(200);
     if (!(editor.state.name || "").startsWith("测试夹/")) return "doc not materialized in folder: " + editor.state.name;
-    for (let i = 0; i < 30 && !document.querySelector("#docList .doc-row:not(.folder-row)"); i++) await wait(200);
-    if (!document.querySelector("#docList .doc-row:not(.folder-row)")) return "folder listing did not show the doc";
     const moved = await editor.moveTo("");
     if (!moved || moved.includes("/")) return "move to root failed: " + moved;
-    drawer.setFolder(""); await wait(500);
-    if (!document.querySelector(".folder-row")) return "root listing lost the folder row";
     let deleted = "", err = "";
     try { await window.__xhw.deleteFolder("测试夹"); deleted = "deleted"; } catch (e) { err = String(e?.message || e); }
-    drawer.close();
     return deleted || (err ? "refused-loudly" : "silent");
   });
   check("多文件夹：建夹 → 夹内新稿 → 移回根 → 删夹（离线拒删须响亮）", folderFlow === "deleted" || folderFlow === "refused-loudly", String(folderFlow));
@@ -250,14 +246,14 @@ try {
   const floors = await page.evaluate(() => {
     const px = (el, prop) => parseFloat(getComputedStyle(el)[prop]);
     // v2.1.26 一张纸模型：顶栏是贴顶的一条带子（padding-top = 地板），纸的上沿 = 滚动容器 .surface 的 padding-top（= 地板 + 32）
-    const tb = document.querySelector(".top-bar"), dr = document.getElementById("drawer"), sf = document.querySelector("main.surface"), ed = document.getElementById("editor");
-    const before = { top: px(tb, "paddingTop"), drawerPad: px(dr, "paddingTop"), pageMt: px(sf, "paddingTop") };
+    const tb = document.querySelector(".top-bar"), sf = document.querySelector("main.surface"), ed = document.getElementById("editor");
+    const before = { top: px(tb, "paddingTop"), pageMt: px(sf, "paddingTop") };
     document.documentElement.setAttribute("data-standalone", "");
-    const after = { top: px(tb, "paddingTop"), drawerPad: px(dr, "paddingTop"), pageMt: px(sf, "paddingTop") };
+    const after = { top: px(tb, "paddingTop"), pageMt: px(sf, "paddingTop") };
     document.documentElement.removeAttribute("data-standalone");
     return { before, after, ta: getComputedStyle(ed).touchAction, taMenu: getComputedStyle(document.getElementById("menuButton")).touchAction, vp: document.querySelector('meta[name="viewport"]').content };
   });
-  check("iOS 出血线：standalone 顶上没有安全区时不多垫（系统自己留了状态栏），纸面随顶栏；双击放大：编辑器/按钮 touch-action=manipulation + user-scalable=no", floors.before.top === 4 && floors.after.top === 4 && floors.after.drawerPad === 0 && floors.after.pageMt === floors.after.top + 32 && floors.ta === "manipulation" && floors.taMenu === "manipulation" && /user-scalable=no/.test(floors.vp), JSON.stringify(floors));
+  check("iOS 出血线：standalone 顶上没有安全区时不多垫（系统自己留了状态栏），纸面随顶栏；双击放大：编辑器/按钮 touch-action=manipulation + user-scalable=no", floors.before.top === 4 && floors.after.top === 4 && floors.after.pageMt === floors.after.top + 32 && floors.ta === "manipulation" && floors.taMenu === "manipulation" && /user-scalable=no/.test(floors.vp), JSON.stringify(floors));
   // smart save 钮 + 软键盘缩纸面
   const smart = await page.evaluate(async () => {
     const w = (ms) => new Promise((r) => setTimeout(r, ms)); const x = window.__xhw; const btn = document.getElementById("saveButton");
@@ -359,7 +355,7 @@ try {
   await page2.waitForFunction(() => !!window.__xhw, null, { timeout: 15000 }); await page2.evaluate(() => window.__xhw.fontReady);
   const residue = await page2.evaluate(async () => ({
     rime: (await indexedDB.databases()).map((d) => d.name).filter((n) => n === "ime" || n === "/rime"),
-    docs: window.__xhw.drawer.items().length,
+    docs: window.__xhw.docList.items().length,
   }));
   check("还原出厂后：无 RIME 库、抽屉空（store 库由 boot 重建为空）", residue.rime.length === 0 && residue.docs === 0, JSON.stringify(residue));
   await ctx2.close();
