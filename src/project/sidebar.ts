@@ -349,6 +349,6 @@ export function createEdgeSidebar(d: EdgeSidebarDeps) {
   search.addEventListener("keydown", (e) => { if (isCompositionKey(e)) return; if (e.key === "Escape") { e.stopPropagation(); clearQuery(); render(); d.focusEditor(); } });   // 组字中的 Esc 归输入法（v2.1.13）
   $("edgeDownload").addEventListener("click", () => d.onDownload?.());
   render();
-  return { render, el };
+  return { render, el, openDate };   // openDate：章节名下面那行日期也开这个面板（v4.0.27）
 }
 export type EdgeSidebar = ReturnType<typeof createEdgeSidebar>;

@@ -513,7 +513,7 @@ for (const b of [pageNext, pageNextFoot]) b.addEventListener("click", () => { if
 //   `.. 父页名` 住章节名上方（顶层页藏：顶栏已是书名；与侧栏 `..` 行同一语汇）；子节目录住正文之下，有子节就露。
 //   一张纸模型（v2.1.26，user 2026-09-30「对的，整张纸滚」）：正文框高度 = 内容高度、自己不滚，滚的是 main.surface；目录紧跟正文最后一行；
 //   以前「正文滚到底才露目录」的迟滞（v2.1.11）随内部滚动一起退役。
-const parentLink = $<HTMLButtonElement>("parentLink"), parentLinkName = $("parentLinkName");
+const parentLink = $<HTMLButtonElement>("parentLink"), parentLinkName = $("parentLinkName"), pageDateButton = $<HTMLButtonElement>("pageDate");
 const childToc = $("childToc"), childTocList = $("childTocList"), pageEl = document.querySelector<HTMLElement>(".page")!, pageBody = $("pageBody");
 let tocChildren: string[] = [];
 // 稿纸几何（行高 / 写字线 / 矮屏档）：src/ui/paper.ts。（「宽稿纸」档与 device-kv paperWidth 2026-09-30 撤了，user「加宽可以撤了」；旧值不读不删。）
@@ -747,6 +747,11 @@ function renderPageKin(): void {
   parentLinkName.textContent = parent ? listName(parent, hideDatePrefixOn()) : "";
   parentLink.title = parent ? t("kin.parentTitle", { name: nodeDisplayName(parent) }) : ""; parentLink.setAttribute("aria-label", parentLink.title);
   parentLink.classList.toggle("kin-hidden", !!parent && project.isHiddenInTree(parent));   // 上级本身不出门 → `..` 也灰（user 2026-09-30「hidden 的话正文里的链接也应该有颜色变化」）
+  // 立项日期那一行：页名开头有日期就写全；没有 = 淡的「设日期」；锁着又没有日期、或加密没解开 = 空着占位
+  const cur = nb?.current ?? null, own = cur ? pageDate(cur) : null, showDate = !!cur && (!!own || project.canEdit());
+  pageDateButton.textContent = own ? fmtPageDate(own.date) : t("edge.dateSet");
+  pageDateButton.classList.toggle("unset", !own); pageDateButton.classList.toggle("blank", !showDate);
+  pageDateButton.title = cur ? t("edge.dateTitle", { name: nodeDisplayName(cur) }) : "";
   tocChildren = nb?.children ?? [];
   childTocList.innerHTML = "";
   const s = project.session();
@@ -769,6 +774,7 @@ function renderPageKin(): void {
 }
 // 子节目录拖拽排序（v3.1.0，user 2026-12-01「帮我加一个拖拽排序子页的功能」）：鼠标按住拖、手指长按再拖；放下 = 当前页的孩子整层换序（mode.reorderChildren，锁着不动）。
 enableDragReorder({ container: childTocList, rowSelector: "li[data-drag-group]", canDrag: () => project.canEdit(), onDrop: (_g, names) => { const cur = project.current(); if (cur) project.reorderChildren(cur, names); } });
+pageDateButton.addEventListener("click", () => { const cur = project.current(); if (cur) edgeSidebar.openDate(pageDateButton, cur); });
 parentLink.addEventListener("click", () => { const p = project.neighborhood()?.parent; if (p) { project.jump(p); edgeSidebar.render(); focusWriting(); } });
 // 打字热路径（v2.3.31，user 2026-10-04「键盘反应尽量灵敏，不要被阻塞，不要卡。高实时要求」）：每次 input 都把全文塞进孪生框量两遍（正文高度 + 光标行），
 //   3 万字一次 ≈ 30 ms（CPU ×4 量的，空格上屏 21 → 80 ms、有 70 ms 的长任务）。改成：只加了字 = 行数只会多不会少 → 正文框自己的 scrollHeight 就够；

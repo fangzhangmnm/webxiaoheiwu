@@ -214,7 +214,7 @@ html:has(> body.pip-body) { overflow: hidden; height: 100%; }   /* 挡住 body �
 .pip-body::-webkit-scrollbar { display: none; }
 .pip-body .page { margin: 0; width: auto; max-width: none; min-height: 0; border: 0; border-radius: 0; box-shadow: none; padding: 8px 32px calc(var(--editor-lh) + 8px) 14px; }
 /* 点名藏，不用 .page > :not(.page-body)：稿纸量尺的探针和孪生框（paper.ts）也是 .page 的直接子元素，藏了就量不出正文高度 */
-.pip-body .parent-link, .pip-body .node-title-row, .pip-body .page-image, .pip-body .page-foot-row, .pip-body .mic-button, .pip-body .toast, .pip-body .lock-card, .pip-body .child-toc { display: none !important; }
+.pip-body .parent-link, .pip-body .page-date, .pip-body .node-title-row, .pip-body .page-image, .pip-body .page-foot-row, .pip-body .mic-button, .pip-body .toast, .pip-body .lock-card, .pip-body .child-toc { display: none !important; }
 .pip-body .candidates { top: 2px; bottom: auto; max-width: calc(100% - 8px); }   /* 候选条在小窗顶上：盖住最旧的一两行，正在写的那一行（第三行）一直露着 */
 .pip-status { position: fixed; top: 7px; right: 8px; display: flex; flex-direction: column; gap: 6px; color: var(--ink-muted); opacity: 0.45; pointer-events: none; z-index: var(--z-page); }   /* 小、淡、不压字、悬停不变样 */
 .pip-status svg { display: block; width: 14px; height: 14px; }
@@ -1658,8 +1658,14 @@ body.adv:has(.offline-bar:not(.hidden)) .toast { bottom: calc(var(--sheet-bottom
 .body { font-size: var(--editor-font); }
 /* 章节名框（v0.2.15 的 #titleInput 捞回来当节点名；user 2026-09-10）：只在工程模式显示；正文字号 ×1.25、居中、无边框 */
 /* 章节名行 = ⟨ 章节名 ⟩：上一页 / 下一页 chevron 住章节名两侧，不再占页脚（user 2026-09-10「上一页和下一页可以放在标题行，用 ⟨ ⟩ 的 svg…quest 屏幕 vertical space is scarcity」） */
-.node-title-row { display: none; flex: none; align-items: center; gap: 4px; margin: 0 0 calc(var(--editor-font) * 0.5); }
+.node-title-row { display: none; flex: none; align-items: center; gap: 4px; margin: 0; }
 body[data-project] .node-title-row { display: flex; }
+/* 章节名下面的立项日期（v4.0.27）：一直占一行，.blank = 只占位 */
+.page-date { display: none; flex: none; align-self: center; margin: 0 0 calc(var(--editor-font) * 0.25); padding: 1px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-soft); font-family: var(--font-ui); font-size: 12px; line-height: 1.4; font-variant-numeric: tabular-nums; cursor: pointer; }
+body[data-project] .page-date { display: block; }
+.page-date.unset { opacity: 0.45; }
+.page-date.blank { visibility: hidden; }
+.page-date:hover, .page-date:focus-visible { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); outline: none; }
 /* 章节名框 = 单行起步的 textarea，随内容长高（user 2026-09-30「不过对于标题栏怎么办。也自动加行？」）：Enter 仍 = 提交（text-field 拦下），不出现换行 */
 .node-title { flex: 1 1 auto; min-width: 0; width: auto; box-sizing: border-box; border: 0; background: transparent; outline: none; text-align: center; line-height: 1.4; resize: none; overflow: hidden; display: block; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-editor); font-size: calc(var(--editor-font) * 1.25); font-weight: 600; color: var(--ink); padding: 0; margin: 0; caret-color: var(--accent); }
 .node-title::placeholder { color: var(--ink-muted); font-weight: 400; opacity: 0.7; }
@@ -2245,7 +2251,7 @@ body[data-mode="gallery"] wp-reference-window { display: none !important; }
 .adv-box, .adv-nav, .adv-stage, .adv-corner { display: none; }
 body.adv .surface { overflow: hidden; }   /* 纸藏着：滚轮别把看不见的纸滚走 */
 body.adv .page { border-color: transparent; background: transparent; box-shadow: none; }
-body.adv .parent-link, body.adv .node-title-row, body.adv .page-body, body.adv .page-image, body.adv .page-foot-row { visibility: hidden; }
+body.adv .parent-link, body.adv .page-date, body.adv .node-title-row, body.adv .page-body, body.adv .page-image, body.adv .page-foot-row { visibility: hidden; }
 body.adv .adv-box.beat-start { border-top-color: var(--accent); box-shadow: inset 0 1px 0 var(--accent), 0 16px 40px rgba(58, 40, 24, 0.12); }   /* 新的一拍（前面隔着空行）：上边线变成一条强调色的线，不写字（v3.0.7，user「新拍的话有一个一条线之类的标记？不用说文字」） */
 body.adv .adv-box {
   display: flex; position: fixed; z-index: var(--z-page); box-sizing: border-box;

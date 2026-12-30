@@ -252,6 +252,8 @@
           <button type="button" class="page-nav-btn page-hidden-badge" id="pageHiddenBadge" aria-label="隐藏" data-i18n-aria="edge.hiddenTip" hidden><svg class="ico" aria-hidden="true"><use href="#visibility-hide"/></svg></button>
           <button type="button" class="page-nav-btn" id="pageNext" aria-label="下一页" data-i18n-aria="edge.next" hidden><svg class="ico" aria-hidden="true"><use href="#chevron-right"/></svg></button>
         </div>
+        <!-- 立项日期（v4.0.27，user 2026-12-29「wxhw 页面上应该能看到日期」）：章节名下面一行小字，点 = 日期面板（和侧栏同一个）。位置一直占着，换页时正文不上下跳 -->
+        <button type="button" class="page-date" id="pageDate"></button>
         <label class="sr-only" for="editor" data-i18n="ui.editorAria">小说编辑区</label>
         <!-- 正文 + 子节目录的容器。一张纸模型（v2.1.26，user 2026-09-30「整张纸滚」）：textarea 有多少字就多高、自己不滚，滚的是整张纸（main.surface）；
              目录紧跟正文最后一行（user 2026-09-26「取决于父节点输入了多少行…相当于嵌入了」）；写字线画在本容器上（字和线同一层，滚动时不再相对抖）；点正文下方空白照样能写 -->
@@ -819,6 +821,6 @@
     <wp-reference-window id="referenceWindow" no-cloud></wp-reference-window>
     <input type="file" id="referenceFileInput" accept="image/*,text/plain,.txt,.md" multiple hidden />
 
-    <script type="module" src="./dist/xiaoheiwu-cd020f0606ea.mjs"></script>
+    <script type="module" src="./dist/xiaoheiwu-700055410cf7.mjs"></script>
   </body>
 </html>
