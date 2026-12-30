@@ -11,7 +11,7 @@ const TOUCH = { hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
 async function start(tag, text, { kind = "md", width = 744, height = 1133, face = null } = {}) {
   const D = await w.device(tag, { ime: true, width, height, context: TOUCH }); await D.boot(server.url);
   await D.page.waitForFunction(() => window.__xhw.ime.initialized && !window.__xhw.ime.initializeError, null, { timeout: 30000 });
-  if (face) await D.eval((x) => { const s = document.getElementById("keyboardFaceSelect"); s.value = x; s.dispatchEvent(new Event("change", { bubbles: true })); }, face);
+  if (face) await D.eval((x) => { window.__xhw.settingSelect("keyboardFaceSelect").pick(x); }, face);
   await D.eval((k) => window.__xhw.newDraft({ kind: k }), kind); if (kind === "md") await D.page.waitForFunction(() => document.body.classList.contains("md-editing"), null, { timeout: 8000 });
   await D.wait(200); await fill(D, text); return D;
 }

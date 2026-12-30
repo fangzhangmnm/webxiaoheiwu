@@ -153,7 +153,7 @@ try {
   await A.eval(() => { const n = document.getElementById("rowAlignToggle"); if (!n.checked) n.click(); document.querySelector('#readingModePicker input[value="20"]').click(); });
 
   // ── 上下对行、稿纸的样子 ──
-  const set = async (id, value) => { await A.eval(([i, v]) => { const n = document.getElementById(i); if (n.matches("select")) { n.value = v; n.dispatchEvent(new Event("change", { bubbles: true })); } else if (n.matches("input")) { if (n.checked !== v) n.click(); } else n.querySelector(`input[value="${v}"]`).click(); }, [id, value]); await A.wait(250); await drawn(A); };
+  const set = async (id, value) => { await A.eval(([i, v]) => { const n = document.getElementById(i); if (n.matches(".setting-select")) window.__xhw.settingSelect(i).pick(v); else if (n.matches("input")) { if (n.checked !== v) n.click(); } else n.querySelector(`input[value="${v}"]`).click(); }, [id, value]); await A.wait(250); await drawn(A); };
   /** 每个块（行、公式块、表格、图）离格子差多少；每段字的基线离稿纸的基线差多少（同一款字体，上沿到基线的比例一样）。 */
   const grid = () => page(A, () => {
     const cs = getComputedStyle(document.querySelector(".page")), [lh, base] = ["--editor-lh", "--base-y"].map((k) => parseFloat(cs.getPropertyValue(k)));

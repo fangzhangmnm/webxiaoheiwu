@@ -180,6 +180,10 @@ export declare const S: {
         readonly zh: "请稍候";
         readonly en: "Please wait";
     };
+    readonly "ui.rowNote": {
+        readonly zh: "说明";
+        readonly en: "What this does";
+    };
     readonly "ui.updateText": {
         readonly zh: "有新版本";
         readonly en: "New version available";

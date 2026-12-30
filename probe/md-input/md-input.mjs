@@ -125,7 +125,7 @@ try {
   if (part("标")) for (const [tag, userAgent] of [["别处", null], ["安卓", ANDROID]]) {
     const A = await start("quotes-" + tag, { ime: false, ...(userAgent ? { context: { userAgent } } : {}) }), cdp = await A.ctx.newCDPSession(A.page); let s;
     const send = async (text) => { await cdp.send("Input.insertText", { text }); await A.wait(250); }, compose = async (text) => { await cdp.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length }); await A.wait(40); };
-    const set = (id, v) => A.eval(([i, x]) => { const e = document.getElementById(i); if (typeof x === "boolean") e.checked = x; else e.value = x; e.dispatchEvent(new Event("change", { bubbles: true })); }, [id, v]);
+    const set = (id, v) => A.eval(([i, x]) => { const sel = window.__xhw.settingSelect(i); if (sel) { sel.pick(x); return; } const e = document.getElementById(i); if (typeof x === "boolean") e.checked = x; else e.value = x; e.dispatchEvent(new Event("change", { bubbles: true })); }, [id, v]);
     await set("quoteStyleSelect", "corner"); await A.eval(() => window.__xhw.focusWriting());
     await send("“"); await send("字"); await send("”"); s = await look(A); check(`${tag}：直接送来的引号换成设置里的`, s.value === "「字」" && s.sel[0] === 3 && same(s), J(s));
     await compose("ta shuo"); await compose("他说“好”"); await send("他说“好”"); s = await look(A); check(`${tag}：组字上屏带的引号也换`, s.value === "「字」他说「好」" && s.sel[0] === s.value.length && same(s), J(s));

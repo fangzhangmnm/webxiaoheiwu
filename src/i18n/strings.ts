@@ -56,6 +56,7 @@ export const S = {
   "voice.blockedReadOnly": { zh: "这篇是只读，先关掉只读再口述", en: "This draft is read-only — turn that off to dictate" },
   "ui.busy":             { zh: "处理中…", en: "Working…" },
   "ui.busyHint":         { zh: "请稍候", en: "Please wait" },
+  "ui.rowNote":          { zh: "说明", en: "What this does" },   // 设置每行名字后面的「?」
   "ui.updateText":       { zh: "有新版本", en: "New version available" },
   "ui.updateReload":     { zh: "刷新", en: "Reload" },
   "ui.updateDismiss":    { zh: "忽略", en: "Dismiss" },

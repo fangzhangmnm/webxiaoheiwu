@@ -92,6 +92,18 @@ try {
   await P.click("#lookAdv"); await A.wait(400); check("看法：逐段进得去，目录还在", (await A.eval(() => document.body.classList.contains("adv"))) && (await shown())); await shot("adv");
   await P.click("#lookButton"); await A.wait(200); check("钮显示开着", (await P.getAttribute("#lookAdv", "aria-pressed")) === "true"); await P.click("#lookAdv"); await A.wait(300);
 
+  // ── 设置的行：下拉、「?」 ──
+  await P.click("#lookButton"); await A.wait(200); await P.click("#fontScaleSelect"); await A.wait(200); await shot("select");
+  check("下拉里现在选着的那一项有底色", await A.eval(() => getComputedStyle(document.querySelector('.popup-menu [data-id="1"]')).backgroundColor !== getComputedStyle(document.querySelector('.popup-menu [data-id="0.85"]')).backgroundColor));
+  await P.click('.popup-menu [data-id="1.15"]'); await A.wait(300);
+  check("看法里的下拉：选了就变，面板还开着", (await P.locator("#lookPanel").isVisible()) && (await P.textContent("#fontScaleSelect")).trim() === "大" && (await A.eval(() => document.documentElement.style.getPropertyValue("--font-scale"))) === "1.15");
+  await P.click("#readingModeSection .wbe-row:has(#readingModeHint) .wbe-row-mark"); await A.wait(100); const note = await P.locator("#readingModeHint").isVisible(); await P.click("#readingModeSection .wbe-row:has(#readingModeHint) .wbe-row-mark"); await A.wait(100);
+  check("「?」点开说明，再点收", note && !(await P.locator("#readingModeHint").isVisible()));
+  await P.click("#fontScaleSelect"); await A.wait(150); await P.click('.popup-menu [data-id="1"]'); await P.keyboard.press("Escape"); await A.wait(200);
+  await P.click("#menuButton"); await A.wait(150); await P.click('.popup-menu [data-id="settings"]'); await A.wait(400); await A.eval(() => { for (const d of document.querySelectorAll("#settingsView > details")) d.open = d.id === "imeSection"; document.getElementById("imeBuiltinOptions").hidden = false; }); await A.wait(150);
+  await P.click("#imeSchemaSelect"); await A.wait(200); await shot("settings"); check("设置抽屉里的下拉盖在抽屉上面", await P.locator('.popup-menu [data-id="wubi86"]').isVisible());
+  await P.keyboard.press("Escape"); await A.wait(100); await A.eval(() => { for (const d of document.querySelectorAll("#settingsView > details")) d.open = d.id === "voiceConfigSection"; }); await A.wait(150); await shot("settings-voice"); await P.click("#drawerCloseButton"); await A.wait(300);
+
   // ── 重开：位置和开着都记得 ──
   await A.boot(server.url); await openBook(); await A.wait(300); const b4 = await box();
   check("重开这本：窗开在原来的地方", (await shown()) && Math.abs(b4.x - b3.x) < 2 && Math.abs(b4.w - b3.w) < 2, JSON.stringify([b3, b4]));

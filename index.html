@@ -259,7 +259,8 @@
         </div>
         <div class="settings-section" id="readingModeSection">
           <!-- 配色（v3.1.7，user 2026-12-07「昼夜在哪里」）：跟设备走（device-kv theme） -->
-          <div class="settings-sublabel" data-i18n="ui.theme">配色</div>
+          <div class="wbe-row">
+            <div class="wbe-row-head"><span class="wbe-row-label"><span data-i18n="ui.theme">配色</span></span></div>
           <div class="reading-mode-picker" id="themePicker" role="radiogroup" aria-label="配色" data-i18n-aria="ui.theme">
             <label class="reading-mode-option is-selected" data-theme="day">
               <input type="radio" name="theme" value="day" checked />
@@ -274,7 +275,10 @@
               <span data-i18n="ui.theme.auto">跟系统</span>
             </label>
           </div>
-          <div class="settings-sublabel" data-i18n="ui.reading.charsLabel">行宽</div>
+          </div>
+          <div class="wbe-row">
+            <div class="wbe-row-head"><span class="wbe-row-label"><span data-i18n="ui.reading.charsLabel">行宽</span><button type="button" class="wbe-row-mark" data-note="0" aria-expanded="false" aria-label="说明" data-i18n-aria="ui.rowNote" data-i18n-title="ui.rowNote">?</button></span></div>
+            <div class="wbe-row-note" data-note="0" hidden id="readingModeHint" data-i18n="ui.reading.hint">只管一行最多放几个字，行距跟着走；字多大只看「字号」，两者互不相干。屏幕放不下时一行少排几个字，不缩字。14 = 诗 / 小故事 / 自律篇幅，20 = 高考作文格，28 = 纸书。</div>
           <div class="reading-mode-picker" id="readingModePicker" role="radiogroup">
             <label class="reading-mode-option" data-chars="14">
               <input type="radio" name="charsPerLine" value="14" />
@@ -289,8 +293,10 @@
               <span data-i18n="ui.reading.chars28">每行 28 字</span>
             </label>
           </div>
-          <p class="reading-mode-hint" id="readingModeHint" data-i18n="ui.reading.hint">只管一行最多放几个字，行距跟着走；字多大只看「字号」，两者互不相干。屏幕放不下时一行少排几个字，不缩字。14 = 诗 / 小故事 / 自律篇幅，20 = 高考作文格，28 = 纸书。</p>
-          <div class="settings-sublabel" data-i18n="ui.reading.font">字体</div>
+          </div>
+          <div class="wbe-row">
+            <div class="wbe-row-head"><span class="wbe-row-label"><span data-i18n="ui.reading.font">字体</span><button type="button" class="wbe-row-mark" data-note="0" aria-expanded="false" aria-label="说明" data-i18n-aria="ui.rowNote" data-i18n-title="ui.rowNote">?</button></span></div>
+            <div class="wbe-row-note" data-note="0" hidden data-i18n="ui.reading.fontHint">字体也跟书走；导出默认用同一款（导出面板里可以另选）。拼音 12 MB、像素 0.1 MB，选了才取。像素字体是 TinyChinese 内测版，还没画完，缺的字显示成方框。1602 = 一格一个字的字符屏（西文 5 宽）；12864 = 整面点阵屏（西文 3 宽，占半个汉字多一点）。</div>
           <div class="reading-mode-picker" id="editorFontPicker" role="radiogroup" aria-label="字体" data-i18n-aria="ui.reading.font">
             <label class="reading-mode-option is-selected" data-font="sans">
               <input type="radio" name="editorFont" value="sans" checked />
@@ -309,25 +315,18 @@
               <span data-i18n="ui.reading.fontPixel3w">像素 12864</span>
             </label>
           </div>
-          <p class="reading-mode-hint" data-i18n="ui.reading.fontHint">字体也跟书走；导出默认用同一款（导出面板里可以另选）。拼音 12 MB、像素 0.1 MB，选了才取。像素字体是 TinyChinese 内测版，还没画完，缺的字显示成方框。1602 = 一格一个字的字符屏（西文 5 宽）；12864 = 整面点阵屏（西文 3 宽，占半个汉字多一点）。</p>
+          </div>
           <!-- 液晶屏（v3.1.6，user 2026-12-07）：只在像素字体时露；跟人走（synced prefs lcdScreen，缺 = 开） -->
-          <label class="voice-config-toggle" id="lcdScreenRow" hidden>
-            <input type="checkbox" id="lcdScreenToggle" checked />
-            <span data-i18n="ui.reading.lcd">像素字体用液晶屏显示</span>
-          </label>
-          <label class="voice-config-field">
-            <span class="voice-config-label" data-i18n="ui.reading.fontScale">字号（本机）</span>
-            <select id="fontScaleSelect" class="voice-config-select">
-              <option value="0.85" data-i18n="ui.reading.fontScale.s">小</option>
-              <option value="1" data-i18n="ui.reading.fontScale.m">标准</option>
-              <option value="1.15" data-i18n="ui.reading.fontScale.l">大</option>
-              <option value="1.3" data-i18n="ui.reading.fontScale.xl">特大</option>
-              <option value="1.5" data-i18n="ui.reading.fontScale.xxl">超大</option>
-            </select>
-          </label>
+          <div class="wbe-row" id="lcdScreenRow" hidden>
+            <div class="wbe-row-head"><span class="wbe-row-label"><label for="lcdScreenToggle" data-i18n="ui.reading.lcd">像素字体用液晶屏显示</label></span><span class="wbe-row-ctl"><input type="checkbox" id="lcdScreenToggle" checked /></span></div>
+          </div>
+          <div class="wbe-row">
+            <div class="wbe-row-head"><span class="wbe-row-label"><span data-i18n="ui.reading.fontScale">字号（本机）</span></span><span class="wbe-row-ctl"><button type="button" class="setting-select" id="fontScaleSelect"></button></span></div>
+          </div>
           <!-- 稿纸的样子 + 上下对行（v4.0.5，user 2026-12-24「稿纸风格独立画不理内容」「应该是用户可选项，和scratchpad一样」）：两项互不牵连，都跟人走（synced prefs paperStyle / rowAlign，缺 = 横线 / 开） -->
           <div class="settings-group" id="paperGroup">
-            <div class="settings-sublabel" data-i18n="ui.reading.paper">稿纸</div>
+          <div class="wbe-row">
+            <div class="wbe-row-head"><span class="wbe-row-label"><span data-i18n="ui.reading.paper">稿纸</span></span></div>
             <div class="reading-mode-picker" id="paperPicker" role="radiogroup" aria-label="稿纸" data-i18n-aria="ui.reading.paper">
               <label class="reading-mode-option" data-paper="none">
                 <input type="radio" name="paperStyle" value="none" />
@@ -347,29 +346,30 @@
               </label>
             </div>
           </div>
-          <div class="settings-group" id="rowAlignRow">
-            <label class="voice-config-toggle">
-              <input type="checkbox" id="rowAlignToggle" checked />
-              <span data-i18n="ui.reading.rowAlign">排好版的 Markdown 上下对行</span>
-            </label>
-            <p class="reading-mode-hint" data-i18n="ui.reading.rowAlignHint">Markdown 页排好版的时候（所见即所得），标题、公式、表格、图都占整数行，字始终落在稿纸的线上。关掉 = 各按自己的高度排，更紧一点，画着线时线会从字中间过去。跟账号走。</p>
           </div>
-          <label class="voice-config-toggle">
-            <input type="checkbox" id="wordCountToggle" checked />
-            <span data-i18n="ui.reading.wordCount">字数统计</span>
-          </label>
+          <div class="settings-group" id="rowAlignRow">
+          <div class="wbe-row">
+            <div class="wbe-row-head"><span class="wbe-row-label"><label for="rowAlignToggle" data-i18n="ui.reading.rowAlign">排好版的 Markdown 上下对行</label><button type="button" class="wbe-row-mark" data-note="0" aria-expanded="false" aria-label="说明" data-i18n-aria="ui.rowNote" data-i18n-title="ui.rowNote">?</button></span><span class="wbe-row-ctl"><input type="checkbox" id="rowAlignToggle" checked /></span></div>
+            <div class="wbe-row-note" data-note="0" hidden data-i18n="ui.reading.rowAlignHint">Markdown 页排好版的时候（所见即所得），标题、公式、表格、图都占整数行，字始终落在稿纸的线上。关掉 = 各按自己的高度排，更紧一点，画着线时线会从字中间过去。跟账号走。</div>
+          </div>
+          </div>
+          <div class="wbe-row">
+            <div class="wbe-row-head"><span class="wbe-row-label"><label for="wordCountToggle" data-i18n="ui.reading.wordCount">字数统计</label></span><span class="wbe-row-ctl"><input type="checkbox" id="wordCountToggle" checked /></span></div>
+          </div>
           <!-- 收起页名开头的日期（v3.1.1，user 2026-12-01）：只管目录窗 / 子节目录的显示；跟人走（synced prefs hideDatePrefix，缺 = 开） -->
-          <label class="voice-config-toggle">
-            <input type="checkbox" id="hideDatePrefixToggle" checked />
-            <span data-i18n="ui.reading.hideDate">目录里收起页名开头的日期</span>
-          </label>
-          <p class="reading-mode-hint" data-i18n="ui.reading.hideDateHint">页名「20260102 夏祭」在目录和子节里显示成「夏祭」，日期在右边那一格。只是显示，页名和文件不变。跟账号走。</p>
+          <div class="wbe-row">
+            <div class="wbe-row-head"><span class="wbe-row-label"><label for="hideDatePrefixToggle" data-i18n="ui.reading.hideDate">目录里收起页名开头的日期</label><button type="button" class="wbe-row-mark" data-note="0" aria-expanded="false" aria-label="说明" data-i18n-aria="ui.rowNote" data-i18n-title="ui.rowNote">?</button></span><span class="wbe-row-ctl"><input type="checkbox" id="hideDatePrefixToggle" checked /></span></div>
+            <div class="wbe-row-note" data-note="0" hidden data-i18n="ui.reading.hideDateHint">页名「20260102 夏祭」在目录和子节里显示成「夏祭」，日期在右边那一格。只是显示，页名和文件不变。跟账号走。</div>
+          </div>
         </div>
 
         <!-- 逐段（v3.0.5 起单独一节：框几行高 / 怎么分段 / 说话人识别） -->
         <details class="settings-section" id="advSection">
           <summary class="settings-section-title" data-i18n="ui.sec.adv">逐段</summary>
           <!-- 对话框行数（v3.0.0，user 2026-10-25「行数可以配置。和宽度一样」）：同行宽——书开着 = 这本书 editor-state advLines；没书 / 没定过 = 账号默认（synced prefs advLines，缺 = 3） -->
+          <div class="wbe-row">
+            <div class="wbe-row-head"><span class="wbe-row-label"><span data-i18n="ui.reading.advLines">逐段的框几行高</span><button type="button" class="wbe-row-mark" data-note="0" aria-expanded="false" aria-label="说明" data-i18n-aria="ui.rowNote" data-i18n-title="ui.rowNote">?</button></span></div>
+            <div class="wbe-row-note" data-note="0" hidden id="advLinesHint" data-i18n="ui.reading.advLinesHint">逐段（「看法」里的「逐段」，Alt+T）一次只露一段；框有几行高，写长了在框里滚。和行宽一样跟书走。</div>
           <div class="reading-mode-picker" id="advLinesPicker" role="radiogroup" aria-label="逐段的框几行高" data-i18n-aria="ui.reading.advLines">
             <label class="reading-mode-option" data-adv-lines="2">
               <input type="radio" name="advLines" value="2" />
@@ -388,8 +388,11 @@
               <span data-i18n="ui.reading.advLines5">5 行</span>
             </label>
           </div>
-          <p class="reading-mode-hint" id="advLinesHint" data-i18n="ui.reading.advLinesHint">逐段（「看法」里的「逐段」，Alt+T）一次只露一段；框有几行高，写长了在框里滚。和行宽一样跟书走。</p>
+          </div>
           <!-- 逐段怎么分段（v3.0.3，user 2026-10-26「逐段能不能开启单回车算一段模式？我发现我还是习惯单回车」「然后默认单回车」）：跟人走（synced prefs advSplit，缺 = line） -->
+          <div class="wbe-row">
+            <div class="wbe-row-head"><span class="wbe-row-label"><span data-i18n="ui.reading.advSplit">逐段怎么分段</span><button type="button" class="wbe-row-mark" data-note="0" aria-expanded="false" aria-label="说明" data-i18n-aria="ui.rowNote" data-i18n-title="ui.rowNote">?</button></span></div>
+            <div class="wbe-row-note" data-note="0" hidden data-i18n="ui.reading.advSplitHint">一个换行就分段（默认）：回车 = 下一段；整页里的空行在逐段里跳过，连按两下回车 = 加一个空行。空一行才分段：回车 = 段内换行，连按两下回车 = 下一段。跟账号走。</div>
           <div class="reading-mode-picker" id="advSplitPicker" role="radiogroup" aria-label="逐段怎么分段" data-i18n-aria="ui.reading.advSplit">
             <label class="reading-mode-option is-selected" data-adv-split="line">
               <input type="radio" name="advSplit" value="line" checked />
@@ -400,16 +403,14 @@
               <span data-i18n="ui.reading.advSplitBlank">空一行才分段</span>
             </label>
           </div>
-          <p class="reading-mode-hint" data-i18n="ui.reading.advSplitHint">一个换行就分段（默认）：回车 = 下一段；整页里的空行在逐段里跳过，连按两下回车 = 加一个空行。空一行才分段：回车 = 段内换行，连按两下回车 = 下一段。跟账号走。</p>
-          <label class="voice-config-toggle">
-            <input type="checkbox" id="advContextToggle" checked />
-            <span data-i18n="ui.adv.context">框上方淡淡显示前文</span>
-          </label>
+          </div>
+          <div class="wbe-row">
+            <div class="wbe-row-head"><span class="wbe-row-label"><label for="advContextToggle" data-i18n="ui.adv.context">框上方淡淡显示前文</label></span><span class="wbe-row-ctl"><input type="checkbox" id="advContextToggle" checked /></span></div>
+          </div>
           <!-- 说话人识别 → 名字牌（v3.0.5，user 2026-10-26「可展开的选项里面是可以勾选不同的说话人识别规则。然后还有一个整体的开关。默认关」）：跟人走（synced prefs advSpeaker / advSpeakerRules） -->
-          <label class="voice-config-toggle">
-            <input type="checkbox" id="advSpeakerToggle" />
-            <span data-i18n="ui.adv.speaker">认出说话人和动作：名字显示在框的左上角（像 galgame 的名字栏），整行动作的字变灰</span>
-          </label>
+          <div class="wbe-row">
+            <div class="wbe-row-head"><span class="wbe-row-label"><label for="advSpeakerToggle" data-i18n="ui.adv.speaker">认出说话人和动作：名字显示在框的左上角（像 galgame 的名字栏），整行动作的字变灰</label></span><span class="wbe-row-ctl"><input type="checkbox" id="advSpeakerToggle" /></span></div>
+          </div>
           <details class="settings-subdetails">
             <summary data-i18n="ui.adv.speakerRules">识别规则</summary>
             <div id="advSpeakerRules">
@@ -554,14 +555,6 @@
 
     <button id="offlineBar" class="offline-bar hidden" type="button" data-state="hidden" aria-live="polite"><svg class="ico" aria-hidden="true"><use href="#cloud-unavailable"/></svg><span class="offline-bar-text"></span></button>
 
-    <div id="updateToast" class="update-toast hidden" role="status" aria-live="polite">
-      <span class="update-text" data-i18n="ui.updateText">有新版本</span>
-      <button class="update-reload" id="updateReloadButton" type="button" data-i18n="ui.updateReload">刷新</button>
-      <button class="update-dismiss" id="updateDismissButton" type="button" aria-label="忽略" data-i18n-aria="ui.updateDismiss">
-        <svg class="ico" aria-hidden="true"><use href="#x"/></svg>
-      </button>
-    </div>
-
     <!-- 通用 sheet（确认 / 输入 / 多选）——沿用 v1 密码框的视觉（crypto-modal 系） -->
     <!-- 内置输入法候选条：住 body 层（不在 .page 的堆叠上下文里），fixed 贴底跟着 --kb-offset，z = --z-ime（高于 sheet 500）——名字 sheet / 目录检索框里打字候选也在最上（user 2026-09-10「输入法的 z order 不对」） -->
     <div id="candidateBar" class="candidates hidden" aria-live="polite"></div>
@@ -630,7 +623,9 @@
 
         <details class="settings-section">
           <summary class="settings-section-title" data-i18n="ui.sec.language">界面语言</summary>
-          <select id="langSelect" class="voice-config-select"></select>
+          <div class="wbe-row">
+            <div class="wbe-row-head"><span class="wbe-row-label"><span data-i18n="ui.sec.language">界面语言</span></span><span class="wbe-row-ctl"><button type="button" class="setting-select" id="langSelect"></button></span></div>
+          </div>
         </details>
 
         <details class="settings-section" id="imeSection">
@@ -638,21 +633,12 @@
           <!-- 内置输入法才有用的（v2.3.58：用系统输入法时整组藏起来）-->
           <div id="imeBuiltinOptions">
             <p class="reading-mode-hint" data-i18n="ui.ime.hint">内置输入法在本机运行（RIME），你敲的每个字不经过任何系统或云端输入法；会自动学习词汇并跨设备同步。</p>
-            <label class="voice-config-field">
-              <span class="voice-config-label" data-i18n="ui.ime.schema">输入方案</span>
-              <select id="imeSchemaSelect" class="voice-config-select">
-                <option value="luna_pinyin" data-i18n="ime.schema.luna">全拼</option>
-                <option value="luna_pinyin_fluency" data-i18n="ime.schema.fluency">全拼 · 语句流（整句连打）</option>
-                <option value="double_pinyin_mspy" data-i18n="ime.schema.mspy">微软双拼</option>
-                <option value="double_pinyin" data-i18n="ime.schema.ziranma">自然码双拼</option>
-                <option value="double_pinyin_flypy" data-i18n="ime.schema.flypy">小鹤双拼</option>
-                <option value="double_pinyin_abc" data-i18n="ime.schema.abc">智能 ABC 双拼</option>
-                <option value="double_pinyin_pyjj" data-i18n="ime.schema.pyjj">拼音加加双拼</option>
-                <option value="wubi86" data-i18n="ime.schema.wubi">五笔 86</option>
-              </select>
-            </label>
-            <div class="voice-config-field" id="imeFuzzyField">
-              <span class="voice-config-label" data-i18n="ui.ime.fuzzy">模糊音</span>
+            <div class="wbe-row">
+              <div class="wbe-row-head"><span class="wbe-row-label"><span data-i18n="ui.ime.schema">输入方案</span></span><span class="wbe-row-ctl"><button type="button" class="setting-select" id="imeSchemaSelect"></button></span></div>
+            </div>
+            <div class="wbe-row" id="imeFuzzyField">
+              <div class="wbe-row-head"><span class="wbe-row-label"><span data-i18n="ui.ime.fuzzy">模糊音</span><button type="button" class="wbe-row-mark" data-note="0" aria-expanded="false" aria-label="说明" data-i18n-aria="ui.rowNote" data-i18n-title="ui.rowNote">?</button></span></div>
+              <div class="wbe-row-note" data-note="0" hidden data-i18n="ui.ime.fuzzyHint">勾上的每一对互通：打其中一个也出另一个的字（zi 也出「知」）。默认全关；跟账号走，换设备也一样。只对全拼 / 双拼生效，五笔不受影响。</div>
               <div class="ime-fuzzy-grid">
                 <label class="voice-config-toggle"><input type="checkbox" data-fuzzy="zh-z" /><span>zh, z</span></label>
                 <label class="voice-config-toggle"><input type="checkbox" data-fuzzy="ch-c" /><span>ch, c</span></label>
@@ -665,66 +651,46 @@
                 <label class="voice-config-toggle"><input type="checkbox" data-fuzzy="f-h" /><span>f, h</span></label>
                 <label class="voice-config-toggle"><input type="checkbox" data-fuzzy="wang-huang" /><span>wang, huang</span></label>
               </div>
-              <p class="reading-mode-hint" data-i18n="ui.ime.fuzzyHint">勾上的每一对互通：打其中一个也出另一个的字（zi 也出「知」）。默认全关；跟账号走，换设备也一样。只对全拼 / 双拼生效，五笔不受影响。</p>
             </div>
-            <label class="voice-config-field">
-              <span class="voice-config-label" data-i18n="ui.ime.script">字形</span>
-              <select id="imeScriptSelect" class="voice-config-select">
-                <option value="simp" data-i18n="ui.ime.script.simp">简体（默认）</option>
-                <option value="trad" data-i18n="ui.ime.script.trad">繁體</option>
-              </select>
-            </label>
-            <div class="voice-config-field">
-              <label class="voice-config-label" for="keyboardFaceSelect" data-i18n="ui.ime.face">内置键盘（本机）</label>
-              <select id="keyboardFaceSelect" class="voice-config-select">
-                <option value="new" data-i18n="ui.ime.face.new">新键盘（Markdown、公式）</option>
-                <option value="builtin" data-i18n="ui.ime.face.builtin">wxhw 原版</option>
-              </select>
-              <p class="reading-mode-hint" data-i18n="ui.ime.faceHint">新键盘：打中文和原版一样。在 Markdown 页里，软键盘的候选条空着时有半角的 - * &gt; # `、「缩进」「退一级」「公式」「公式块」，记号点一下落一个字，中文状态不用切。所见即所得里，点公式就在排好的样子上改，下面换成公式键盘。纯文本页不多任何键。实体键盘按 Alt+= 插公式，Alt+Shift+= 插公式块。换来换去不改稿子。</p>
+            <div class="wbe-row">
+              <div class="wbe-row-head"><span class="wbe-row-label"><span data-i18n="ui.ime.script">字形</span></span><span class="wbe-row-ctl"><button type="button" class="setting-select" id="imeScriptSelect"></button></span></div>
             </div>
-            <label class="voice-config-field">
-              <span class="voice-config-label" data-i18n="ui.ime.softKeyboard">内置软键盘（本机）</span>
-              <select id="softKeyboardSelect" class="voice-config-select">
-                <option value="auto" data-i18n="ui.ime.softKeyboard.auto">自动（触屏设备上露出；敲了实体键盘就让位）</option>
-                <option value="on" data-i18n="ui.ime.softKeyboard.on">总是露出</option>
-                <option value="off" data-i18n="ui.ime.softKeyboard.off">不用（只用实体键盘）</option>
-              </select>
-            </label>
+            <div class="wbe-row">
+              <div class="wbe-row-head"><span class="wbe-row-label"><span data-i18n="ui.ime.face">内置键盘（本机）</span><button type="button" class="wbe-row-mark" data-note="0" aria-expanded="false" aria-label="说明" data-i18n-aria="ui.rowNote" data-i18n-title="ui.rowNote">?</button></span><span class="wbe-row-ctl"><button type="button" class="setting-select" id="keyboardFaceSelect"></button></span></div>
+              <div class="wbe-row-note" data-note="0" hidden data-i18n="ui.ime.faceHint">新键盘：打中文和原版一样。在 Markdown 页里，软键盘的候选条空着时有半角的 - * &gt; # `、「缩进」「退一级」「公式」「公式块」，记号点一下落一个字，中文状态不用切。所见即所得里，点公式就在排好的样子上改，下面换成公式键盘。纯文本页不多任何键。实体键盘按 Alt+= 插公式，Alt+Shift+= 插公式块。换来换去不改稿子。</div>
+            </div>
+            <div class="wbe-row">
+              <div class="wbe-row-head"><span class="wbe-row-label"><span data-i18n="ui.ime.softKeyboard">内置软键盘（本机）</span></span><span class="wbe-row-ctl"><button type="button" class="setting-select" id="softKeyboardSelect"></button></span></div>
+            </div>
           </div>
-          <label class="voice-config-field">
-            <span class="voice-config-label" data-i18n="ui.ime.quotes">引号样式（打字与语音同用）</span>
-            <select id="quoteStyleSelect" class="voice-config-select">
-              <option value="curly" data-i18n="ui.ime.quotes.curly">弯引号 “ ” ‘ ’（默认）</option>
-              <option value="corner" data-i18n="ui.ime.quotes.corner">方引号 「 」『 』</option>
-            </select>
-          </label>
+          <div class="wbe-row">
+            <div class="wbe-row-head"><span class="wbe-row-label"><span data-i18n="ui.ime.quotes">引号样式（打字与语音同用）</span></span><span class="wbe-row-ctl"><button type="button" class="setting-select" id="quoteStyleSelect"></button></span></div>
+          </div>
           <!-- 规整标点（v2.3.36 起住侧栏顶行、魔法棒图标；v3.0.1 搬到这里、改文字钮——user 2026-10-26「规整标点不要放在常用栏里面，先放在扳手的输入法里面，然后那个魔法棒也太谜语人了。现在先就用文字按钮」）。两种输入法都露着 -->
-          <div class="settings-row">
-            <button class="auth-action" id="tidyPunctButton" type="button" data-i18n="ui.ime.tidyNow">规整标点</button>
+          <div class="wbe-row">
+            <div class="wbe-row-head"><span class="wbe-row-label"><button class="auth-action" id="tidyPunctButton" type="button" data-i18n="ui.ime.tidyNow">规整标点</button><button type="button" class="wbe-row-mark" data-note="0" aria-expanded="false" aria-label="说明" data-i18n-aria="ui.rowNote" data-i18n-title="ui.rowNote">?</button></span></div>
+            <div class="wbe-row-note" data-note="0" hidden data-i18n="ui.ime.tidyNowHint">引号统一成上面的样式、西文标点换成中文。正文里选中了一截就只改那一截，否则改整页。</div>
           </div>
-          <p class="voice-config-hint" data-i18n="ui.ime.tidyNowHint">引号统一成上面的样式、西文标点换成中文。正文里选中了一截就只改那一截，否则改整页。</p>
           <!-- 系统输入法才有用的（v2.3.58：用内置输入法时整组藏起来）-->
           <div id="imeSystemOptions" hidden>
-            <label class="voice-config-toggle">
-              <input type="checkbox" id="autoTidyToggle" checked />
-              <span data-i18n="ui.ime.autoTidy">打字时自动规整标点（现在只管引号：跟上面的引号样式走）</span>
-            </label>
+          <div class="wbe-row">
+            <div class="wbe-row-head"><span class="wbe-row-label"><label for="autoTidyToggle" data-i18n="ui.ime.autoTidy">打字时自动规整标点（现在只管引号：跟上面的引号样式走）</label></span><span class="wbe-row-ctl"><input type="checkbox" id="autoTidyToggle" checked /></span></div>
+          </div>
           </div>
           <!-- 两本词库的清空（v3.0.16，2026-11-04；user 11-04「加」）：两种输入法都露着——用系统输入法时，同步到网盘的那一份明文词库照样在，也得清得掉 -->
           <div id="imeDictOptions">
-            <div class="voice-config-field">
-              <button class="auth-action" id="clearUserDictButton" type="button" data-i18n="ui.ime.clearDict">清空用户词库（明文）…</button>
-              <p class="reading-mode-hint" data-i18n="ui.ime.clearDictHint">明文稿里学到的词：这台设备上的，和同步到网盘的那一份（没加密）。加密稿学到的在加密词库里，这里不动</p>
+            <div class="wbe-row">
+              <div class="wbe-row-head"><span class="wbe-row-label"><button class="auth-action" id="clearUserDictButton" type="button" data-i18n="ui.ime.clearDict">清空用户词库（明文）…</button><button type="button" class="wbe-row-mark" data-note="0" aria-expanded="false" aria-label="说明" data-i18n-aria="ui.rowNote" data-i18n-title="ui.rowNote">?</button></span></div>
+              <div class="wbe-row-note" data-note="0" hidden data-i18n="ui.ime.clearDictHint">明文稿里学到的词：这台设备上的，和同步到网盘的那一份（没加密）。加密稿学到的在加密词库里，这里不动</div>
             </div>
-            <div class="voice-config-field">
-              <button class="auth-action" id="clearEncDictButton" type="button" data-i18n="ui.ime.clearEncDict">清空加密词库…</button>
-              <p class="reading-mode-hint" data-i18n="ui.ime.clearEncDictHint">加密稿里学到的词（封好了同步，只在加密稿开着、解了锁时用）。要口令；明文用户词库不动</p>
+            <div class="wbe-row">
+              <div class="wbe-row-head"><span class="wbe-row-label"><button class="auth-action" id="clearEncDictButton" type="button" data-i18n="ui.ime.clearEncDict">清空加密词库…</button><button type="button" class="wbe-row-mark" data-note="0" aria-expanded="false" aria-label="说明" data-i18n-aria="ui.rowNote" data-i18n-title="ui.rowNote">?</button></span></div>
+              <div class="wbe-row-note" data-note="0" hidden data-i18n="ui.ime.clearEncDictHint">加密稿里学到的词（封好了同步，只在加密稿开着、解了锁时用）。要口令；明文用户词库不动</div>
             </div>
           </div>
-          <label class="voice-config-toggle">
-            <input type="checkbox" id="systemImeToggle" />
-            <span data-i18n="ui.ime.useSystem">改用系统输入法（关闭内置输入法；系统/云端输入法可能上传击键）</span>
-          </label>
+          <div class="wbe-row">
+            <div class="wbe-row-head"><span class="wbe-row-label"><label for="systemImeToggle" data-i18n="ui.ime.useSystem">改用系统输入法（关闭内置输入法；系统/云端输入法可能上传击键）</label></span><span class="wbe-row-ctl"><input type="checkbox" id="systemImeToggle" /></span></div>
+          </div>
         </details>
 
         <details class="settings-section" id="passwordSection">
@@ -744,22 +710,13 @@
           <div class="voice-config-form">
             <div class="voice-config-backend" id="voiceConfigBackend">
               <p class="voice-config-hint" data-i18n="ui.voice.localHint">识别在本机运行，声音不出设备；加密稿也能用。第一次用会先下载语音包（一次，离线可用）。按语音键说话，或点右下角话筒。</p>
-              <label class="voice-config-field">
-                <span class="voice-config-label" data-i18n="ui.voice.pttKey">语音键（本机）</span>
-                <select id="pttKeySelect" class="voice-config-select">
-                  <option value="none" data-i18n="ui.voice.pttKey.none">禁用（这台设备不用语音，话筒也收起）</option>
-                  <option value="ControlLeft" data-i18n="ui.voice.pttKey.ctrl">左 Ctrl：按住说话</option>
-                  <option value="CapsLock" data-i18n="ui.voice.pttKey.caps">CapsLock：按一下开始，再按一下停</option>
-                </select>
-              </label>
-              <p class="voice-config-hint" data-i18n="ui.voice.pttKeyHint">左 Ctrl 和 Ctrl+C 之类会撞车时换 CapsLock。CapsLock 会翻大小写锁，所以用它当语音键时实体键盘打的字母一律按小写进输入法。</p>
-              <label class="voice-config-field">
-                <span class="voice-config-label" data-i18n="ui.voice.model">识别模型</span>
-                <select id="voiceModelSelect" class="voice-config-select">
-                  <option value="local-sensevoice" data-i18n="ui.voice.model.sensevoice">SenseVoice（推荐 · 228 MB · 带标点）</option>
-                  <option value="local-zh14m" data-i18n="ui.voice.model.zh14m">极限小杯 zh-14M（30 MB · 流式 · 实验）</option>
-                </select>
-              </label>
+              <div class="wbe-row">
+                <div class="wbe-row-head"><span class="wbe-row-label"><span data-i18n="ui.voice.pttKey">语音键（本机）</span><button type="button" class="wbe-row-mark" data-note="0" aria-expanded="false" aria-label="说明" data-i18n-aria="ui.rowNote" data-i18n-title="ui.rowNote">?</button></span><span class="wbe-row-ctl"><button type="button" class="setting-select" id="pttKeySelect"></button></span></div>
+                <div class="wbe-row-note" data-note="0" hidden data-i18n="ui.voice.pttKeyHint">左 Ctrl 和 Ctrl+C 之类会撞车时换 CapsLock。CapsLock 会翻大小写锁，所以用它当语音键时实体键盘打的字母一律按小写进输入法。</div>
+              </div>
+              <div class="wbe-row">
+                <div class="wbe-row-head"><span class="wbe-row-label"><span data-i18n="ui.voice.model">识别模型</span></span><span class="wbe-row-ctl"><button type="button" class="setting-select" id="voiceModelSelect"></button></span></div>
+              </div>
               <div class="voice-pack-row">
                 <span class="voice-config-hint" id="voicePackStatus"></span>
                 <progress id="voicePackProgress" class="voice-pack-progress" max="1" value="0" hidden></progress>
@@ -834,6 +791,6 @@
     <wp-reference-window id="referenceWindow" no-cloud></wp-reference-window>
     <input type="file" id="referenceFileInput" accept="image/*,text/plain,.txt,.md" multiple hidden />
 
-    <script type="module" src="./dist/xiaoheiwu-654361151044.mjs"></script>
+    <script type="module" src="./dist/xiaoheiwu-bc1a41adb4d9.mjs"></script>
   </body>
 </html>

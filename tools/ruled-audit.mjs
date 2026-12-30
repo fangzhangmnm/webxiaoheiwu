@@ -142,7 +142,7 @@ for (const [w, h, dpr] of [[375, 667, 2], [1100, 900, 1]]) {
   await page.click(".node-title"); await page.keyboard.press("Control+A"); await page.keyboard.type("Chapter one the polar star leaves warp"); await page.keyboard.press("Enter"); await page.waitForTimeout(700);
   const got = [];
   for (const scale of ["1", "1.5", "0.85", "1.3", "1"]) {
-    await page.evaluate((v) => { const s = document.getElementById("fontScaleSelect"); s.value = v; s.dispatchEvent(new Event("change")); }, scale); await page.waitForTimeout(250);
+    await page.evaluate((v) => { window.__xhw.settingSelect("fontScaleSelect").pick(v); }, scale); await page.waitForTimeout(250);
     got.push(await page.evaluate((scale) => { const el = document.querySelector(".node-title"); return { scale, client: el.clientHeight, scroll: el.scrollHeight }; }, scale));
   }
   await page.evaluate(() => { const r = document.querySelector('#readingModePicker input[value="14"]'); r.checked = true; r.dispatchEvent(new Event("change", { bubbles: true })); }); await page.waitForTimeout(250);

@@ -277,9 +277,9 @@ try {
   });
   check("smart save 钮：未登录=本机图标可见、点击落盘 + 弹「去登录/暂不」、暂不后 toast 已存本机且本 session 不再弹；--kb-offset 300 → 纸面缩 300", smart.kindDirty === "local" && smart.shown && smart.icon === "#database" && smart.promptShown && smart.choices?.length === 2 && /已存本机|Saved on/.test(smart.toast) && smart.kindAfter === "local" && smart.promptAgain === false && smart.shrink === 300, JSON.stringify(smart));
   const fs = await page.evaluate(async () => {
-    const ed = document.getElementById("editor"); const sel = document.getElementById("fontScaleSelect");
-    const f0 = parseFloat(getComputedStyle(ed).fontSize); sel.value = "1.3"; sel.dispatchEvent(new Event("change")); const f1 = parseFloat(getComputedStyle(ed).fontSize);
-    const kv = localStorage.getItem("webxiaoheiwu-7c2e9a41b3d05f68:fontScale"); sel.value = "1"; sel.dispatchEvent(new Event("change"));
+    const ed = document.getElementById("editor"); const sel = window.__xhw.settingSelect("fontScaleSelect");
+    const f0 = parseFloat(getComputedStyle(ed).fontSize); sel.pick("1.3"); const f1 = parseFloat(getComputedStyle(ed).fontSize);
+    const kv = localStorage.getItem("webxiaoheiwu-7c2e9a41b3d05f68:fontScale"); sel.pick("1");
     const pg = document.querySelector(".page"); const lh = parseFloat(getComputedStyle(ed).lineHeight), ry = parseFloat(pg.style.getPropertyValue("--rule-y")), dpr = devicePixelRatio;
     return { f0, f1, kv, lh, ry, lhWhole: Math.abs(lh - Math.round(lh)) < 0.01, ruleInside: ry > lh * 0.5 && ry < lh, img: getComputedStyle(document.getElementById("pageBody")).backgroundImage.slice(0, 40), dpr };
   });

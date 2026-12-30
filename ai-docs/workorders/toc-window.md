@@ -8,7 +8,7 @@
 | 1 | done | - | 零件库升到 0.10.1，弹出菜单和图标改用库里的 |
 | 2 | done | 1 | 目录浮窗：整本书的树 |
 | 3 | done | 2 | 看法面板和 ☰ 菜单，右栏撤掉 |
-| 4 | todo | 3 | 其余控件换代：下拉、设置行、提示条 |
+| 4 | done | 3 | 其余控件换代：下拉、设置行、提示条 |
 <!-- /pwa-workorder -->
 
 ## 起因和用户原话（2026-12-29）
@@ -61,3 +61,12 @@
 - 库里带钮的提示条用类名 `.toast`，和自家状态行撞名，提示条原来看不见。状态行改叫 `.status-toast`。
 
 跑过：`npm run check` 791 过；`npm run smoke`、`npm run e2e:ref`、`npm run e2e:no-assist` 全过；`npm run e2e:sync -- --changed` 96 个场景，一个等超时，单独重跑绿；探针 toc-window（新）、sort-name、md-docs、md-pages、md-preview、md-wysiwyg、md-locked、figures、path-identity/upgrade、pixel-lcd/book 绿。`tools/ruled-audit.mjs` 有 2 项红，v4.0.28 上一样红。`tools/ui-audit.mjs` 停用。
+
+### 第 4 刀（v4.0.30，2026-12-30，Claude Code）
+
+- 九个原生下拉换成库的 select-field，接线在 `src/ui/setting-select.ts`。
+- 设置和看法里的行换成库的 `.wbe-row`：左边名字，右边控件。长说明收进名字后面的「?」，点开再点收。密码、语音包、字体署名、内置输入法的那几段照旧露着。
+- 「有新版本」改用库的提示条。
+- 没换：离线那条（闸门的常驻条）、子节目录的拖拽排序、模糊音和说话人规则的勾选格子、单选按钮组。库里没有更合适的，或者牵着同步闸门。
+
+跑过：`npm run check`、`npm run smoke`、`npm run e2e:ref`、`npm run e2e:no-assist` 全过；`npm run e2e:sync -- --changed` 96 个场景 0 红；`tools/kb-audit.mjs` 绿；探针 toc-window、md-input、code-keys、pixel-lcd/book、formula-panel、md-formula、md-locked、md-preview、md-wysiwyg 绿。`test/asr-e2e.mjs` 改了选模型那一句，没跑（要下语音包）。

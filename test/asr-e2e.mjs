@@ -36,7 +36,7 @@ for (const key of KEYS) {
   await page.evaluate(() => { window.__xhw.drawer.open("settings"); document.getElementById("voiceConfigSection").open = true; });
   await page.waitForTimeout(400);   // 抽屉动画
   await page.evaluate((key) => {
-    const sel = document.getElementById("voiceModelSelect"); sel.value = key; sel.dispatchEvent(new Event("change"));
+    window.__xhw.settingSelect("voiceModelSelect").pick(key);
     const src = document.getElementById("voiceSourceInput"); src.value = "/models"; src.dispatchEvent(new Event("change"));
   }, key);
   await page.waitForFunction(() => !document.getElementById("voicePackDownload").hidden && !document.getElementById("voicePackDownload").disabled, null, { timeout: 10_000 });

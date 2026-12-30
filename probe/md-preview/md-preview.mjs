@@ -155,7 +155,7 @@ try {
     await T.page.keyboard.press("a"); await T.page.keyboard.press("Backspace"); await T.close();
   }
   for (const [tag, scale] of [["desk", "1"], ["desk-big", "1.3"]]) {
-    const D = await device(tag, { ime: true }); await open(D); await D.wait(1200); await D.eval((v) => { const n = document.getElementById("fontScaleSelect"); n.value = v; n.dispatchEvent(new Event("change", { bubbles: true })); }, scale); await D.wait(300);
+    const D = await device(tag, { ime: true }); await open(D); await D.wait(1200); await D.eval((v) => { window.__xhw.settingSelect("fontScaleSelect").pick(v); }, scale); await D.wait(300);
     await go(D, "推导.md"); await caret(D, "\\frac{a}"); await shown(D); const still = await look(D); await D.page.keyboard.type("ni"); await D.page.waitForFunction(() => { const b = document.getElementById("candidateBar"); return !b.classList.contains("hidden") && b.querySelector(".cand"); }, null, { timeout: 6000 }).catch(() => {}); await D.wait(150); s = await look(D);
     check(`${tag}：组字时候选条和预览上下排着，预览不挪`, s.on && s.b === still.b && (await overlaps(D, FLOATS)).length === 0 && (await D.eval(() => !document.getElementById("candidateBar").classList.contains("hidden"))), JSON.stringify([still.b, s.b, await overlaps(D, FLOATS)])); await shot(D, `${tag}-composing`);
     await D.page.keyboard.press("Escape"); await D.close();

@@ -65,7 +65,7 @@ import { wireRememberPassword, restoreRemembered, rememberCurrent, forgetRemembe
 import { deviceKvGet, deviceKvSet } from "./device-kv.ts";
 import { parseDocName } from "./doc-model.ts";
 import { runFactoryReset } from "./factory-reset.ts";
-import { togglePopupMenu, currentPopupMenu, closePopupMenu, toggleAdoptedPopup, configureFloatingWindows, joinFloatingWindowStack } from "@internal/workbench-elements";
+import { showNotice, wireSettingRows, togglePopupMenu, currentPopupMenu, closePopupMenu, toggleAdoptedPopup, configureFloatingWindows, joinFloatingWindowStack } from "@internal/workbench-elements";
 import { setQuoteStyle, tidyPunctuation as tidyPunct } from "./zh-punct.ts";
 import { replaceRange } from "./text-edit.ts";
 import { createInputPipeline } from "./input/pipeline.ts";
@@ -80,6 +80,7 @@ import { pixelGrid, lineWidthFor, PIXEL_LINE_DOTS, CELL_DOTS, type PixelGrid, ty
 import { createPixelGlyphs, type PixelGlyphs } from "./ui/pixel-glyphs.ts";
 import { createLcd } from "./ui/lcd.ts";
 import { enableDragReorder } from "./ui/drag-reorder.ts";
+import { mountSettingSelect, settingSelectOf } from "./ui/setting-select.ts";
 import { createAdvBox, type AdvBox } from "./adv/box.ts";
 import { createMarkdownDisplay, type MarkdownDisplay } from "./markdown/view-host.ts";
 import { createSourceKeys } from "./markdown/source-keys.ts";
@@ -1955,6 +1956,7 @@ lookButton.addEventListener("click", (e) => {
     const all = [...lookPanel.querySelectorAll<HTMLInputElement>(`input[type="radio"][name="${a.name}"]`)], next = all[(all.indexOf(a) + dir + all.length) % all.length]!; next.focus(); next.click();
   } });
 });
+wireSettingRows(lookPanel); wireSettingRows($("settingsView"));   // 每行名字后面的「?」：点开说明，再点收
 $("lookWysiwyg").addEventListener("click", () => { closePopupMenu(); setMdEdit(!mdEditOn); });
 $("lookAdv").addEventListener("click", () => { closePopupMenu(); setAdv(!advOn); });   // 同 Alt+T；焦点进框
 function openMainMenu(): void {
@@ -2433,9 +2435,9 @@ function onPttKeyup(event: KeyboardEvent): void {
 }
 document.addEventListener("keydown", onPttKeydown, { capture: true });
 document.addEventListener("keyup", onPttKeyup);
-const pttKeySelect = $<HTMLSelectElement>("pttKeySelect");
+const pttKeySelect = mountSettingSelect("pttKeySelect", [{ value: "none", label: t("ui.voice.pttKey.none") }, { value: "ControlLeft", label: t("ui.voice.pttKey.ctrl") }, { value: "CapsLock", label: t("ui.voice.pttKey.caps") }], "ControlLeft",
+  (v) => { pttAbort(); pttArmedNoPack = false; deviceKvSet("pttKey", v === "CapsLock" || v === "none" ? v : null); applyPttKey(); });
 function applyPttKey(): void { pttKeySelect.value = pttKeyPref(); input.foldCapsLock = pttIsToggle(); renderMicVisibility(); }   // 禁用 = 话筒钮也收（user 2026-09-30「禁用就是话筒也没有啦」）
-pttKeySelect.addEventListener("change", () => { pttAbort(); pttArmedNoPack = false; const v = pttKeySelect.value; deviceKvSet("pttKey", v === "CapsLock" || v === "none" ? v : null); applyPttKey(); });
 applyPttKey();
 
 // ── 行宽（每行几个字；v2.3.11 user「现在阅读节奏为什么还是只有两档，而且你不是说去语义化吗」「editor state 里面的行宽是跟着书走的吧。这个语义上确实是书的属性」）：
@@ -2604,10 +2606,10 @@ prefs.onChange("advSpeakerRules", () => renderSpeakerSettings());
 renderSpeakerSettings();
 // 字号档位（device-kv，每台设备各自存）：字号 = 设备基准（styles.css --editor-font-base：22px，手机 16px）× 这个档。和行宽互不相干（v2.3.17，user 2026-10-01「字号应该是绝对的，不是相对于行宽的」）；起因 = user 2026-09-04 iPhone「字好小啊」
 const FONT_SCALES = ["0.85", "1", "1.15", "1.3", "1.5"];
-const fontScaleSelect = $<HTMLSelectElement>("fontScaleSelect");
 const fontScalePref = (): string => { const v = deviceKvGet("fontScale"); return v && FONT_SCALES.includes(v) ? v : "1"; };
 function applyFontScale(v: string): void { document.documentElement.style.setProperty("--font-scale", v); fontScaleSelect.value = v; fitTitle(); paper.refresh(); syncBodyHeight(); }   // 嵌入态的正文高度随字号变
-fontScaleSelect.addEventListener("change", () => { const v = FONT_SCALES.includes(fontScaleSelect.value) ? fontScaleSelect.value : "1"; deviceKvSet("fontScale", v === "1" ? null : v); applyFontScale(v); });
+const fontScaleSelect = mountSettingSelect<string>("fontScaleSelect", [{ value: "0.85", label: t("ui.reading.fontScale.s") }, { value: "1", label: t("ui.reading.fontScale.m") }, { value: "1.15", label: t("ui.reading.fontScale.l") }, { value: "1.3", label: t("ui.reading.fontScale.xl") }, { value: "1.5", label: t("ui.reading.fontScale.xxl") }], "1",
+  (v) => { deviceKvSet("fontScale", v === "1" ? null : v); applyFontScale(v); });
 // 稿纸的样子（synced prefs，与行宽同席：视觉偏好跟人走）
 //   v4.0.5 起四种样子（paperStyle，缺 = 横线）；以前那个开关的键 ruledLines 不读不删。纸只管画，和下面的上下对行互不牵连。
 const paperStylePref = (): PaperStyle => asPaperStyle(prefs.getItem<string>("paperStyle"));
@@ -2744,7 +2746,8 @@ async function lockCryptoNow(): Promise<void> {
   setStatus(t(wasRemembered ? "enc.lockedNowForgot" : "enc.lockedNow"));
 }
 
-const voiceModelSelect = $<HTMLSelectElement>("voiceModelSelect");
+const voiceModelSelect = mountSettingSelect<ModelKey>("voiceModelSelect", [{ value: "local-sensevoice", label: t("ui.voice.model.sensevoice") }, { value: "local-zh14m", label: t("ui.voice.model.zh14m") }], "local-sensevoice",
+  (v) => { prefs.setItem("voiceProvider", v); void asr.unload().catch(() => {}); renderVoiceConfig(); });
 const voicePackStatus = $("voicePackStatus");
 const voicePackProgress = $<HTMLProgressElement>("voicePackProgress");
 const voicePackDownload = $<HTMLButtonElement>("voicePackDownload");
@@ -2781,7 +2784,6 @@ async function runPackJob(job: (onProgress: (p: { done: number; total: number })
   finally { packBusy = false; void renderPackStatus(); }
 }
 prefs.onChange("voiceProvider", () => { if (settingsShown()) renderVoiceConfig(); });
-voiceModelSelect.addEventListener("change", () => { prefs.setItem("voiceProvider", modelKeyFrom(voiceModelSelect.value)); void asr.unload().catch(() => {}); renderVoiceConfig(); });
 voiceSourceInput.addEventListener("change", () => { const v = voiceSourceInput.value.trim(); deviceKvSet("voiceModelSource", v && v !== MODEL_SOURCE_DEFAULT ? v : null); voiceSourceInput.value = voiceSource(); });
 voicePackDownload.addEventListener("click", () => { const m = MODELS[voiceModel()]; void runPackJob((p) => asr.download(m.slug, voiceSource(), p)); });
 voicePackImport.addEventListener("click", () => { voicePackFile.value = ""; voicePackFile.click(); });
@@ -2794,10 +2796,7 @@ voicePackDelete.addEventListener("click", () => {
   })();
 });
 
-const langSelect = $<HTMLSelectElement>("langSelect");
-for (const l of LANGS) { const o = document.createElement("option"); o.value = l; o.textContent = LANG_NAME[l]; langSelect.appendChild(o); }
-langSelect.value = lang();
-langSelect.addEventListener("change", () => { void (async () => { await flushLocalAny(); await flushCollections(); setLang(langSelect.value as Lang); })(); });
+mountSettingSelect<Lang>("langSelect", LANGS.map((l) => ({ value: l, label: LANG_NAME[l] })), lang(), (v) => { void (async () => { await flushLocalAny(); await flushCollections(); setLang(v); })(); });
 
 $("forceUpdateButton").addEventListener("click", () => {
   void (async () => { if (await openConfirmSheet(t("settings.forceUpdateTitle"), t("settings.forceUpdateMsg"))) { await withBusy(t("settings.forceUpdating"), () => shell.forceReset()); } })();   // flush 在 shell.onBeforeReload 里（带超时），遮罩留到导航发生
@@ -2844,13 +2843,21 @@ async function resetPasswordFlow(): Promise<void> {
   setStatus(t("rp.done"));
 }
 // ── 设置页：输入法（方案 per-device + 「用系统输入法」逃生开关）──
-const imeSchemaSelect = $<HTMLSelectElement>("imeSchemaSelect");
+const imeSchemaSelect = mountSettingSelect<ImeSchema>("imeSchemaSelect", [
+  { value: "luna_pinyin", label: t("ime.schema.luna") }, { value: "luna_pinyin_fluency", label: t("ime.schema.fluency") }, { value: "double_pinyin_mspy", label: t("ime.schema.mspy") }, { value: "double_pinyin", label: t("ime.schema.ziranma") }, { value: "double_pinyin_flypy", label: t("ime.schema.flypy") }, { value: "double_pinyin_abc", label: t("ime.schema.abc") }, { value: "double_pinyin_pyjj", label: t("ime.schema.pyjj") }, { value: "wubi86", label: t("ime.schema.wubi") },
+], "luna_pinyin", (v) => {
+  prefs.setItem("imeSchema", v);
+  void ime.setSchema(v).then(() => { renderImeState(); setStatus(t("ime.schemaSwitched", { name: schemaName(v) })); reportFuzzyError(); });
+});
 const systemImeToggle = $<HTMLInputElement>("systemImeToggle");
-const softKeyboardSelect = $<HTMLSelectElement>("softKeyboardSelect");
-const keyboardFaceSelect = $<HTMLSelectElement>("keyboardFaceSelect");
-keyboardFaceSelect.addEventListener("change", () => { deviceKvSet("keyboardFace", keyboardFaceSelect.value === "builtin" ? "builtin" : null); renderImeState(); });
-const imeScriptSelect = $<HTMLSelectElement>("imeScriptSelect");
-const quoteStyleSelect = $<HTMLSelectElement>("quoteStyleSelect");
+const softKeyboardSelect = mountSettingSelect("softKeyboardSelect", [{ value: "auto", label: t("ui.ime.softKeyboard.auto") }, { value: "on", label: t("ui.ime.softKeyboard.on") }, { value: "off", label: t("ui.ime.softKeyboard.off") }], "auto", (v) => {
+  deviceKvSet("softKeyboard", v === "on" || v === "off" ? v : null);
+  kbHiddenBy = null; kbSummoned = false; deviceKvSet("softKeyboardHidden", null);   // 改了设置 = 从头算
+  renderImeState();
+});
+const keyboardFaceSelect = mountSettingSelect("keyboardFaceSelect", [{ value: "new", label: t("ui.ime.face.new") }, { value: "builtin", label: t("ui.ime.face.builtin") }], "new", (v) => { deviceKvSet("keyboardFace", v === "builtin" ? "builtin" : null); renderImeState(); });
+const imeScriptSelect = mountSettingSelect("imeScriptSelect", [{ value: "simp", label: t("ui.ime.script.simp") }, { value: "trad", label: t("ui.ime.script.trad") }], "simp", (v) => { prefs.setItem("imeSimplified", v === "simp"); void ime.setSimplified(v === "simp"); });
+const quoteStyleSelect = mountSettingSelect("quoteStyleSelect", [{ value: "curly", label: t("ui.ime.quotes.curly") }, { value: "corner", label: t("ui.ime.quotes.corner") }], "curly", (v) => { prefs.setItem("quoteStyle", v); applyQuoteStyle(v); });
 const imeBuiltinOptions = $("imeBuiltinOptions"), imeSystemOptions = $("imeSystemOptions"), autoTidyToggle = $<HTMLInputElement>("autoTidyToggle");   // 输入法节的两组（index.html）
 autoTidyToggle.addEventListener("change", () => { prefs.setItem("autoTidy", autoTidyToggle.checked); input.autoTidy = autoTidyToggle.checked; });
 prefs.onChange("autoTidy", () => { input.autoTidy = autoTidyPref(); if (settingsShown()) renderImeSection(); });
@@ -2877,21 +2884,8 @@ prefs.onChange("imeFuzzy", () => {   // 别的设备改了 → 本机跟上
   if (pairs.join() !== ime.fuzzy.join()) applyFuzzy(pairs);
   if (settingsShown()) renderImeSection();
 });
-quoteStyleSelect.addEventListener("change", () => { const v = quoteStyleSelect.value === "corner" ? "corner" : "curly"; prefs.setItem("quoteStyle", v); applyQuoteStyle(v); });
 prefs.onChange("quoteStyle", () => { applyQuoteStyle(quoteStylePref()); if (settingsShown()) renderImeSection(); });
-imeScriptSelect.addEventListener("change", () => { const v = imeScriptSelect.value === "simp"; prefs.setItem("imeSimplified", v); void ime.setSimplified(v); });
 prefs.onChange("imeSimplified", () => { void ime.setSimplified(imeSimplifiedPref()); if (settingsShown()) renderImeSection(); });
-softKeyboardSelect.addEventListener("change", () => {
-  const v = softKeyboardSelect.value;
-  deviceKvSet("softKeyboard", v === "on" || v === "off" ? v : null);
-  kbHiddenBy = null; kbSummoned = false; deviceKvSet("softKeyboardHidden", null);   // 改了设置 = 从头算
-  renderImeState();
-});
-imeSchemaSelect.addEventListener("change", () => {
-  const v = imeSchemaSelect.value; if (!isImeSchema(v)) return;
-  prefs.setItem("imeSchema", v);
-  void ime.setSchema(v).then(() => { renderImeState(); setStatus(t("ime.schemaSwitched", { name: schemaName(v) })); reportFuzzyError(); });
-});
 prefs.onChange("imeSchema", () => {   // 别的设备改了方案 → 本机跟上
   const v = imeSchemaPref();
   if (ime.schema !== v) void ime.setSchema(v).then(() => { renderImeState(); if (settingsShown()) renderImeSection(); reportFuzzyError(); });
@@ -3117,14 +3111,13 @@ setInterval(() => { if (document.visibilityState === "visible" && !idle.isShown(
   apply(); mq.addEventListener?.("change", apply);
 }
 // ── PWA 壳 ──
-const updateToast = $("updateToast");
 // 2026-09-09（审计 #5，对账 WeebPaint v0.13.1）：SW 更新提示与 reload 等 boot 期 auth 初始化落地（封顶 8s）——redirect 回程 handleRedirectPromise
 //   正在用 URL 里的 code 换 token 时 reload = code 丢失 → 回来只剩「有缓存账号但没登上」的假离线。
 let _authBootResolve: () => void = () => {};
 const authBootP = new Promise<void>((r) => { _authBootResolve = r; });
 const authBootSettled = () => holdUntilSettled(authBootP, 8000);
 const shell = initPwaShell({
-  onUpdateAvailable: () => { void authBootSettled().then((how) => { diagNote("sw", `update available → toast (auth boot ${how})`); updateToast.classList.remove("hidden"); }); },
+  onUpdateAvailable: () => { void authBootSettled().then((how) => { diagNote("sw", `update available → toast (auth boot ${how})`); showNotice({ id: "app-update", text: t("ui.updateText"), dismissLabel: t("ui.updateDismiss"), tapToDismiss: false, actions: [{ label: t("ui.updateReload"), primary: true, onClick: () => { void shell.reload(); } }] }); }); },
   onForeground: () => {
     if (idle.isShown()) return;
     const away = hiddenAt ? Date.now() - hiddenAt : -1;
@@ -3139,8 +3132,6 @@ const shell = initPwaShell({
   },
   onBeforeReload: async () => { const how = await authBootSettled(); diagNote("sw", `reload requested (auth boot ${how})`); await flushLocalAny(); await flushCollections(); },
 });
-$("updateReloadButton").addEventListener("click", () => { void shell.reload(); });
-$("updateDismissButton").addEventListener("click", () => updateToast.classList.add("hidden"));
 if (shell.isDevRoute) for (const id of VERSION_TAGS) $(id).textContent += " · dev";
 
 // ── boot ──
@@ -3258,4 +3249,4 @@ window.addEventListener("unhandledrejection", (event) => {
 void boot();
 
 // 供 boot smoke / 调试台探针（非 API）
-(window as unknown as { __xhw?: unknown }).__xhw = { gateTune, focusWriting, encDict, rimeEncDict, encContainer: ENC_CONTAINER, exportSheet: exportSheetFlow, importDropped: importDroppedFiles, gate, cloudOnline, newProject: newProjectFlow, liftDraft: () => liftDraftToBook(), looksEncrypted: (b: Blob | Uint8Array) => appEncryption.looksEncryptedContainer(b), version: APP_VERSION, fontReady, setExportFont, exportFontPref, editorFontPref, setPartCover, partCoverOf, setExportEmbed, exportEmbedPref, editor, drawer, project, reference: refHost, toc, openAny, copyPage: copyCurrentPage, exportLongImage: renderLongImageFiles, exportPdf: renderPdfFile, exportTxt: renderTxtFile, renderPageKin, openLocalBook: openLocalHome, exportBranchFlow, store: requireStore, hasVerifier, parseDocName, choice: openChoiceSheet, confirm: openConfirmSheet, asr, models: MODELS, factoryReset, changePassword: changePasswordFlow, verifyDocPassword, forgetFilePassword, deleteFolder, snapshotFolders, ime, setImeEnabled, voiceBackspace: deleteBeforeCaret, lockNow: lockCryptoNow, isUnlocked, remember: { until: rememberedUntil, forget: forgetRemembered }, smartSave, idle, resumeSync, setPassword: setCurrentPassword, newDraft: openNewDraft, pressKey: (key: string) => input.press(key), setVoiceMode: (on: boolean) => { voiceMode = on; renderMicVisibility(); }, recoverEditorFocus, followCaret, pip: () => pip, shieldDocument, formula: { enable: (on: boolean) => mdPage?.enableFormula(on), desk: () => mdPage?.formula() ?? null } };
+(window as unknown as { __xhw?: unknown }).__xhw = { settingSelect: settingSelectOf, gateTune, focusWriting, encDict, rimeEncDict, encContainer: ENC_CONTAINER, exportSheet: exportSheetFlow, importDropped: importDroppedFiles, gate, cloudOnline, newProject: newProjectFlow, liftDraft: () => liftDraftToBook(), looksEncrypted: (b: Blob | Uint8Array) => appEncryption.looksEncryptedContainer(b), version: APP_VERSION, fontReady, setExportFont, exportFontPref, editorFontPref, setPartCover, partCoverOf, setExportEmbed, exportEmbedPref, editor, drawer, project, reference: refHost, toc, openAny, copyPage: copyCurrentPage, exportLongImage: renderLongImageFiles, exportPdf: renderPdfFile, exportTxt: renderTxtFile, renderPageKin, openLocalBook: openLocalHome, exportBranchFlow, store: requireStore, hasVerifier, parseDocName, choice: openChoiceSheet, confirm: openConfirmSheet, asr, models: MODELS, factoryReset, changePassword: changePasswordFlow, verifyDocPassword, forgetFilePassword, deleteFolder, snapshotFolders, ime, setImeEnabled, voiceBackspace: deleteBeforeCaret, lockNow: lockCryptoNow, isUnlocked, remember: { until: rememberedUntil, forget: forgetRemembered }, smartSave, idle, resumeSync, setPassword: setCurrentPassword, newDraft: openNewDraft, pressKey: (key: string) => input.press(key), setVoiceMode: (on: boolean) => { voiceMode = on; renderMicVisibility(); }, recoverEditorFocus, followCaret, pip: () => pip, shieldDocument, formula: { enable: (on: boolean) => mdPage?.enableFormula(on), desk: () => mdPage?.formula() ?? null } };

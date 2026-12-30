@@ -160,8 +160,8 @@ for (const [w, h, tag] of SIZES) {
   await shot("03-long-pinyin");
   // 候选字号跟字号档（v2.3.20，user「候选条跟会有什么坏处吗」「好，那么做」）：现值 × 档（调小不缩、封顶 1.5）；条长高多少，键盘那一块就长高多少，纸面跟着让
   { const m = () => page.evaluate(() => { const c = document.querySelector("#imeDock .cand:not(.nav)"), dock = document.getElementById("imeDock"), small = document.querySelector("#imeDock .ime-preedit-small"), key = document.querySelector("#imeDock .ime-key"); return { cand: c ? parseFloat(getComputedStyle(c).fontSize) : null, strip: document.querySelector("#imeDock .ime-cands").getBoundingClientRect().height, dock: dock.getBoundingClientRect().height, dockTop: dock.getBoundingClientRect().top, dockVar: parseFloat(document.documentElement.style.getPropertyValue("--dock-h")), visBottom: innerHeight - parseFloat(getComputedStyle(document.querySelector("main.surface")).scrollPaddingBottom) + 8, small: small ? parseFloat(getComputedStyle(small).fontSize) : null, key: key.getBoundingClientRect().height, first: c ? c.getBoundingClientRect().right <= innerWidth : false }; });
-    const setScale = async (v) => { await page.evaluate((v) => { const s = document.getElementById("fontScaleSelect"); s.value = v; s.dispatchEvent(new Event("change")); }, v); await wait(300); };
-    const cur = await page.evaluate(() => document.getElementById("fontScaleSelect").value);
+    const setScale = async (v) => { await page.evaluate((v) => { window.__xhw.settingSelect("fontScaleSelect").pick(v); }, v); await wait(300); };
+    const cur = await page.evaluate(() => window.__xhw.settingSelect("fontScaleSelect").value);
     await setScale("1"); const a = await m(); await setScale("1.5"); const b = await m(); await setScale("0.85"); const c = await m(); await setScale(cur);
     probe(tag, "candidate size follows the text-size setting: ×1.5 → candidates ×1.5 (19 → 28.5px; 17 → 25.5 on short screens), strip +8.5px, dock grows by the same amount and --dock-h follows, the visible paper still ends above the keyboard, keys unchanged; ×0.85 → same as standard (never shrinks)",
       (phoneForm ? (a.cand === 19 || a.cand === 17) : a.cand === 27) && Math.abs(b.cand - a.cand * 1.5) < 0.1 && Math.abs((b.strip - a.strip) - 8.5) < 0.6 && Math.abs((b.dock - a.dock) - (b.strip - a.strip)) < 0.6 && Math.abs(b.dockVar - Math.round(b.dock)) < 0.6 && b.visBottom <= b.dockTop + 1 && Math.abs(b.key - a.key) < 0.1 && Math.abs(b.small - (phoneForm ? 15 : 18)) < 0.1 && b.first && Math.abs(c.cand - a.cand) < 0.1 && Math.abs(c.strip - a.strip) < 0.1, JSON.stringify({ a, b, c })); }   // 平板的候选字 27px、拼音小字 12px（v2.3.32 照 iPad 系统键盘量的）
@@ -232,11 +232,11 @@ for (const [w, h, tag] of SIZES) {
     const r = await rowsOf(), tablet = !phoneForm;
     const row2 = r[1].filter((x) => x !== "换行 / 确定");
     probe(tag, "123 layer (zh, curly quotes): digits row, then “ ” ‘ ’ —— …… ： 、 first (frequency order, full-width)" + (tablet ? "" : "; ， 。 ？ ！ in row 3"), r[0].slice(0, 10).join("") === "1234567890" && JSON.stringify(row2.slice(0, 8)) === JSON.stringify(["“", "”", "‘", "’", "——", "……", "：", "、"]) && (tablet || JSON.stringify(r[2].slice(1, 5)) === JSON.stringify(["，", "。", "？", "！"])), JSON.stringify(r));
-    await page.evaluate(() => { const s = document.getElementById("quoteStyleSelect"); s.value = "corner"; s.dispatchEvent(new Event("change")); }); await wait(150);
+    await page.evaluate(() => { window.__xhw.settingSelect("quoteStyleSelect").pick("corner"); }); await wait(150);
     const rc = await rowsOf();
     await tapKey("#+="); await wait(100); const r2c = await rowsOf(); await tapKey("123"); await wait(100);
     probe(tag, "corner quote style: the four quote keys become 「 」 『 』 (together); the curly set moves to the first row of #+= together", JSON.stringify(rc[1].slice(0, 4)) === JSON.stringify(["「", "」", "『", "』"]) && JSON.stringify(r2c[0].slice(0, 4)) === JSON.stringify(["“", "”", "‘", "’"]), JSON.stringify({ rc: rc[1], r2c: r2c[0] }));
-    await page.evaluate(() => { const s = document.getElementById("quoteStyleSelect"); s.value = "curly"; s.dispatchEvent(new Event("change")); }); await wait(150); }
+    await page.evaluate(() => { window.__xhw.settingSelect("quoteStyleSelect").pick("curly"); }); await wait(150); }
   await tapKeys("12"); await wait(100);
   probe(tag, "digits keep the 123 layer (numbers come in runs)", await page.evaluate(() => document.querySelector("#imeDock .ime-keys").dataset.layer === "sym1"));
   await tapKey("？"); await wait(150);

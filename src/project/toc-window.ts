@@ -143,7 +143,7 @@ export function createTocWindow(d: TocWindowDeps) {
     const s = m.session(); if (!s) return;
     const before = s.treeChildrenOf(parent);
     if (!(by === "name" ? m.sortChildrenNatural(parent) : m.sortChildrenByDate(parent))) return;
-    showNotice({ id: "toc-sorted", text: t(by === "name" ? "edge.sorted" : "edge.sortedDate", { n: before.length }), autoHideMs: 8000, actions: [{ label: t("toc.undo"), primary: true, onClick: () => {
+    showNotice({ id: "toc-sorted", dismissLabel: t("ui.updateDismiss"), text: t(by === "name" ? "edge.sorted" : "edge.sortedDate", { n: before.length }), autoHideMs: 8000, actions: [{ label: t("toc.undo"), primary: true, onClick: () => {
       const now = m.session()?.treeChildrenOf(parent) ?? [];
       if (now.length === before.length && now.every((n) => before.includes(n))) m.reorderChildren(parent, before); else d.setStatus(t("toc.undoGone"), { error: true });
     } }] });

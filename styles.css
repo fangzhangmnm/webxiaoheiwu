@@ -848,10 +848,6 @@ html:has(> body.pip-body) { overflow: hidden; height: 100%; }   /* 挡住 body �
 }
 
 .voice-config-toggle[hidden] { display: none; }
-.settings-sublabel { display: block; margin: 12px 0 6px; font-size: 12px; color: var(--ink-muted); }   /* 「显示」一节里每组按钮上面的小标题（v3.1.7） */
-.settings-sublabel:first-of-type { margin-top: 4px; }
-.settings-group > .settings-sublabel { margin-top: 12px; }   /* 整组一起藏的（稿纸）：小标题不是这一节的第一个，间距照旧 */
-#rowAlignRow { margin-top: 10px; }
 .voice-config-toggle {
   display: inline-flex;
   align-items: center;
@@ -904,7 +900,6 @@ html:has(> body.pip-body) { overflow: hidden; height: 100%; }   /* 挡住 body �
   letter-spacing: 0.02em;
 }
 
-.voice-config-select,
 .voice-config-key,
 .voice-config-vocab {
   border: 1px solid var(--line-strong);
@@ -929,7 +924,6 @@ html:has(> body.pip-body) { overflow: hidden; height: 100%; }   /* 挡住 body �
   line-height: 1.4;
 }
 
-.voice-config-select:focus,
 .voice-config-key:focus,
 .voice-config-vocab:focus {
   border-color: var(--accent);
@@ -1273,31 +1267,7 @@ html:has(> body.pip-body) { overflow: hidden; height: 100%; }   /* 挡住 body �
   z-index: var(--z-busy);
 }
 
-/* New-version toast (SW signaled an asset update) */
-
-.update-toast {
-  position: fixed;
-  right: 12px;
-  bottom: 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px 6px 14px;
-  background: rgba(74, 53, 32, 0.94);
-  color: #f1e6cf;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 24px;
-  box-shadow: 0 10px 24px rgba(58, 40, 24, 0.32);
-  font-size: 12px;
-  z-index: var(--z-toast);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  animation: toast-in 220ms ease-out;
-}
-
-.update-toast.hidden { display: none; }
-
-/* 闸门的常驻条（家族设计稿 cloud-gate §5）：「离线 · 还有 N 份没传上去」，点开 = 要处理的列表。纸底居中：左下是键盘钮、右下是话筒和「有新版本」；提示（toast）让到它上面。 */
+/* 闸门的常驻条（家族设计稿 cloud-gate §5）：「离线 · 还有 N 份没传上去」，点开 = 要处理的列表。纸底居中：左下是键盘钮、右下是话筒和「有新版本」；提示让到它上面。 */
 .offline-bar {
   position: fixed;
   left: 50%;
@@ -1321,57 +1291,11 @@ html:has(> body.pip-body) { overflow: hidden; height: 100%; }   /* 挡住 body �
   z-index: var(--z-toast);
 }
 .offline-bar.hidden { display: none; }
-body:has(.offline-bar:not(.hidden)) .status-toast { bottom: calc(var(--sheet-bottom) + 50px); }
+body:has(.offline-bar:not(.hidden)) :is(.status-toast, .notice-stack) { bottom: calc(var(--sheet-bottom) + 50px); }
 body.adv .offline-bar { bottom: calc(var(--sheet-bottom) + 20px + var(--adv-h, 0px) + 18px); }
-body.adv:has(.offline-bar:not(.hidden)) .status-toast { bottom: calc(var(--sheet-bottom) + 20px + var(--adv-h, 0px) + 54px); }
+body.adv:has(.offline-bar:not(.hidden)) :is(.status-toast, .notice-stack) { bottom: calc(var(--sheet-bottom) + 20px + var(--adv-h, 0px) + 54px); }
 .offline-bar[data-state="syncing"] { cursor: default; }
 .offline-bar .ico { width: 14px; height: 14px; flex: none; }
-
-.update-toast .update-text {
-  letter-spacing: 0.04em;
-}
-
-.update-reload {
-  background: var(--accent);
-  color: #faf2e2;
-  border: 0;
-  border-radius: 14px;
-  padding: 4px 12px;
-  cursor: pointer;
-  font-size: 12px;
-  font-family: inherit;
-  transition: background 120ms;
-}
-
-.update-reload:hover,
-.update-reload:focus-visible {
-  background: var(--accent-strong);
-  outline: none;
-}
-
-.update-dismiss {
-  background: transparent;
-  color: rgba(241, 230, 207, 0.6);
-  border: 0;
-  border-radius: 12px;
-  width: 22px;
-  height: 22px;
-  cursor: pointer;
-  font-size: 16px;
-  line-height: 1;
-  padding: 0;
-}
-
-.update-dismiss:hover,
-.update-dismiss:focus-visible {
-  color: #f1e6cf;
-  outline: none;
-}
-
-@keyframes toast-in {
-  from { transform: translateY(10px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
-}
 
 .sr-only {
   position: absolute;
@@ -1587,7 +1511,6 @@ body.adv:has(.offline-bar:not(.hidden)) .status-toast { bottom: calc(var(--sheet
 .err-banner.hidden { display: none; }
 .settings-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .diag-log { font: 11px/1.4 ui-monospace, monospace; white-space: pre-wrap; word-break: break-all; max-height: 40vh; overflow: auto; background: rgba(0,0,0,.05); padding: 8px; border-radius: 8px; margin: 8px 0 0; }
-#langSelect { max-width: 200px; }
 
 
 /* 语音包（离线模型）行：状态 + 进度 + 三个动作钮 */
@@ -1749,7 +1672,6 @@ body[data-project] .parent-link:not([hidden]) { display: inline-flex; }
 
 /* 纸的上下留白 = .surface 的 padding（--sheet-top / --sheet-bottom，见文件头「一张纸模型」） */
 .drawer { box-sizing: border-box; padding-top: calc(var(--top-floor) - 4px); padding-bottom: calc(var(--bottom-floor) - 14px); padding-right: var(--sa-right); }
-.update-toast { bottom: calc(var(--bottom-floor) - 2px); right: calc(12px + var(--sa-right)); }
 
 /* ── 双击放大 / 长按菜单（移植 WeebPaint 20260530 iPad 双击误触四层防御的兜底层；user 2026-09-04「触屏会不小心双击放大」）──
    通配而不是逐元素：动态生成的 DOM（列表行、弹出菜单、候选条）逐个标注必漏。manipulation = 允许 pan/pinch、禁双击 zoom；
@@ -1789,10 +1711,22 @@ button, .top-bar, .drawer, .menu-panel, .mic-button, .lock-card, .candidates { -
 .toc-download { flex: none; margin: 6px 24px 8px 10px; }
 .toc-download[hidden] { display: none; }
 /* ═══ 看法面板（v4.0.29，用户 2026-12-29「看法也是专门分出来」）：只管怎么显示。零件库收养成弹层，位置它算。 ═══ */
+.look-panel .settings-section { padding-left: 2px; padding-right: 2px; }
 .look-panel { width: min(340px, calc(100vw - 16px)); max-width: none; max-height: calc(100vh - 72px); box-sizing: border-box; padding: 10px; overflow-y: auto; overscroll-behavior: contain; color: var(--ink); font-family: var(--font-ui); font-size: 13px; }
 .look-panel.hidden { display: none; }
-.look-panel .voice-config-toggle { display: flex; }
 .look-panel .reading-mode-option { text-align: center; }
+/* 设置的行（v4.0.30）：样子归零件库的 .wbe-row，这里只管名字太长时自己折行、控件不掉到下一行，和下拉的宽 */
+.settings-section > .wbe-row:last-child { border-bottom: 0; }
+:is(.look-panel, .settings-view) .wbe-row-head { flex-wrap: nowrap; }
+:is(.look-panel, .settings-view) .wbe-row-label { flex: 1 1 auto; min-width: 0; font-size: 13px; }
+:is(.look-panel, .settings-view) .wbe-row-label label { cursor: pointer; }
+:is(.look-panel, .settings-view) .wbe-row-ctl { max-width: 60%; min-width: 0; }
+:is(.look-panel, .settings-view) .wbe-row-ctl input[type="checkbox"] { width: 18px; height: 18px; margin: 0 1px; accent-color: var(--accent); cursor: pointer; }
+:is(.look-panel, .settings-view) .wbe-row > .reading-mode-picker { margin: 0 0 4px; }
+button.setting-select { box-sizing: border-box; width: 164px; max-width: 100%; min-height: 32px; padding: 5px 16px 5px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg-1); color: var(--ink); font: inherit; font-size: 13px; }
+.popup-menu--compact [aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-strong); font-weight: 600; }   /* 下拉里现在选着的那一项：库只给记号，颜色归宿主 */
+button.setting-select .select-field-label { flex: 1 1 auto; }
+button.setting-select:hover, button.setting-select:focus-visible { background: color-mix(in srgb, var(--ink) 8%, var(--bg-1)); outline: none; }
 .look-modes { display: flex; gap: 6px; }
 .look-mode { flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-0); color: var(--ink); font: inherit; cursor: pointer; }
 .look-mode .ico { width: 18px; height: 18px; flex: none; }
