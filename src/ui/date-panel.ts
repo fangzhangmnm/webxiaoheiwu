@@ -4,7 +4,7 @@
 //   v3.1.2（user 12-01「然后去掉日期不要。三个按钮做成一排。下面信息也重复了」）：「去掉日期」钮和底下灰字的创建 / 修改时间撤掉（时间在快捷钮上和侧栏行的悬停提示里）。
 //   面板只管收一个日期交出去（onPick：`yyyymmdd`）；改页名、锁、落盘都是调用方的事。
 //   关闭纪律同 popup-menu：点外面关、Escape 关、同一个锚再点 = 关。
-import { positionPopup } from "./anchored-popup.ts";
+import { positionPopup } from "@internal/workbench-elements";
 import { parseDateInput, toIsoDate, shortPageDate } from "../project/page-date.ts";
 
 export interface DatePanelOpts {

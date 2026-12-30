@@ -15,7 +15,7 @@ import { complete, typing } from "../code/words.ts";
 import type { NaturalCodeIME } from "../ime.ts";
 import type { InputPipeline } from "./pipeline.ts";
 import { createSoftKeyboard, type SoftKeyboardDeps, type KeyboardForm } from "./soft-keyboard.ts";
-import { iconHtml } from "../ui/icon.ts";
+import { iconHtml } from "@internal/workbench-elements";
 
 const FLOAT_LINGER_MS = 350;   // 悬浮候选条被触屏点过之后多留这么久（空着）：等手指抬起、原生手势判完
 const HIDE_DELAY_MS = 120;     // 焦点离开文本框后晚这么久才收键盘：点按钮那一下别让版面在手指底下跳

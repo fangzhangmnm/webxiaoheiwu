@@ -14,7 +14,7 @@
 import "@internal/reference-window";
 import type { WpReferenceWindow, RefMenuPort, RefPanelRect } from "@internal/reference-window";
 import { encodeDeck, decodeDeck, mimeForName, DeckManifestTooNewError, type DeckSnapshot } from "@internal/reference-window/deck";
-import { togglePopupMenu } from "./ui/popup-menu.ts";
+import { togglePopupMenu } from "@internal/workbench-elements";
 import { t } from "./i18n/index.ts";
 import { reportError } from "./error-badge.ts";
 import { nodeKind, nodeExt, isTextPage } from "./project/format.ts";

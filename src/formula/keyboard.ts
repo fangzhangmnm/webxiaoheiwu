@@ -6,7 +6,7 @@
 //     · 退格按下即删；退格和方向键按住连走。
 //     · 键一次建好就不换：换面只是显示哪一排。按着的键被换走了，照按下时的位置和按下时的那个字算。
 //   KaTeX 的字体由宿主先取好（markdown/packages.ts loadKatex），没到之前键帽落在系统的衬线字体上。
-import { iconHtml } from "../ui/icon.ts";
+import { iconHtml } from "@internal/workbench-elements";
 import { isCompositionKey } from "../ui/text-field.ts";
 import { t, type Key as Text } from "../i18n/index.ts";
 import type { Action, FormulaState } from "./edit.ts";

@@ -64,7 +64,7 @@ import { wireRememberPassword, restoreRemembered, rememberCurrent, forgetRemembe
 import { deviceKvGet, deviceKvSet } from "./device-kv.ts";
 import { parseDocName } from "./doc-model.ts";
 import { runFactoryReset } from "./factory-reset.ts";
-import { togglePopupMenu, currentPopupMenu } from "./ui/popup-menu.ts";
+import { togglePopupMenu, currentPopupMenu } from "@internal/workbench-elements";
 import { setQuoteStyle, tidyPunctuation as tidyPunct } from "./zh-punct.ts";
 import { replaceRange } from "./text-edit.ts";
 import { createInputPipeline } from "./input/pipeline.ts";

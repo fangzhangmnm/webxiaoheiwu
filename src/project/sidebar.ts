@@ -11,7 +11,7 @@ import { nodeKind, isTextPage } from "./format.ts";
 import { pageDate, fmtPageDate, shortPageDate, dayOf } from "./page-date.ts";
 import { toggleDatePanel, closeDatePanel } from "../ui/date-panel.ts";
 import { t } from "../i18n/index.ts";
-import { togglePopupMenu, closePopupMenu, type PopupMenuItem } from "../ui/popup-menu.ts";
+import { togglePopupMenu, closePopupMenu, type PopupMenuItem } from "@internal/workbench-elements";
 import { openConfirmSheet } from "../sheets.ts";
 import { isCompositionKey } from "../ui/text-field.ts";
 import { enableDragReorder } from "../ui/drag-reorder.ts";

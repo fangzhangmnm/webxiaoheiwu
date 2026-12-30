@@ -12,7 +12,7 @@ import { docKind, parseDocName } from "./doc-model.ts";
 import { isDocEncrypted } from "./docs.ts";
 import { isUnlocked, onLockChange, currentPassword, setCurrentPassword, hasVerifier, resetVerifier } from "./crypto-state.ts";
 import { openConfirmSheet, openInputSheet, openChoiceSheet, withBusy } from "./sheets.ts";
-import { iconHtml } from "./ui/icon.ts";
+import { iconHtml } from "@internal/workbench-elements";
 import { coverHtml, paperHtml } from "./ui/book-cover.ts";
 import { deviceKvGet, deviceKvSet } from "./device-kv.ts";
 import { reportError } from "./error-badge.ts";

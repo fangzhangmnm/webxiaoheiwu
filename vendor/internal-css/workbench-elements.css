@@ -1,0 +1,399 @@
+/* @internal/workbench-elements —— 四个原子的皮（WET 自 WeebPaint styles.css，2026-09-09，Claude Fable 5.1）。
+   class 名与 WeebPaint 完全一致（不改语义）；宿主已有同名规则时重复无害，日后可删自家那份。
+   需要宿主 :root 提供的 token：--bg --bg-soft --ink --ink-soft --line --shadow --accent --danger
+                              --z-menu --z-popover --z-modal --z-notice --z-toast */
+
+/* ── popup-menu · list 变体（.menu-panel 皮） ── */
+.menu-panel {
+  position: fixed;
+  min-width: 200px;
+  max-width: min(320px, calc(100vw - 24px));
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  z-index: var(--z-menu);
+  padding: 6px;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+.popup-menu.band-menu    { z-index: var(--z-menu); }
+.popup-menu.band-popover { z-index: var(--z-popover); }
+.popup-menu.band-modal   { z-index: calc(var(--z-modal) + 5); }
+.popup-menu--list { top: auto; left: auto; }          /* 坐标全由 positionPopup 写 inline */
+.popup-menu-sep { border: none; border-top: 1px solid var(--line); margin: 4px 2px; }
+.popup-menu-item.danger, .popup-menu-item.danger svg { color: var(--danger); }
+.popup-menu-group { font-size: 10px; color: var(--ink-soft); padding: 6px 8px 2px; text-transform: uppercase; letter-spacing: .06em; user-select: none; }
+
+.menu-item {
+  width: 100%;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 12px;
+  background: transparent; border: none; border-radius: 6px;
+  font: inherit; color: var(--ink); cursor: pointer; text-align: left;
+}
+.menu-item:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.menu-item:disabled { opacity: 0.35; cursor: not-allowed; }
+.menu-item:disabled:hover { background: transparent; }
+.menu-item.menu-item-with-icon { justify-content: flex-start; gap: 10px; }
+.menu-item.menu-item-with-icon svg { width: 18px; height: 18px; flex-shrink: 0; }
+.menu-item-icon-blank { width: 18px; height: 18px; flex: none; }
+.menu-item-label { min-width: 0; }
+
+/* 子菜单（0.6.0）：带 children 的行尾巴一个 ›；原地展开 / 翻页时顶上「‹ 标题」一行，下面一条线隔开 */
+.popup-menu-sub-mark { margin-left: auto; padding-left: 12px; color: var(--ink-soft); font-size: 1.15em; line-height: 1; }
+.menu-item.popup-menu-back { justify-content: flex-start; gap: 8px; font-weight: 600; border-bottom: 1px solid var(--line); border-radius: 6px 6px 0 0; margin-bottom: 4px; }
+.popup-menu-back-mark { color: var(--ink-soft); font-size: 1.25em; line-height: 1; width: 18px; text-align: center; flex: none; }
+.popup-menu-stash[hidden] { display: none !important; }
+
+/* ── popup-menu · compact 变体（.lasso-icon-menu.lasso-icon-list 皮 + .lasso-tool-btn 药丸行） ── */
+.lasso-icon-menu {
+  position: fixed; display: flex; gap: 2px; padding: 4px;
+  z-index: var(--z-popover);
+  background: var(--bg-soft); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow);
+  color: var(--ink);
+}
+.lasso-icon-menu.lasso-icon-list { flex-direction: column; align-items: stretch; min-width: 168px; }
+.lasso-icon-menu.lasso-icon-list > button { display: flex; align-items: center; justify-content: flex-start; gap: 8px; padding: 5px 8px; font-size: 12px; }
+.lasso-icon-menu.lasso-icon-list > button svg { width: 18px; height: 18px; flex: 0 0 auto; }
+.lasso-tool-btn {
+  background: transparent; border: none;
+  padding: 4px 10px; font: inherit; font-size: 13px; color: var(--ink);
+  cursor: pointer; border-radius: 999px; white-space: nowrap;
+}
+.lasso-tool-btn:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+
+/* ── notice · 栈 + .toast 皮 ── */
+.toast {
+  position: fixed; left: 50%; bottom: max(env(safe-area-inset-bottom, 0px), 20px); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+  background: var(--ink); color: var(--bg);
+  border-radius: 999px; box-shadow: var(--shadow);
+  z-index: var(--z-toast); font-size: 13px;
+}
+.toast button {
+  background: transparent; border: 1px solid color-mix(in srgb, var(--bg) 40%, transparent); color: var(--bg);
+  padding: 4px 10px; border-radius: 999px; font-size: 12px; cursor: pointer;
+}
+.toast button.dismiss { border: none; font-size: 16px; padding: 2px 6px; }
+.dismiss svg { width: 16px; height: 16px; display: block; }
+.notice-stack {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: max(env(safe-area-inset-bottom, 0px), 20px);
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  max-width: calc(100vw - 24px);
+  z-index: var(--z-notice);
+  pointer-events: none;
+}
+.notice-stack.docked-top { bottom: auto; }
+.notice-stack > .toast { position: static; transform: none; pointer-events: auto; max-width: min(640px, calc(100vw - 24px)); flex-wrap: wrap; justify-content: center; }
+.notice-stack > .toast .notice-text { white-space: pre-wrap; word-break: break-word; max-height: 40vh; overflow: auto; }
+.toast.notice-error   { background: #c0392b; color: #fff; }
+.toast.notice-warning { background: #b7791f; color: #fff; }
+.toast.notice-error button, .toast.notice-warning button { color: #fff; border-color: rgba(255, 255, 255, 0.4); }
+.toast button.primary { background: rgba(255, 255, 255, 0.18); font-weight: 600; }
+
+/* ── float-window · 壳零件（.wbe-float-*；只在 registerFloatingWindow 的 spec.shell 给了时出现；0.2.0，Claude Opus 5.5）──
+   数照 @internal/reference-window 0.4.3 起的 reference-window.ts（.move .knob / .bubble / .grip / .idle .away）：
+   左上圆钮 28 px、可点区 36 px、触屏 44 px、一圈淡边；右下斜纹角 19 px；闲置 0.35、离窗全隐；收起 = 44 px 圆钮。
+   窗本身的底色 / 边框 / 圆角 / 显隐归宿主；token：--bg --ink --line（圆钮底色可另给 --wbe-float-dot-bg）。
+   宿主自己的小钮（关、菜单……）加类名 wbe-float-part 就跟着淡；收起时窗里除了圆钮全藏。 */
+.wbe-float-knob {
+  position: absolute; left: 0; top: 0; z-index: 3;
+  width: 36px; height: 36px; padding: 0; border: 0; background: none;
+  color: var(--ink); opacity: .85; transition: opacity .35s; touch-action: none; cursor: grab;
+}
+.wbe-float-knob:active { cursor: grabbing; }
+.wbe-float-knob:hover { opacity: 1; }
+.wbe-float-dot {
+  position: absolute; left: 4px; top: 4px; width: 28px; height: 28px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 16px; line-height: 1;
+  background: var(--wbe-float-dot-bg, color-mix(in srgb, var(--bg, #fff) 82%, transparent));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink, #333) 28%, transparent);
+}
+.wbe-float-dot svg { width: 16px; height: 16px; pointer-events: none; }
+@media (pointer: coarse) {
+  .wbe-float-knob { width: 44px; height: 44px; }
+  .wbe-float-knob .wbe-float-dot { left: 8px; top: 8px; }
+}
+.wbe-float-grip {
+  position: absolute; right: 0; bottom: 0; z-index: 3; width: 19px; height: 19px;
+  cursor: nwse-resize; touch-action: none; opacity: .85; transition: opacity .35s;
+  background: linear-gradient(135deg, transparent 0 55%, var(--line, #bbb) 55% 62%, transparent 62% 72%, var(--line, #bbb) 72% 79%, transparent 79%);
+}
+.wbe-float-idle :is(.wbe-float-knob, .wbe-float-grip, .wbe-float-part) { opacity: .35; }
+.wbe-float-away :is(.wbe-float-knob, .wbe-float-grip, .wbe-float-part) { opacity: 0; }
+/* 收起 = 一颗 44 px 圆钮（同一个图标、同一个位置；原来的宽高留在行内样式里，类名一摘就回来）；它是唯一的回来路：不淡。
+   用 !important：这是盖过宿主窗样式（行内宽高、底色、边框）的状态 */
+.wbe-float-shell.wbe-float-collapsed {
+  width: 44px !important; height: 44px !important; min-width: 0 !important; min-height: 0 !important;
+  border-radius: 50% !important; overflow: visible !important; background: transparent !important; border: 0 !important; box-shadow: none !important;
+}
+.wbe-float-shell.wbe-float-collapsed > :not(.wbe-float-knob) { display: none !important; }
+.wbe-float-shell.wbe-float-collapsed .wbe-float-knob { width: 44px; height: 44px; opacity: .9 !important; }
+.wbe-float-shell.wbe-float-collapsed .wbe-float-dot {
+  left: 0; top: 0; width: 44px; height: 44px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink, #333) 28%, transparent), 0 4px 14px rgba(0, 0, 0, .18);
+}
+
+/* ── 下拉标准件 select-field（0.3.0 起；WeebPaint styles.css 的那几条搬过来） ──
+   这里只管排版：图标 + 文字 + 右下角小三角（「有三角 = 有菜单」）；按钮的皮（底色 / 边框 / 圆角 / 字号）归宿主自己的类。
+   定宽档（face = "short"）的宽由 select-field 自己量了写进行内样式；这里的 --select-fixed-w 只是量不到时的兜底。 */
+.select-field { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; text-align: left; position: relative; }
+.select-field .select-field-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+button.select-field { padding-right: 12px; }   /* 文字给角标让 12px */
+.select-field .select-field-icon { display: inline-flex; flex: none; }
+.select-field .select-field-icon svg { width: 18px; height: 18px; }
+.select-field .select-field-caret { position: absolute; right: 1px; bottom: 1px; width: 8px; height: 8px; opacity: .55; pointer-events: none; }
+.select-field .select-field-caret > svg { display: block; width: 100%; height: 100%; }
+.select-field--fixed { width: var(--select-fixed-w, 72px); flex: none; box-sizing: border-box; }
+
+/* ── select-field 的分类树（.wbe-tree-select；0.9.2，Claude Opus 5.5）：项带 children = 分类一行（▸ / ▾），孩子缩进一层；
+   行高、字号跟着宿主的 .menu-item；只多缩进（--wbe-depth 由库写）、三角、勾、行尾的说明。长了弹层自己滚（.menu-panel 的 max-height）。 */
+.menu-panel.wbe-tree-select { min-width: 220px; }
+.menu-item.wbe-tree-select-row { justify-content: flex-start; gap: 6px; padding-left: calc(8px + var(--wbe-depth, 0) * 16px); }
+.wbe-tree-select-chev, .wbe-tree-select-check { width: 10px; height: 10px; flex: none; color: var(--ink-soft); }
+.wbe-tree-select-chev { transition: transform .12s; }
+.wbe-tree-select-category.open .wbe-tree-select-chev { transform: rotate(90deg); }
+.wbe-tree-select-category .menu-item-label { font-weight: 600; }
+.wbe-tree-select-check { visibility: hidden; color: var(--accent, var(--ink)); }
+.wbe-tree-select-leaf.on .wbe-tree-select-check { visibility: visible; }
+.wbe-tree-select-leaf.on .menu-item-label { color: var(--accent, var(--ink)); }
+.wbe-tree-select-hint { margin-left: auto; padding-left: 12px; font-size: .85em; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 55%; }
+.menu-item.wbe-tree-select-row:disabled { opacity: 1; cursor: not-allowed; }
+.menu-item.wbe-tree-select-row:disabled .menu-item-label { opacity: .45; }
+/* 第一级做成页签（.wbe-tree-select--tabs；0.9.3，Claude Opus 5.5）：顶上一排页签（.wbe-tabs 那一件），下面一层装这一页的行 */
+.menu-panel.wbe-tree-select--tabs { min-width: 260px; }
+.menu-panel.wbe-tree-select--tabs > .wbe-tabs { position: sticky; top: 0; z-index: 1; background: inherit; }
+/* 不在弹层里、直接铺着的（0.9.9，mountSelectTree 单独挂）：宿主给根元素定高 / 最高，页签不动、下面的行自己滚；宽度听宿主的 */
+.wbe-tree-select { outline: none; }   /* 键盘接着走时焦点可能在根元素上，不画框 */
+.wbe-tree-select:not(.menu-panel) { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.wbe-tree-select--tabs:not(.menu-panel) { overflow: hidden; }
+.wbe-tree-select:not(.menu-panel) > .wbe-tabs, .wbe-tree-select:not(.menu-panel) > .wbe-tree-select-row { flex: none; }
+.wbe-tree-select:not(.menu-panel) > .wbe-tree-select-page { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+
+/* ── 页签条（.wbe-tabs；0.4.0，Claude Opus 5.5）：一排平分的格子，图标在上、小字在下，没有边框，选中的一块底色；永远一排，字放不下省略号；一格点击高度 ≥ 44 px ── */
+.wbe-tabs { display: flex; gap: 2px; padding: 2px 2px 4px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.wbe-tab { flex: 1 1 0; min-width: 0; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 2px;
+  background: transparent; border: none; border-radius: 6px; color: var(--ink-soft, var(--ink)); cursor: pointer; font: inherit; font-size: 11px; line-height: 1.2; }
+.wbe-tab-label { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wbe-tab-icon { display: block; line-height: 0; }
+.wbe-tab-icon svg { width: 18px; height: 18px; display: block; }
+.wbe-tab.on { color: var(--accent, var(--ink)); background: var(--accent-soft, var(--bg-soft)); }
+/* 放不下收进「»」（.wbe-tabs--more；0.9.5）：页签照字的宽度排、不平分、不截字，藏起来的不占地方；不横着滚 */
+.wbe-tabs--more { overflow: hidden; min-width: 0; }
+.wbe-tabs--more > .wbe-tab { flex: none; min-width: auto; padding: 4px 8px; }
+.wbe-tabs--more > .wbe-tab .wbe-tab-label { overflow: visible; text-overflow: clip; }
+.wbe-tabs--more > .wbe-tab[hidden], .wbe-tabs-more[hidden] { display: none; }
+.wbe-tabs-more { flex: none; align-self: center; margin-left: auto; border: 0; background: none; color: var(--ink-soft); font: inherit; padding: 2px 8px; border-radius: 6px; cursor: pointer; }
+.wbe-tabs-more:hover { background: var(--bg-soft); }
+.wbe-tab:focus-visible { outline: 2px solid var(--accent, var(--ink)); outline-offset: -2px; }
+
+/* ── 面板外壳（.wbe-panel；0.4.0）：遮罩 + 卡片（标题 / 页签条 / 能滚的一层 / 底下一排钮），层级 = 宿主的 --z-modal ── */
+.wbe-panel { position: fixed; inset: 0; z-index: var(--z-modal); display: flex; align-items: center; justify-content: center; background: rgba(40, 38, 34, .28); padding: 16px; }
+.wbe-panel-card { display: flex; flex-direction: column; max-height: calc(100% - 8px); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 16px;
+  box-shadow: var(--shadow, 0 8px 28px rgba(0, 0, 0, .14)); outline: none; }
+.wbe-panel-card--narrow { width: min(360px, 100%); }
+.wbe-panel-card--wide { width: min(560px, 100%); }
+.wbe-panel-title { font-weight: 600; margin-bottom: 6px; flex: none; }
+.wbe-panel-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.wbe-panel-btns { display: flex; gap: 8px; justify-content: flex-end; flex: none; padding-top: 10px; }
+.wbe-panel-btn { min-height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; cursor: pointer; }
+.wbe-panel-btn.primary { background: var(--accent, var(--ink)); border-color: var(--accent, var(--ink)); color: var(--bg); }
+.wbe-panel-btn.danger { color: var(--danger); border-color: var(--danger); }
+
+/* ── 一项一行（.wbe-row；0.4.0）：名字 + 小标记（「?」「©」）+ 右边控件；点小标记 = 下面展开那一段 ── */
+.wbe-row { border-bottom: 1px solid var(--line); padding: 6px 0; }
+/* 名字和控件一行放不下 = 控件换到名字下面一行、靠右；名字不缩到比自己的字还窄（0.4.1：0.4.0 控件最多占 62%，长下拉框伸出去从右往左盖住名字——
+ *  写歌软件英文手机宽「Note density」只剩「Note d」、「?」被盖住；写歌软件统筹「回库里修」）。 */
+.wbe-row-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; }
+.wbe-row-label { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 14px; color: var(--ink); min-width: auto; }
+.wbe-row-mark { width: 16px; height: 16px; min-width: 0; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink-soft, var(--ink));
+  font-size: 11px; line-height: 14px; cursor: pointer; position: relative; }
+.wbe-row-mark::after { content: ""; position: absolute; inset: -14px; }   /* 手指的点击区 ≥ 44 px，样子不变 */
+/* 两个标记并排（「?」「©」）：中间那一侧各只扩到间隔的一半（间隔 = .wbe-row-label 的 gap 4 px），不互相盖（写歌软件统筹审 0.4.0 第 7 处） */
+.wbe-row-mark:has(+ .wbe-row-mark)::after { right: -2px; }
+.wbe-row-mark + .wbe-row-mark::after { left: -2px; }
+.wbe-row-mark[aria-expanded="true"], .wbe-row-mark:hover { color: var(--accent, var(--ink)); border-color: var(--accent, var(--ink)); }
+.wbe-row-ctl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; flex: none; max-width: 100%; margin-left: auto; }
+.wbe-row-note { padding: 2px 0 4px; font-size: 12px; color: var(--ink-soft, var(--ink)); }
+
+/* ---------- 树形列表（0.5.0，tree-list.ts / tree-drag.ts；2026-12-07 从 CatsUp 搬来，Claude Opus 5.5） ----------
+   只画看得见的行：列表 position: relative、高度 = 行数 × 行高（库写在元素上）；每一行绝对定位在 i × 行高。
+   token：--ink --line --bg --accent --accent-soft --ink-soft（宿主 :root 给）；--wbe-tree-hover（没给 = 淡灰）。 */
+.wbe-tree { position: relative; }
+.wbe-tree-rows { position: absolute; inset: 0; }
+.wbe-tree-row { position: absolute; left: 0; right: 0; box-sizing: border-box; display: flex; align-items: center; gap: 2px; border-radius: 6px;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-y; color: var(--ink); }
+.wbe-tree-row:hover { background: var(--wbe-tree-hover, rgba(0,0,0,.06)); }
+.wbe-tree-row.is-selected { background: var(--accent); color: #fff; }
+.wbe-tree-row.is-here { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.wbe-tree-row.is-here > .wbe-tree-name { font-weight: 700; color: var(--accent); }
+.wbe-tree-row.is-hidden > .wbe-tree-name { opacity: .45; }
+.wbe-tree-row.in-band { box-shadow: inset 3px 0 0 var(--ink-soft, var(--line)); }   /* 摊开的那一组：同一深度、左边一条竖线圈住——不是缩进，不是孩子 */
+.wbe-tree-row.is-fresh { animation: wbe-tree-fresh 1200ms ease-out; }   /* 时长和 tree-list.ts 的 FLASH_MS 一样 */
+@keyframes wbe-tree-fresh { 0%, 30% { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); } 15% { background: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); } 100% { box-shadow: inset 0 0 0 2px transparent; } }
+.wbe-tree-caret { width: 22px; height: 28px; flex: none; border: 0; padding: 0; background: none; color: inherit; font-size: 11px; }
+.wbe-tree-kind { display: inline-flex; flex: none; opacity: .65; margin-right: 2px; }
+.wbe-tree-kind svg { width: 15px; height: 15px; }
+.wbe-tree-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.wbe-tree-name.is-unnamed { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; opacity: .55; }
+.wbe-tree-row.is-hidden > .wbe-tree-name.is-unnamed { opacity: .3; }
+.wbe-tree-count { flex: none; font-size: 12px; color: var(--ink-soft, var(--ink)); padding: 2px 6px; font-variant-numeric: tabular-nums; border: 0; background: none; font-family: inherit; border-radius: 6px; cursor: pointer; }
+.wbe-tree-tag { flex: none; font-size: 11px; color: var(--ink-soft, var(--ink)); padding: 0 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }   /* 名字后面的短字（0.10.0）：不是钮 */
+.wbe-tree-row.is-selected .wbe-tree-tag { color: inherit; opacity: .9; }
+.wbe-tree-count:hover { background: var(--wbe-tree-hover, rgba(0,0,0,.06)); }
+.wbe-tree-cell { width: 30px; height: 30px; flex: none; border: 0; padding: 6px; border-radius: 6px; background: none; color: inherit; opacity: .55; }
+.wbe-tree-cell.is-on, .wbe-tree-cell[data-act="rename"] { opacity: 1; }
+.wbe-tree-row:hover .wbe-tree-cell { opacity: 1; }
+.wbe-tree-cell svg { width: 18px; height: 18px; }
+.wbe-tree-row.is-selected .wbe-tree-count, .wbe-tree-row.is-selected .wbe-tree-kind { color: inherit; opacity: .9; }
+.wbe-tree-rename { flex: 1 1 auto; min-width: 0; font: inherit; font-size: 14px; padding: 2px 6px; border: 1px solid var(--accent); border-radius: 6px; background: var(--bg, #fff); color: var(--ink, #111); }
+.wbe-tree-drawers { position: absolute; inset: 0; pointer-events: none; }   /* 抽屉（0.8.0）：挂在行下面，里面归宿主；容器不挡行上的点 */
+.wbe-tree-drawer { position: absolute; left: 0; right: 0; box-sizing: border-box; padding: 4px 8px 8px; pointer-events: auto; border-radius: 0 0 6px 6px; background: var(--wbe-tree-drawer-bg, rgba(0,0,0,.035)); }
+.wbe-tree-row.has-drawer { border-radius: 6px 6px 0 0; }
+.wbe-tree-status { position: relative; width: 30px; height: 30px; flex: none; border: 0; padding: 0; border-radius: 6px; background: none; color: inherit; touch-action: none; }   /* 行尾的状态（0.9.0）：底图 + 角标 */
+.wbe-tree-status-base { position: absolute; left: 6px; top: 6px; width: 18px; height: 18px; display: block; }
+.wbe-tree-status-base svg { width: 18px; height: 18px; display: block; }
+.wbe-tree-status.is-dim .wbe-tree-status-base { opacity: .4; }
+.wbe-tree-badge { position: absolute; width: 12px; height: 12px; display: block; }   /* 底图在它的位置挖了洞（tree-list.ts 的 BADGE_AT / BADGE_HOLE），角标自己不带底色 */
+.wbe-tree-badge svg { width: 12px; height: 12px; display: block; }
+.wbe-tree-badge.is-bottom-right { left: 16px; top: 16px; } .wbe-tree-badge.is-bottom-left { left: 2px; top: 16px; }
+.wbe-tree-badge.is-top-right { left: 16px; top: 2px; } .wbe-tree-badge.is-top-left { left: 2px; top: 2px; }
+.wbe-tree-status.is-swept { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.wbe-tree-anchor { position: absolute; left: 0; right: 0; pointer-events: none; visibility: hidden; }
+/* 拖：放进去 = 整行描边；插入 = 一条带缩进的线 + 父亲那行淡底；拖着的那行变淡 */
+.wbe-tree.is-dragging .wbe-tree-row { cursor: grabbing; }
+.wbe-tree-row.is-drag-source { opacity: .45; }
+.wbe-tree-row.is-drop-into { box-shadow: inset 0 0 0 2px var(--accent); }
+.wbe-tree-row.is-drop-parent { background: var(--accent-soft, rgba(0,0,0,.06)); }
+.wbe-tree-drop-line { position: absolute; right: 4px; height: 2px; border-radius: 1px; background: var(--accent); pointer-events: none; z-index: 1; }
+.wbe-tree-drop-line::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--accent); background: var(--bg, #fff); box-sizing: border-box; }
+
+/* ── 色轮（.wbe-cw-*；0.7.0，WeebPaint 的 .sv-pad / .hue-slider.ramp-slider / .picker-row 搬来）：三个子节点竖着排；间距 = --wbe-cw-gap（缺 8px） ── */
+.wbe-color-wheel { display: flex; flex-direction: column; gap: var(--wbe-cw-gap, 8px); }
+.wbe-cw-pad { display: block; width: 100%; height: auto; border-radius: 6px; cursor: crosshair; touch-action: none; }   /* canvas 的属性 240×180 定比例，指针按 boundingRect 缩放 */
+.wbe-cw-hue {
+  position: relative; width: 100%; height: 18px; box-sizing: border-box; border-radius: 999px; border: 1px solid var(--line);
+  background: linear-gradient(to right, hsl(0 100% 50%), hsl(60 100% 50%), hsl(120 100% 50%), hsl(180 100% 50%), hsl(240 100% 50%), hsl(300 100% 50%), hsl(360 100% 50%));
+  touch-action: none; cursor: pointer; outline-offset: 2px;
+}
+.wbe-cw-thumb {
+  position: absolute; top: 50%; left: 0; width: 16px; height: 16px; box-sizing: border-box; border-radius: 50%;
+  background: #fff; border: 2px solid #222; box-shadow: 0 1px 2px rgba(0, 0, 0, .3); transform: translate(-50%, -50%);
+  pointer-events: none;   /* 拖动全归条；Shift 细调时指示器本来就不跟着光标 */
+}
+.wbe-cw-row { display: flex; align-items: center; gap: 8px; }
+.wbe-cw-preview { width: 36px; height: 36px; flex: none; box-sizing: border-box; border-radius: 8px; border: 1px solid var(--line); }
+.wbe-cw-input {
+  flex: 1 1 auto; min-width: 0; padding: 8px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--bg-soft); color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.wbe-cw-pick { background: transparent; border: 1px solid var(--line); border-radius: 6px; width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--ink); cursor: pointer; flex: none; }
+.wbe-cw-pick svg { width: 16px; height: 16px; }
+.wbe-cw-pick:hover { background: var(--bg-soft); }
+.wbe-color-chip { display: inline-block; width: 16px; height: 16px; box-sizing: border-box; border-radius: 4px; border: 1px solid var(--line); flex: none; }   /* 色名候选前面的小色块 */
+
+/* ── 输入联想的弹层（.wbe-input-sense；0.7.0）：前导块 + 名字的候选。层 = 宿主的 --z-popover（压过菜单和浮窗；在 --z-modal 的面板里用会被盖住） ── */
+.menu-panel.wbe-input-sense { z-index: var(--z-popover); min-width: 150px; max-height: 240px; overflow-y: auto; }   /* 双类提 specificity：压过 .menu-panel 自己的 z */
+.wbe-input-sense-item {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; background: none; border: none; border-radius: 6px;
+  color: var(--ink); font-size: 13px; cursor: pointer; text-align: left;
+}
+.wbe-input-sense-item.active, .wbe-input-sense-item:hover { background: var(--line); }
+@media (pointer: fine) {
+  .wbe-input-sense { scrollbar-width: thin; scrollbar-gutter: stable; }
+  .wbe-input-sense::-webkit-scrollbar { width: 10px; }
+  .wbe-input-sense::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--ink) 22%, transparent); border-radius: 6px; border: 2px solid transparent; background-clip: padding-box; }
+  .wbe-input-sense::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--ink) 36%, transparent); background-clip: padding-box; }
+}
+.wbe-input-sense.hidden { display: none; }
+
+/* ── 曲线编辑器、色带编辑器（.wbe-ce-* / .wbe-re-*；0.9.6，WeebPaint 搬来；--wbe-ce-strong = 参考线和键的外圈，宿主不给 = --ink-soft） ──
+   曲线编辑器（curve-editor.ts）：SVG 曲线 + HTML 键/把手 + 右上角 gizmo 钮（参考窗语言）。
+   颜色全走主题变量；--curve-accent 由宿主按通道注入。edited by Claude Fable 5.1 */
+.wbe-curve-editor { display: flex; flex-direction: column; gap: 6px; outline: none; user-select: none; -webkit-user-select: none; }
+.wbe-curve-editor:focus-visible .wbe-ce-plot { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
+.wbe-ce-plot {
+  position: relative; width: 200px; height: 200px;   /* 边长由 curve-editor inline 写（默认 200，宿主 setPlotSize 改）；这里只是兜底 */
+  margin: 8px auto;                        /* 居中；端点键半径露出 plot 边界，留白别裁 */
+  border: 1px solid var(--line); border-radius: 4px;
+  background: var(--bg-soft);
+  touch-action: none;
+}
+.wbe-ce-plot > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; display: block; }   /* 只钉直接子 svg：gizmo 钮里的图标 svg 不许中招（曾把两图标叠到一个钮上） */
+.wbe-ce-grid line { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.wbe-ce-identity { stroke: var(--wbe-ce-strong, var(--ink-soft)); stroke-width: 1; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+.wbe-ce-curve { fill: none; stroke: var(--curve-accent, var(--accent)); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.wbe-ce-hline { stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.wbe-ce-keys { position: absolute; inset: 0; pointer-events: none; }
+.wbe-ce-key {
+  position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%;
+  background: var(--curve-accent, var(--accent)); border: 2px solid var(--bg);
+  box-shadow: 0 0 0 1px var(--wbe-ce-strong, var(--ink-soft));
+  pointer-events: auto; cursor: grab; touch-action: none;
+}
+.wbe-ce-key::before { content: ""; position: absolute; inset: -11px; border-radius: 50%; }   /* 触屏命中面 ≥ 30px */
+.wbe-ce-key.selected { width: 16px; height: 16px; margin: -8px 0 0 -8px; box-shadow: 0 0 0 2px var(--ink); }
+.wbe-ce-key.locked { border-radius: 2px; }
+.wbe-ce-knob {
+  position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%;   /* user 0905「手柄太小」：12→16 */
+  background: var(--bg); border: 2px solid var(--ink);
+  cursor: grab; touch-action: none; z-index: 2;
+}
+.wbe-ce-knob::before { content: ""; position: absolute; inset: -8px; border-radius: 50%; }   /* 命中面 32px */
+.wbe-ce-knob.weighted { border-radius: 3px; }   /* 加权把手钮 = 方形（Unity 同款区分），拖它同时改斜率与长度 */
+/* gizmo 落左上角：右上角 (1,1) 是恒等曲线的末端键，放那儿会盖住键（截图实测）。 */
+.wbe-ce-gizmos { position: absolute; top: 4px; left: 4px; z-index: 3; display: flex; gap: 4px; transition: opacity 0.35s; }
+.wbe-ce-gizmo {
+  width: 28px; height: 28px; padding: 0; border: none; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--bg) 72%, transparent); color: var(--ink); cursor: pointer;
+}
+.wbe-ce-gizmo svg { width: 16px; height: 16px; pointer-events: none; }
+.wbe-ce-gizmo:hover { background: color-mix(in srgb, var(--bg) 90%, transparent); }
+.wbe-ce-gizmo:disabled { opacity: 0.3; cursor: default; }
+.wbe-curve-editor.idle .wbe-ce-gizmos { opacity: 0.35; }
+.wbe-curve-editor.away .wbe-ce-gizmos { opacity: 0; }
+.wbe-ce-row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink); min-height: 22px; }
+.wbe-ce-row-readout { justify-content: flex-end; color: var(--ink-soft); font-variant-numeric: tabular-nums; min-height: 16px; }
+.wbe-ce-label { color: var(--ink-soft); }
+.wbe-ce-select-slot { flex: 1; display: flex; }
+.wbe-ce-select-slot .select-field { flex: 1; }
+.wbe-ce-btn {
+  font: inherit; font-size: 12px; padding: 3px 8px;
+  background: var(--bg-soft); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 6px; cursor: pointer;
+}
+.wbe-ce-btn[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.wbe-ce-btn:disabled { opacity: 0.4; cursor: default; }
+.wbe-ce-row-end { justify-content: flex-end; }
+/* 色带编辑器（ui/ramp-editor.ts，2026-09-05）：条 + 条下小旗色标；gizmo/行控件复用 .wbe-ce-* 标准件 */
+.wbe-ramp-editor { display: flex; flex-direction: column; gap: 6px; outline: none; user-select: none; -webkit-user-select: none; }
+.wbe-ramp-editor:focus-visible .wbe-re-bar-wrap { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
+.wbe-re-bar-wrap {
+  position: relative; height: 36px; margin: 6px 8px 0;   /* 两侧 8px：端点小旗（半宽 7px）不被面板边裁 */
+  border: 1px solid var(--line); border-radius: 4px; overflow: hidden;
+  /* alpha 棋盘底（色带带透明时可见） */
+  background: repeating-conic-gradient(var(--line) 0 25%, var(--bg-soft) 0 50%) 0 0 / 12px 12px;
+}
+.wbe-re-bar { position: absolute; inset: 0; }
+.wbe-re-stops { position: relative; height: 22px; margin: 0 8px; touch-action: none; }
+.wbe-re-tools { display: flex; gap: 4px; margin-left: 8px; }
+.wbe-re-tools .wbe-ce-gizmo { background: var(--bg-soft); border: 1px solid var(--line); }
+.wbe-re-stop {
+  position: absolute; top: 4px; width: 14px; height: 16px; margin-left: -7px;
+  background: var(--stop-color, #000); border: 2px solid var(--bg); border-radius: 0 0 3px 3px;
+  box-shadow: 0 0 0 1px var(--wbe-ce-strong, var(--ink-soft));
+  cursor: grab; touch-action: none;
+}
+.wbe-re-stop::before {   /* 小旗尖：指向色带 */
+  content: ""; position: absolute; left: -2px; top: -8px;
+  border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 7px solid var(--stop-color, #000);
+}
+.wbe-re-stop::after { content: ""; position: absolute; inset: -10px -8px -8px -8px; }   /* 触屏命中面 */
+.wbe-re-stop.selected { box-shadow: 0 0 0 2px var(--ink); z-index: 1; }
+.wbe-ce-hline[hidden], .wbe-ce-identity[hidden] { display: none; }   /* SVG 元素的 hidden 浏览器不管，自己藏 */

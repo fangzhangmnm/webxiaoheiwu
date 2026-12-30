@@ -15,6 +15,7 @@ const STATIC_PRECACHE = [
   "./icon-512.png",
   "./styles.css",
   "./vendor/internal-css/gallery.css",
+  "./vendor/internal-css/workbench-elements.css",
   "./vendor/internal-css/whiteboard.css",
   "./vendor/html2canvas/html2canvas.min.js",
   // 公式（锁着的 Markdown 页，v4.0.4）：0.6 MB，断网也要看得见。排版那个包（CodeMirror）带内容 hash，在下面跟主包一起抠

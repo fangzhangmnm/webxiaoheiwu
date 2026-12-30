@@ -51,4 +51,8 @@ describe("白板的包用到才取", () => {
     for (const x of ["vendor/html2canvas/html2canvas.min.js", "vendor/internal-css/whiteboard.css", "boardUrl ? [boardUrl]"]) assert(sw.includes(x), `not precached: ${x}`);
   });
   it("随仓的样式和包里的是同一份", () => eq(readFileSync("vendor/internal-css/whiteboard.css", "utf8"), readFileSync("node_modules/@internal/whiteboard/dist/whiteboard.css", "utf8")));
+  it("零件库的样式和包里的是同一份，也预缓存了", () => {
+    eq(readFileSync("vendor/internal-css/workbench-elements.css", "utf8"), readFileSync("node_modules/@internal/workbench-elements/src/workbench-elements.css", "utf8"));
+    assert(readFileSync("service-worker.js", "utf8").includes("./vendor/internal-css/workbench-elements.css"), "not precached");
+  });
 });

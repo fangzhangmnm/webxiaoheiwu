@@ -4,8 +4,8 @@ import { t } from "./i18n/index.ts";
 import { watchDocs, listTrash, restoreDoc, purgeDoc, emptyTrash, trashDoc, snapshotFolders, newFolder, deleteFolder, type DocListItem, type TrashDocItem } from "./docs.ts";
 import { openConfirmSheet, openInputSheet, openChoiceSheet, withBusy } from "./sheets.ts";
 import { joinDocPath, sanitizeFolderName, stripTextExt, textKind } from "./doc-model.ts";
-import { togglePopupMenu, closePopupMenu } from "./ui/popup-menu.ts";
-import { iconHtml } from "./ui/icon.ts";
+import { togglePopupMenu, closePopupMenu } from "@internal/workbench-elements";
+import { iconHtml } from "@internal/workbench-elements";
 import { reportError } from "./error-badge.ts";
 import { note as diagNote } from "./diag-log.ts";   // 2026-09-09 黑匣子
 import { createFirstFrameWatchdog } from "./first-frame-watchdog.ts";   // 2026-09-09 审计 #2：首帧看门狗（对账 WeebPaint gallery A2）

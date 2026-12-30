@@ -26,7 +26,7 @@
 //     · 平板的 Markdown 页（setTab）：底排左边的 123 换成 ⇤ ⇥，和代码块里同一个位置，右边的 123 留着。Tab 只是 Tab（onKey "Tab" / "Shift+Tab"），缩进几格归编辑面。
 //     · 方向键按住连走。
 import { DIGITS, POINTS, type Cell, type Language } from "../code/languages.ts";
-import { iconHtml } from "../ui/icon.ts";
+import { iconHtml } from "@internal/workbench-elements";
 
 export type KeyboardMode = "zh" | "en";
 export type KeyboardForm = "phone" | "tablet";
