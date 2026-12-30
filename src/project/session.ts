@@ -118,7 +118,7 @@ export function createProjectSession(d: ProjectSessionDeps) {
   const treeIndent = guard((target: string) => indent(project, target));
   /** 整层重排：parent 的孩子（null = 顶层）换成 order 的顺序（拖拽 / 按名字排，v3.1.0）。顺序没变 → false。 */
   const treeReorder = guard((parent: string | null, order: readonly string[]) => {
-    const figures = figuresIn(project.contents), listed = new Set(order.map(pathKey));   // 侧栏不逐张列配图：没列到的配图照旧的先后排在最后
+    const figures = figuresIn(project.contents), listed = new Set(order.map(pathKey));   // 目录不逐张列配图：没列到的配图照旧的先后排在最后
     return reorderChildren(project, parent, [...order, ...treeChildrenOf(parent).filter((n) => figures.has(n) && !listed.has(pathKey(n)))]);
   });
   /** 移出主干：x 连同子树原样变成根下的另一棵树（不拆、不改名）。返回跟着走的子页数；不在主干上 → null。 */
@@ -148,7 +148,7 @@ export function createProjectSession(d: ProjectSessionDeps) {
   const coverPage = (): string | null => project.cover;
 
   // ── 查询（零态度：无全图、无计数）──
-  /** 当前页的邻域（侧栏数据；ADR-0014 §7）：树里 = 父 / 兄弟 / 孩子；links = 出边；incoming = 谁指向这里。 */
+  /** 当前页的邻域（ADR-0014 §7）：树里 = 父 / 兄弟 / 孩子；links = 出边；incoming = 谁指向这里。 */
   const neighborhood = () => {
     const c = current();
     if (!c) return { current: null, inTree: false, parent: null, siblings: [] as string[], children: [] as string[], figures: [] as string[], links: [] as string[], incoming: [] as string[], prev: null, next: null };

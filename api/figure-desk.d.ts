@@ -9,7 +9,7 @@ export interface FigureDeskDeps {
         error?: boolean;
     }): void;
     humanSize(bytes: number): string;
-    /** 图加进来了：侧栏重画。 */
+    /** 图加进来了：目录重画。 */
     added(): void;
 }
 export declare function createFigureDesk(d: FigureDeskDeps): {

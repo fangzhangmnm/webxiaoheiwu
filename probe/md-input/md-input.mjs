@@ -27,7 +27,7 @@ const look = (D) => D.eval(() => {
   const e = document.getElementById("editor"), cm = document.querySelector("#markdownPage .cm-content"), a = document.activeElement, dock = document.getElementById("imeDock"), box = document.getElementById("candidateBar"), s = window.__xhw.ime.getState();
   const row = (() => { const sel = getSelection(); if (!cm || !sel.rangeCount || !cm.contains(sel.anchorNode)) return null; const at = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement, r = sel.getRangeAt(0).getClientRects()[0] ?? at.getBoundingClientRect(); return [r.top, r.bottom]; })();
   return { value: e.value, sel: [e.selectionStart, e.selectionEnd], focus: a === e ? "raw" : cm?.contains(a) ? "rich" : a?.id || a?.tagName, mode: document.body.classList.contains("md-editing") ? "rich" : "raw", drawn: cm ? [...cm.querySelectorAll(".cm-line")].map((l) => l.textContent.replace(/[​⁠]/g, "")) : null,
-    inputmode: (cm ?? e).getAttribute("inputmode"), buffer: s.buffer.replace(/ /g, ""), cands: s.candidates.length, ascii: s.asciiMode, floating: !box.classList.contains("hidden"), docked: document.body.classList.contains("ime-docked"), dockTop: dock.getBoundingClientRect().top, row, toast: document.querySelector(".toast")?.textContent ?? "" };
+    inputmode: (cm ?? e).getAttribute("inputmode"), buffer: s.buffer.replace(/ /g, ""), cands: s.candidates.length, ascii: s.asciiMode, floating: !box.classList.contains("hidden"), docked: document.body.classList.contains("ime-docked"), dockTop: dock.getBoundingClientRect().top, row, toast: document.querySelector("#toast")?.textContent ?? "" };
 });
 const until = async (D, want, ms = 4000) => { const end = Date.now() + ms; for (;;) { const s = await look(D); if (want(s) || Date.now() > end) return s; await D.wait(30); } };
 /** 一个一个按；每个之间等输入法答完。 */
@@ -73,8 +73,8 @@ try {
     await fill(A, "字"); await spell(A, "ni"); await keys(A, "Control+z"); s = await look(A); check("组字中按撤销 = 撤掉拼音，稿子不动", s.value === "字" && s.buffer === "", J(s));
     await A.eval(() => document.activeElement.blur()); await A.wait(200); await spell(A, "ni"); await keys(A, "Space"); s = await look(A); check("焦点不在时敲的第一下也不丢", s.value === "字你" && s.focus === "rich", J(s));
     // 切显示、换稿
-    await spell(A, "hao"); await A.eval(() => document.getElementById("edgeWysiwyg").click()); await A.wait(500); s = await look(A); check("组着字切回原文：拼音没进稿子", s.mode === "raw" && s.value === "字你" && s.focus === "raw" && s.inputmode === "none", J(s)); await A.eval(() => window.__xhw.ime.resetComposition()); await spell(A, "hao"); await keys(A, "Space"); s = await look(A); check("切回去接着打", s.value === "字你好", J(s));
-    await A.eval(() => document.getElementById("edgeWysiwyg").click()); await A.wait(500); await A.eval(() => window.__xhw.newDraft({ kind: "md" })); await A.wait(500); await A.eval(() => window.__xhw.focusWriting()); await spell(A, "xin"); await keys(A, "Space"); s = await look(A); check("换一篇：打进新的那一篇", s.mode === "rich" && s.value.length === 1 && s.value !== "字", J(s));
+    await spell(A, "hao"); await A.eval(() => document.getElementById("lookWysiwyg").click()); await A.wait(500); s = await look(A); check("组着字切回原文：拼音没进稿子", s.mode === "raw" && s.value === "字你" && s.focus === "raw" && s.inputmode === "none", J(s)); await A.eval(() => window.__xhw.ime.resetComposition()); await spell(A, "hao"); await keys(A, "Space"); s = await look(A); check("切回去接着打", s.value === "字你好", J(s));
+    await A.eval(() => document.getElementById("lookWysiwyg").click()); await A.wait(500); await A.eval(() => window.__xhw.newDraft({ kind: "md" })); await A.wait(500); await A.eval(() => window.__xhw.focusWriting()); await spell(A, "xin"); await keys(A, "Space"); s = await look(A); check("换一篇：打进新的那一篇", s.mode === "rich" && s.value.length === 1 && s.value !== "字", J(s));
     // 系统输入法 ⇄ 内置
     await A.eval(() => window.__xhw.setImeEnabled(false)); await A.wait(100); s = await look(A); const off = s.inputmode; await spell(A, "ab"); const typed = (await look(A)).value; await A.eval(() => window.__xhw.setImeEnabled(true)); await A.wait(100); s = await look(A); check("改用系统输入法：放开系统键盘，字母直出；改回来又关上", off === null && typed.endsWith("ab") && s.inputmode === "none" && s.value === typed && s.focus === "rich", J([off, typed, s.inputmode]));
     clean(R, "原文那台"); clean(A, "键"); await R.close(); await A.close();
@@ -103,7 +103,7 @@ try {
       await D.page.touchscreen.tap(spot[0], spot[1]); s = await until(D, (x) => x.docked); await D.wait(150); s = await look(D); const row = s.value.slice(0, s.sel[0]).split("\n").length; await word(D, "zai"); const after = await look(D);
       check(`${tag}：${how}：滚开再点：键盘回来，光标在点的那一行，接着打落在那里`, s.docked && row === spot[2] && /\p{sc=Han}/u.test(after.value.split("\n")[row - 1].replace(/[第行]/g, "")) && after.value.length === s.value.length + 1, J([s.docked, row, spot[2], after.value.split("\n")[row - 1]]));
     }
-    await T.eval(() => { document.getElementById("edgeWysiwyg").click(); }); await T.wait(500); s = await look(T); check(`${tag}：切回原文，键盘照旧露着`, s.mode === "raw" && s.docked && s.focus === "raw", J([s.mode, s.docked, s.focus])); clean(T, tag); await R.close(); await T.close();
+    await T.eval(() => { document.getElementById("lookWysiwyg").click(); }); await T.wait(500); s = await look(T); check(`${tag}：切回原文，键盘照旧露着`, s.mode === "raw" && s.docked && s.focus === "raw", J([s.mode, s.docked, s.focus])); clean(T, tag); await R.close(); await T.close();
   }
 
   // 系统仍插手的平台（Quest、安卓）：实体键盘的字母也过一遍系统输入法。结束时把留下的裸字母收回来，喂给内置输入法

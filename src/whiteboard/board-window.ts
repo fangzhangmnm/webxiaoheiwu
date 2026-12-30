@@ -81,7 +81,7 @@ export function openBoardWindow(d: BoardWindowDeps): BoardWindow {
     else if (b.dataset.color) ink({ color: b.dataset.color });
     else if (b.dataset.width) { settings.width = Number(b.dataset.width); ink({ width: settings.width }); d.remember({ ...settings }); }
   }, { signal });
-  // 板开着，底下的正文、翻页、侧栏一律不认键；存盘（Ctrl+S）照旧归 app。文字框里的键归文字框和输入法
+  // 板开着，底下的正文、翻页、目录一律不认键；存盘（Ctrl+S）照旧归 app。文字框里的键归文字框和输入法
   doc.addEventListener("keydown", (e) => {
     const at = e.target as Element, writing = at.matches("textarea, input");
     if (!root.contains(at) && at !== doc.body && at !== doc.documentElement) return;   // 上面还开着别的窗

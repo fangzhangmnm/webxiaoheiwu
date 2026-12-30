@@ -1,6 +1,6 @@
 // 贴图进正文（v4.0.25，工单 pictures-1）：粘贴、拖进来、选文件 → 问多大 → 放进这一页的文件夹 → 光标处写上 ![](第三章/图1.png)。created 2026-12-26 by Claude Code（会话 wxhw-kb5）
 //   仓主 2026-12-26 同意的三条：短边 1080 以内原样进，再大才问，Ctrl+Shift+V 每次都问；图跟着页的文件夹走，自动起名；同一页里字节完全相同的只存一份，像的只提示。
-//   撤销退掉的是正文里那一行；图还在文件夹里，侧栏列在「正文里没用到的图」，由人删。
+//   撤销退掉的是正文里那一行；图还在文件夹里，目录列在「正文里没用到的图」，由人删。
 import type { ProjectMode } from "./project/mode.ts";
 import type { Field } from "./input/field.ts";
 import { deviceKvGet, deviceKvSet } from "./device-kv.ts";
@@ -20,7 +20,7 @@ export interface FigureDeskDeps {
   focusBody(): void;
   setStatus(text: string, opts?: { error?: boolean }): void;
   humanSize(bytes: number): string;
-  /** 图加进来了：侧栏重画。 */
+  /** 图加进来了：目录重画。 */
   added(): void;
 }
 /** 记住上次选的短边：0 = 原样。没选过 = 1080。 */

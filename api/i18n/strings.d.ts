@@ -485,8 +485,8 @@ export declare const S: {
         readonly en: "5 lines";
     };
     readonly "ui.reading.advLinesHint": {
-        readonly zh: "逐段（☰ 侧栏「逐段」，Alt+T）一次只露一段；框有几行高，写长了在框里滚。和行宽一样跟书走。";
-        readonly en: "Paragraph mode (☰ sidebar, Alt+T) shows one paragraph at a time; this is how many lines tall its box is. Longer paragraphs scroll inside. Saved with the book, like the line width.";
+        readonly zh: "逐段（「看法」里的「逐段」，Alt+T）一次只露一段；框有几行高，写长了在框里滚。和行宽一样跟书走。";
+        readonly en: "Paragraph mode (in View, or Alt+T) shows one paragraph at a time; this is how many lines tall its box is. Longer paragraphs scroll inside. Saved with the book, like the line width.";
     };
     readonly "ui.reading.advSplit": {
         readonly zh: "逐段怎么分段";
@@ -513,12 +513,12 @@ export declare const S: {
         readonly en: "Show the preceding text faintly above the box";
     };
     readonly "ui.reading.hideDate": {
-        readonly zh: "侧栏和目录里收起页名开头的日期";
-        readonly en: "Hide the date at the front of page names in the sidebar and contents";
+        readonly zh: "目录里收起页名开头的日期";
+        readonly en: "Hide the date at the front of page names in the contents";
     };
     readonly "ui.reading.hideDateHint": {
-        readonly zh: "页名「20260102 夏祭」在侧栏和子节目录里显示成「夏祭」，日期在右边那一格。只是显示，页名和文件不变。跟账号走。";
-        readonly en: "A page named “20260102 Festival” shows as “Festival” in the sidebar and contents, with the date on the right. Display only; the name and the file are unchanged. Follows your account.";
+        readonly zh: "页名「20260102 夏祭」在目录和子节里显示成「夏祭」，日期在右边那一格。只是显示，页名和文件不变。跟账号走。";
+        readonly en: "A page named “20260102 Festival” shows as “Festival” in the contents, with the date on the right. Display only; the name and the file are unchanged. Follows your account.";
     };
     readonly "ui.adv.speaker": {
         readonly zh: "认出说话人和动作：名字显示在框的左上角（像 galgame 的名字栏），整行动作的字变灰";
@@ -2576,9 +2576,97 @@ export declare const S: {
         readonly zh: "本地没有这本书，云端也拿不到";
         readonly en: "Book not available locally, and the cloud is unreachable";
     };
-    readonly "edge.aria": {
-        readonly zh: "侧栏";
-        readonly en: "Sidebar";
+    readonly "look.title": {
+        readonly zh: "看法";
+        readonly en: "View";
+    };
+    readonly "menu.export": {
+        readonly zh: "导出…";
+        readonly en: "Export…";
+    };
+    readonly "menu.referenceOff": {
+        readonly zh: "收起参考窗";
+        readonly en: "Hide reference window";
+    };
+    readonly "menu.pipOff": {
+        readonly zh: "收回小窗";
+        readonly en: "Bring back from mini window";
+    };
+    readonly "toc.title": {
+        readonly zh: "目录";
+        readonly en: "Contents";
+    };
+    readonly "toc.toggle": {
+        readonly zh: "目录";
+        readonly en: "Contents";
+    };
+    readonly "toc.close": {
+        readonly zh: "关掉目录";
+        readonly en: "Close contents";
+    };
+    readonly "toc.knob": {
+        readonly zh: "点一下收成小钮，按住能拖";
+        readonly en: "Tap to shrink to a button; hold to drag";
+    };
+    readonly "toc.restore": {
+        readonly zh: "展开目录";
+        readonly en: "Expand contents";
+    };
+    readonly "toc.expand": {
+        readonly zh: "展开";
+        readonly en: "Expand";
+    };
+    readonly "toc.collapse": {
+        readonly zh: "收起";
+        readonly en: "Collapse";
+    };
+    readonly "toc.outside": {
+        readonly zh: "不在目录里 {n}";
+        readonly en: "Not in contents · {n}";
+    };
+    readonly "toc.unused": {
+        readonly zh: "正文里没用到的图 {n}";
+        readonly en: "Pictures not used in the text · {n}";
+    };
+    readonly "toc.rename": {
+        readonly zh: "改名";
+        readonly en: "Rename";
+    };
+    readonly "toc.date": {
+        readonly zh: "日期…";
+        readonly en: "Date…";
+    };
+    readonly "toc.sortTopName": {
+        readonly zh: "顶层按名字重排";
+        readonly en: "Reorder top level by name";
+    };
+    readonly "toc.sortTopDate": {
+        readonly zh: "顶层按日期重排";
+        readonly en: "Reorder top level by date";
+    };
+    readonly "toc.sortKidsName": {
+        readonly zh: "子节按名字重排";
+        readonly en: "Reorder children by name";
+    };
+    readonly "toc.sortKidsDate": {
+        readonly zh: "子节按日期重排";
+        readonly en: "Reorder children by date";
+    };
+    readonly "toc.openAll": {
+        readonly zh: "全部展开";
+        readonly en: "Expand all";
+    };
+    readonly "toc.closeAll": {
+        readonly zh: "全部收起";
+        readonly en: "Collapse all";
+    };
+    readonly "toc.undo": {
+        readonly zh: "撤销";
+        readonly en: "Undo";
+    };
+    readonly "toc.undoGone": {
+        readonly zh: "这一层的页已经变了，排不回去";
+        readonly en: "This level has changed since; can’t undo";
     };
     readonly "top.addPage": {
         readonly zh: "这一页…（加页 / 挪到）";
@@ -2660,17 +2748,9 @@ export declare const S: {
         readonly zh: "检索";
         readonly en: "Search";
     };
-    readonly "edge.results": {
-        readonly zh: "检索「{q}」";
-        readonly en: "Results for “{q}”";
-    };
     readonly "edge.noResults": {
         readonly zh: "没有";
         readonly en: "Nothing";
-    };
-    readonly "edge.noLinks": {
-        readonly zh: "还没有链接";
-        readonly en: "No links yet";
     };
     readonly "edge.spawnTitle": {
         readonly zh: "分裂出去的页叫什么";
@@ -2772,6 +2852,10 @@ export declare const S: {
         readonly zh: "更多";
         readonly en: "More";
     };
+    readonly "edge.children": {
+        readonly zh: "子节";
+        readonly en: "Children";
+    };
     readonly "edge.up": {
         readonly zh: "上移";
         readonly en: "Move up";
@@ -2796,37 +2880,13 @@ export declare const S: {
         readonly zh: "书库";
         readonly en: "Library";
     };
-    readonly "edge.settingsBack": {
-        readonly zh: "回到侧栏";
-        readonly en: "Back to the sidebar";
-    };
     readonly "edge.times": {
         readonly zh: "创建 {created} · 修改 {modified}";
         readonly en: "Created {created} · modified {modified}";
     };
-    readonly "edge.parentTitle": {
-        readonly zh: "父页：{name}";
-        readonly en: "Parent: {name}";
-    };
     readonly "edge.root": {
         readonly zh: "书";
         readonly en: "Book";
-    };
-    readonly "edge.rootTitle": {
-        readonly zh: "这一层就是书的顶层";
-        readonly en: "This is the book’s top level";
-    };
-    readonly "edge.siblings": {
-        readonly zh: "兄弟";
-        readonly en: "Siblings";
-    };
-    readonly "edge.children": {
-        readonly zh: "子节";
-        readonly en: "Children";
-    };
-    readonly "edge.links": {
-        readonly zh: "链接";
-        readonly en: "Links";
     };
     readonly "edge.addSibling": {
         readonly zh: "加兄弟页";
@@ -2928,14 +2988,6 @@ export declare const S: {
         readonly zh: "已经到头了，没动";
         readonly en: "Already at the edge; nothing moved";
     };
-    readonly "edge.sortNatural": {
-        readonly zh: "按名字排";
-        readonly en: "Sort by name";
-    };
-    readonly "edge.sortNaturalTip": {
-        readonly zh: "这一层按名字自然排序（2 在 10 前面，二在十前面）";
-        readonly en: "Sort this level by name, numbers by value (2 before 10)";
-    };
     readonly "edge.sorted": {
         readonly zh: "已按名字排好 {n} 页";
         readonly en: "Sorted {n} pages by name";
@@ -2943,14 +2995,6 @@ export declare const S: {
     readonly "edge.sortNoop": {
         readonly zh: "已经是按名字排的，没动";
         readonly en: "Already sorted by name; nothing moved";
-    };
-    readonly "edge.sortDate": {
-        readonly zh: "按日期排";
-        readonly en: "Sort by date";
-    };
-    readonly "edge.sortDateTip": {
-        readonly zh: "这一层按立项日期排（页名开头的日期）；没有立项日期的页按修改时间那天";
-        readonly en: "Sort this level by start date (the date at the front of the page name); pages without one use the day they were last modified";
     };
     readonly "edge.sortedDate": {
         readonly zh: "已按日期排好 {n} 页";
@@ -3604,34 +3648,6 @@ export declare const S: {
         readonly zh: "本地存储 {pct}% 已满——立即去书库卸载不常用的稿";
         readonly en: "Local storage is {pct}% full — unload rarely used documents from the library now";
     };
-    readonly "edge.orphans": {
-        readonly zh: "孤儿页 · {n}";
-        readonly en: "Orphans · {n}";
-    };
-    readonly "edge.orphansTitle": {
-        readonly zh: "孤儿页";
-        readonly en: "Orphan pages";
-    };
-    readonly "edge.orphansHint": {
-        readonly zh: "废弃的页，和没有任何页指向、也不在主干里的散页。选一页：打开、归入主干、废弃或彻底删除。";
-        readonly en: "Discarded pages, and loose pages nothing points to. Pick one to open, move into the trunk, discard, or delete for good.";
-    };
-    readonly "edge.orphansPh": {
-        readonly zh: "搜索孤儿页";
-        readonly en: "Search orphans";
-    };
-    readonly "edge.orphanDiscarded": {
-        readonly zh: "废弃";
-        readonly en: "discarded";
-    };
-    readonly "edge.orphanLoose": {
-        readonly zh: "散页";
-        readonly en: "loose";
-    };
-    readonly "edge.orphanOpen": {
-        readonly zh: "打开";
-        readonly en: "Open";
-    };
     readonly "img.pasteAddTitle": {
         readonly zh: "把 {n} 张图片加成新页？";
         readonly en: "Add {n} image(s) as new pages?";
@@ -3703,14 +3719,6 @@ export declare const S: {
     readonly "fig.row": {
         readonly zh: "配图 {n}";
         readonly en: "Pictures · {n}";
-    };
-    readonly "fig.rowTip": {
-        readonly zh: "正文里用着的图。点开逐张看";
-        readonly en: "Pictures used in the text. Click to list them";
-    };
-    readonly "fig.loose": {
-        readonly zh: "正文里没用到的图";
-        readonly en: "Pictures not used in the text";
     };
     readonly "fig.clipboard": {
         readonly zh: "读不到剪贴板里的图：{e}";

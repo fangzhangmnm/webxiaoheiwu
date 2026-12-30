@@ -1,4 +1,4 @@
-// 单篇 Markdown 稿（.md，v4.0.3）的无头实测，界面这一半：新建菜单、顶栏和卡片上的 .md、侧栏换种类、改名留着种类、拖进 .md、变成书、导出这一支、加密副本导回。created 2026-12-24 by Claude Code
+// 单篇 Markdown 稿（.md，v4.0.3）的无头实测，界面这一半：新建菜单、顶栏和卡片上的 .md、☰ 换种类、改名留着种类、拖进 .md、变成书、导出这一支、加密副本导回。created 2026-12-24 by Claude Code
 //   同步那一半（两台设备、加密、撞名、不欠推）在 test/e2e-sync/run.mjs「换种类」。用法：在仓目录里 node probe/md-docs/md-docs.mjs [截图目录]
 import fs from "node:fs";
 const ROOT = process.cwd(), SHOTS = process.argv[2] ?? null;
@@ -11,7 +11,9 @@ try {
   const shot = async (n, D = A) => { if (SHOTS) await D.page.screenshot({ path: `${SHOTS}/${n}.png` }); };
   const st = () => A.eval(() => { const s = window.__xhw.editor.state; return { name: s.name, kind: window.__xhw.editor.kind(), enc: s.encrypted, title: s.pendingTitle }; });
   const top = () => A.eval(() => { const b = document.getElementById("docNameButton"); return { text: b.textContent, ext: b.querySelector(".doc-ext")?.textContent ?? null }; });
-  const side = (on) => A.eval((v) => window.__xhw.setSidebar(v), on);
+  /** 开 ☰，回 { id: 字 }；菜单留着开。 */
+  const menuOf = async () => { await A.page.click("#menuButton"); await A.wait(200); return A.eval(() => Object.fromEntries([...document.querySelectorAll(".popup-menu [data-id]")].map((b) => [b.dataset.id, b.textContent.trim()]))); };
+  const pick = (id) => A.page.click(`.popup-menu [data-id="${id}"]`);
   const vis = (id) => A.eval((x) => { const e = document.getElementById(x); return !!e && e.getClientRects().length > 0; }, id);
   const sheetUp = () => A.page.waitForFunction(() => !document.getElementById("sheet").classList.contains("hidden"), null, { timeout: 8000 });
   const names = () => A.eval(() => window.__xhw.drawer.items().map((i) => i.name).sort());
@@ -24,10 +26,10 @@ try {
   check("开出来的是一张空的 Markdown 新稿，顶栏名字后面写着 .md", (await st()).name === null && (await st()).kind === "md" && (await top()).ext === ".md", JSON.stringify([await st(), await top()]));
 
   // ── 空稿也能换；落盘照最后选的那一种 ──
-  await side(true); await A.wait(200);
-  check("空稿：侧栏有「改回纯文本稿」，没有「变成书」", (await vis("edgeConvert")) && !(await vis("edgeLift")) && (await A.eval(() => document.getElementById("edgeConvert").textContent.trim())) === "改回纯文本稿");
-  await A.page.click("#edgeConvert"); await A.wait(150); check("换成纯文本（还没落盘）", (await st()).kind === "txt" && (await top()).ext === null && (await st()).name === null);
-  await A.page.click("#edgeConvert"); await A.wait(150); await side(false);
+  let m = await menuOf();
+  check("空稿：☰ 里有「改回纯文本稿」，没有「变成书」", m.convert === "改回纯文本稿" && !m.lift, JSON.stringify(m));
+  await pick("convert"); await A.wait(150); check("换成纯文本（还没落盘）", (await st()).kind === "txt" && (await top()).ext === null && (await st()).name === null);
+  await menuOf(); await pick("convert"); await A.wait(150);
   await A.type("# hi"); await A.wait(600);
   check("打字之后落成日期码 .md", /^\d{8}-[0-9a-f]{4}\.md$/.test((await st()).name ?? ""), (await st()).name);
 
@@ -35,12 +37,11 @@ try {
   const rename = async (v) => { await A.page.click("#docNameButton"); await sheetUp(); const def = await A.eval(() => document.getElementById("sheetInput").value); await A.page.fill("#sheetInput", v); await A.page.click("#sheetConfirm"); await A.wait(500); return def; };
   await rename("第1.5话"); check("改名留着 .md；框里的名字不带扩展名", (await st()).name === "第1.5话.md", (await st()).name);
   const def = await rename("笔记.txt"); check("明着打 .txt = 换成纯文本稿", def === "第1.5话" && (await st()).name === "笔记.txt", `${def} → ${(await st()).name}`);
-  await side(true); await A.wait(200); await shot("sidebar");
-  check("有字的稿：侧栏两样都在，带字", (await vis("edgeConvert")) && (await vis("edgeLift")) && (await A.eval(() => ["edgeLift", "edgeConvert"].every((i) => document.querySelector(`#${i} span`).getBoundingClientRect().width > 40))));
-  await A.page.click("#edgeConvert"); await A.wait(500);
-  check("侧栏「改成 Markdown 稿」", (await st()).name === "笔记.md" && (await A.text()) === "# hi", (await st()).name);
+  m = await menuOf(); await shot("menu");
+  check("有字的稿：☰ 里两样都在", !!m.convert && !!m.lift, JSON.stringify(m));
+  await pick("convert"); await A.wait(500);
+  check("☰「改成 Markdown 稿」", (await st()).name === "笔记.md" && (await A.text()) === "# hi", (await st()).name);
   const toast = await A.eval(() => document.body.innerText.includes("「笔记」改成 Markdown 稿了")); check("说了一句改成了", toast);
-  await side(false);
 
   // ── 拖进来 ──
   const drop = (name, text, type = "") => A.eval(([n, t, y]) => window.__xhw.importDropped([new File([t], n, { type: y })]), [name, text, type]);

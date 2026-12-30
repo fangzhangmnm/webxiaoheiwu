@@ -61,7 +61,7 @@ export interface ProjectModeDeps {
         unsynced?: boolean;
     }) => void;
     isSignedIn: () => boolean;
-    /** 身份/节点/脏态变了 → 顶栏 + 边栏重画。 */
+    /** 身份/节点/脏态变了 → 顶栏 + 目录重画。 */
     onChanged: () => void;
     onBeforeLoad?: () => void;
     /** 新节点 / 分裂的名字框（app 注入 in-app sheet）。返回 null = 取消。 */
@@ -286,6 +286,7 @@ export declare function createProjectMode(d: ProjectModeDeps): {
     moveLink: (to: string, dir: 1 | -1) => boolean;
     lastDetached: () => number;
     setPageDate: (target: string, date: string | null) => boolean;
+    renamePage: (target: string, raw: string) => boolean;
     convertTextPage: (target: string, ext: TextExt) => boolean;
     currentTextExt: () => TextExt;
     discardPage: (target: string) => boolean;

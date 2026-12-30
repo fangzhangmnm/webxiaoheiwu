@@ -44,7 +44,7 @@ for (const c of CASES) {
   await page.evaluate(() => { const r = document.querySelector('#editorFontPicker input[value="pixel3w"]'); r.checked = true; r.dispatchEvent(new Event("change", { bubbles: true })); });
   await page.waitForFunction(() => document.querySelector("#editor").classList.contains("lcd-ink"), null, { timeout: 15000 }).catch(() => {});
   const setText = async (text) => { await page.evaluate((t) => { const e = document.querySelector("#editor"); e.focus(); e.value = t; e.dispatchEvent(new Event("input", { bubbles: true })); }, text); await page.waitForTimeout(260); };
-  const state = () => page.evaluate(() => { const e = document.querySelector("#editor"), cs = getComputedStyle(e); return { ink: e.classList.contains("lcd-ink"), pxw: document.body.dataset.pxw, family: cs.fontFamily, font: parseFloat(cs.fontSize), lh: parseFloat(cs.lineHeight), rows: Math.round(e.getBoundingClientRect().height / parseFloat(cs.lineHeight)), status: document.querySelector(".toast")?.textContent ?? "" }; });
+  const state = () => page.evaluate(() => { const e = document.querySelector("#editor"), cs = getComputedStyle(e); return { ink: e.classList.contains("lcd-ink"), pxw: document.body.dataset.pxw, family: cs.fontFamily, font: parseFloat(cs.fontSize), lh: parseFloat(cs.lineHeight), rows: Math.round(e.getBoundingClientRect().height / parseFloat(cs.lineHeight)), status: document.querySelector("#toast")?.textContent ?? "" }; });
   await setText(SHOW);
   let s = await state();
   check(`${tag}：选的是 3 宽那一款，正文由 canvas 画`, s.ink && s.pxw === "3" && /XHW Pixel 3w/.test(s.family), JSON.stringify(s));

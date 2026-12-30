@@ -22,7 +22,7 @@ async function liftBook(A, text) {
   await A.page.waitForFunction(() => !document.getElementById("sheet").classList.contains("hidden"), null, { timeout: 8000 });
   await A.page.click("#sheetConfirm");
   await A.page.waitForFunction(() => window.__xhw.project.active(), null, { timeout: 8000 }); await A.wait(500);
-  await A.eval(() => window.__xhw.setSidebar(false));
+  await A.eval(() => window.__xhw.toc.close());
   await A.pushNow(); await A.wait(600);
   return { book: await A.eval(() => window.__xhw.project.name()), page: await A.eval(() => window.__xhw.project.current()) };
 }

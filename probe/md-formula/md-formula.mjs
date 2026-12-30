@@ -32,7 +32,7 @@ const fill = async (D, text) => {
 const look = (D) => D.eval(() => {
   const e = document.getElementById("editor"), h = document.getElementById("markdownPage"), cm = h?.querySelector(".cm-content"), a = document.activeElement, s = window.__xhw.formula.desk()?.state() ?? null, bar = h?.querySelector(".formula-caret"), r = bar && !bar.hidden ? bar.getBoundingClientRect() : null, card = h?.querySelector(".math-preview");
   return { value: e.value, sel: [e.selectionStart, e.selectionEnd], state: s && { tex: s.tex, at: s.caret.at, row: s.caret.row, anchor: s.anchor ? s.anchor.at : null }, open: h?.querySelectorAll(".formula-field").length ?? 0, tex: h?.querySelectorAll(".md-tex, .md-source").length ?? 0, math: h?.querySelectorAll(".katex").length ?? 0,
-    focus: a?.classList.contains("formula-field") ? "formula" : a && a === cm ? "rich" : a === e ? "raw" : a?.id || a?.tagName, mode: ["pending", "finished", "editing"].filter((m) => document.body.classList.contains("md-" + m)).join(), bar: r && [r.left, r.top, r.height], card: !!card && !card.hidden, drawn: cm ? [...cm.querySelectorAll(".cm-line")].map((l) => l.textContent.replace(/[​⁠]/g, "")) : [], toast: document.querySelector(".toast")?.textContent ?? "" };
+    focus: a?.classList.contains("formula-field") ? "formula" : a && a === cm ? "rich" : a === e ? "raw" : a?.id || a?.tagName, mode: ["pending", "finished", "editing"].filter((m) => document.body.classList.contains("md-" + m)).join(), bar: r && [r.left, r.top, r.height], card: !!card && !card.hidden, drawn: cm ? [...cm.querySelectorAll(".cm-line")].map((l) => l.textContent.replace(/[​⁠]/g, "")) : [], toast: document.querySelector("#toast")?.textContent ?? "" };
 });
 const until = async (D, want, ms = 4000) => { const end = Date.now() + ms; for (;;) { const s = await look(D); if (want(s) || Date.now() > end) return s; await D.wait(30); } };
 const keys = async (D, ...list) => { for (const k of list) { await D.page.keyboard.press(k); await D.wait(25); } await D.wait(60); };
@@ -47,7 +47,7 @@ const inkAt = (D, n, x, y = 0.5) => D.eval(([i, fx, fy]) => { const b = [...docu
 const tapInk = async (D, n, x, y) => { await D.page.mouse.click(...(await inkAt(D, n, x, y))); await D.wait(150); };
 const shot = async (D, name) => { if (SHOTS) await D.page.screenshot({ path: `${SHOTS}/${name}.png`, caret: "initial" }); };
 const clean = async (D, name) => { check(`${name}：没有页面报错`, D.errors.length === 0, D.errors.join(" / ")); await D.close(); };
-const toggle = (D) => D.eval(() => document.getElementById("edgeWysiwyg").click());
+const toggle = (D) => D.eval(() => document.getElementById("lookWysiwyg").click());
 const shut = (s) => s.state === null && s.open === 0;   // 没有公式开着
 const inside = (s) => s.state !== null && s.open === 1 && s.focus === "formula" && s.tex === 0;   // 开着一条，焦点在它里面，哪里都没露 LaTeX
 

@@ -42,8 +42,8 @@ async function measure({ w, h, dpr, mode, scale, shot, book = false, scroll = 0,
     // 有子节的页：两行正文 + 空一行 + 三条子节链接（user 2026-09-29「章后面的超链接我也想做成就像文字一样就在线上的」）——量整个纸面容器，链接行也得坐在线上
     await page.evaluate(() => { const e = document.getElementById("editor"); e.focus(); e.value = "\u56fd\u56fd\u56fd\u56fd\n\u56fd\u56fd\u56fd\u56fd"; e.dispatchEvent(new Event("input", { bubbles: true })); });
     await page.waitForTimeout(500);
-    await page.click("#menuButton"); await page.waitForTimeout(300); await page.click("#edgeLift"); await page.waitForTimeout(300); await page.click("#sheetConfirm"); await page.waitForTimeout(1200);
-    await page.evaluate(() => window.__xhw.setSidebar(false));
+    await page.click("#menuButton"); await page.waitForTimeout(300); await page.click('.popup-menu [data-id="lift"]'); await page.waitForTimeout(300); await page.click("#sheetConfirm"); await page.waitForTimeout(1200);
+    await page.evaluate(() => window.__xhw.toc.close());
     const parent = await page.evaluate(() => window.__xhw.project.current());
     for (const n of ["\u56fd\u56fd\u56fd\u4e00", "\u56fd\u56fd\u56fd\u4e8c", "\u56fd\u56fd\u56fd\u4e09"]) { await page.evaluate(({ p, n }) => { window.__xhw.project.jump(p); window.__xhw.project.newChild(n); }, { p: parent, n }); await page.waitForTimeout(200); }
     await page.evaluate((p) => { window.__xhw.project.jump(p); window.__xhw.renderPageKin(); document.activeElement?.blur(); }, parent);
@@ -137,8 +137,8 @@ for (const [w, h, dpr] of [[375, 667, 2], [1100, 900, 1]]) {
   const page = await ctx.newPage(); await page.goto(url, { waitUntil: "load" });
   await page.waitForFunction(() => !!window.__xhw && window.__xhw.editor.canEdit(), null, { timeout: 20000 }); await page.evaluate(() => window.__xhw.fontReady);
   await page.evaluate(() => { const e = document.getElementById("editor"); e.focus(); e.value = "\u56fd\u56fd"; e.dispatchEvent(new Event("input", { bubbles: true })); }); await page.waitForTimeout(500);
-  await page.click("#menuButton"); await page.waitForTimeout(300); await page.click("#edgeLift"); await page.waitForTimeout(300); await page.click("#sheetConfirm"); await page.waitForTimeout(1200);
-  await page.evaluate(() => window.__xhw.setSidebar(false)); await page.waitForTimeout(300);
+  await page.click("#menuButton"); await page.waitForTimeout(300); await page.click('.popup-menu [data-id="lift"]'); await page.waitForTimeout(300); await page.click("#sheetConfirm"); await page.waitForTimeout(1200);
+  await page.evaluate(() => window.__xhw.toc.close()); await page.waitForTimeout(300);
   await page.click(".node-title"); await page.keyboard.press("Control+A"); await page.keyboard.type("Chapter one the polar star leaves warp"); await page.keyboard.press("Enter"); await page.waitForTimeout(700);
   const got = [];
   for (const scale of ["1", "1.5", "0.85", "1.3", "1"]) {

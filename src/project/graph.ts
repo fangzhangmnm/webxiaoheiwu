@@ -368,7 +368,7 @@ export function insertChild(p: Project, parent: string, newName: string, now: No
 }
 // ── hidden（2026-09-30 user「和 unity 一样，parent hidden -> all child hidden，免得有奇怪的孤儿」「不帮 user 发明语义，只用最 generic 机械的，所以就 hidden」）──
 //   每页一面自己的旗子（activeSelf），有效值 = 自己 ∨ 树上任一祖先（activeInHierarchy）；只沿树（归属）传播、不沿 links（指向）。
-//   出门（导出 / 长图 / 字数）看有效值：整支砍掉；workbench（导航 / 侧栏 / 检索 / 参考窗）什么都看得见，只画灰。
+//   出门（导出 / 长图 / 字数）看有效值：整支砍掉；workbench（导航 / 目录 / 检索 / 参考窗）什么都看得见，只画灰。
 /** 这页自己的旗子。 */
 export const isHidden = (p: Project, name: string): boolean => { const n = resolveName(p, name); return !!n && p.nodes.get(n)?.hidden === true; };
 export function setHidden(p: Project, name: string, v: boolean): void {

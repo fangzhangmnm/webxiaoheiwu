@@ -1,6 +1,6 @@
 // 参考窗端到端（ADR-0016）：真 app + 真 store + 内存假云，两台设备。created 2026-09-29 by Claude Fable 5.1
 //   用法：npm run e2e:ref（不进 npm test：要起无头浏览器）。台子 = test/e2e-sync/harness.mjs。
-//   盖到的路：顶栏「+」→「发到参考窗」（链接卡）；侧栏页行 ⋯ →「发到参考窗」；页改了卡跟着换；改名 target 跟着改；
+//   盖到的路：顶栏「+」→「发到参考窗」（链接卡）；目录行 ⋯ →「发到参考窗」；页改了卡跟着换；改名 target 跟着改；
 //   窗口开关 / 位置进 editor-state；推云 → 另一台设备打开：卡回来、窗口状态回来、链接从书里现取；
 //   文件导入（真漏斗：png → 减肥 → 图片卡）→ 云端 zip 里 `.webxiaoheiwu/references/r1.*`；
 //   清单比库新：另一台设备打开 → 状态行如实说、牌组空；她改了页再推 → 云端那份参考目录逐字节没动（原样带着）。
@@ -30,8 +30,8 @@ const cloudBook = async (name) => { const b = await w.cloudBytes(name); if (!b) 
 try {
   const A = await w.device("A");
   await A.boot(server.url); await A.type("第一章原文。"); await A.wait(500);
-  await A.page.click("#menuButton"); await A.wait(300); await A.page.click("#edgeLift"); await A.wait(300); await A.page.click("#sheetConfirm"); await A.wait(1200);
-  await A.eval(() => window.__xhw.setSidebar(false));
+  await A.page.click("#menuButton"); await A.wait(300); await A.page.click('.popup-menu [data-id="lift"]'); await A.wait(300); await A.page.click("#sheetConfirm"); await A.wait(1200);
+  await A.eval(() => window.__xhw.toc.close());
   const ch1 = await A.eval(() => window.__xhw.project.current());
   await A.eval(() => window.__xhw.project.newSibling("设定")); await A.wait(300);
   await A.type("夏音：东北规则。"); await A.wait(600);
@@ -49,15 +49,15 @@ try {
   await A.page.click("#addPageButton"); await pickMenu(A, "toRef"); await A.wait(300);
   check("同一页再发 → 不重复加卡", (await refState(A)).size === 1);
 
-  // ── 侧栏页行 ⋯ → 发到参考窗（第一章）──
-  await A.eval(() => window.__xhw.setSidebar(true)); await A.wait(400);
-  // 按 data-name（页的路径）认行：侧栏的字 v3.1.1 起会收起页名开头的日期，和页名不再逐字相同（2026-12-24 Claude Fable 5.2）
-  const rowOk = await A.eval((n) => { const rows = [...document.querySelectorAll("#edgeSidebar .edge-row")]; const li = rows.find((r) => r.dataset.name === n && r.querySelector(".edge-more")); const b = li?.querySelector(".edge-more"); if (!b) return false; b.click(); return true; }, ch1);
-  check("侧栏找到「第一章」那一行的 ⋯", rowOk);
+  // ── 目录行 ⋯ → 发到参考窗（第一章）──
+  await A.eval(() => window.__xhw.toc.open()); await A.wait(400);
+  // 按 data-key（页的路径）认行：目录的字会收起页名开头的日期，和页名不逐字相同
+  const more = A.page.locator(`#tocTree [data-key="${ch1}"] [data-act="menu"]`), rowOk = (await more.count()) === 1; if (rowOk) { await more.click(); await pickMenu(A, "more"); }
+  check("目录找到「第一章」那一行的 ⋯", rowOk);
   await pickMenu(A, "toRef"); await A.wait(400);
   s = await refState(A);
-  check("侧栏行 → 发到参考窗：第二张链接卡，翻到它", s.size === 2 && s.index === 1 && s.cards[1].target === "page:" + ch1 && s.text.includes("第一章原文"), JSON.stringify(s));
-  await A.eval(() => window.__xhw.setSidebar(false)); await A.wait(200);
+  check("目录行 → 发到参考窗：第二张链接卡，翻到它", s.size === 2 && s.index === 1 && s.cards[1].target === "page:" + ch1 && s.text.includes("第一章原文"), JSON.stringify(s));
+  await A.eval(() => window.__xhw.toc.close()); await A.wait(200);
 
   // ── 页改了 → 卡跟着换 ──
   await A.eval((p) => window.__xhw.project.jump(p), ch1); await A.wait(200);
@@ -169,12 +169,12 @@ try {
   s = await refState(A);
   check("焦点在参考窗 → Ctrl+V 图片 = 图片卡（走减肥漏斗）", s.size === before.size + 2 && s.cards[s.size - 1].kind === "image" && s.cards[s.size - 1].hasBytes, JSON.stringify(s.cards.map((c) => c.kind)));
   check("Ctrl+V 图片没有变成新页", (await A.eval(() => window.__xhw.project.nodeNames().length)) === pagesBefore);
-  // 侧栏入口开窗 = 顺手给焦点（「开窗 → Ctrl+V」一步到位）
+  // ☰ 里的入口开窗 = 顺手给焦点（「开窗 → Ctrl+V」一步到位）
   await A.eval(() => { document.getElementById("referenceWindow").open = false; document.getElementById("editor").focus(); });
-  await A.eval(() => window.__xhw.setSidebar(true)); await A.wait(300);
-  await A.page.click("#edgeReference"); await A.wait(300);
-  check("侧栏「参考窗」入口打开 → 窗开且有焦点", (await refState(A)).open && (await A.eval(() => document.getElementById("referenceWindow").hasFocus)));
-  await A.eval(() => window.__xhw.setSidebar(false));
+  await A.page.click("#menuButton"); await A.wait(300);
+  await A.page.click('.popup-menu [data-id="reference"]'); await A.wait(300);
+  check("☰「参考窗」打开 → 窗开且有焦点", (await refState(A)).open && (await A.eval(() => document.getElementById("referenceWindow").hasFocus)));
+  await A.eval(() => window.__xhw.toc.close());
 
   // ── 底边地板（库 0.3.2 + 宿主接线，v2.3.24）：键盘那一块露出来 → 参考窗钳到它上面；缩放把手够得着 ──
   { const r = await A.eval(async () => {
@@ -197,11 +197,11 @@ try {
   // ── 单篇稿子：临时的参考（v4.0.23，仓主 2026-12-25「单文件能给我开放一下临时的参考小窗吗」）。Claude Code，会话 wxhw-kb5 ──
   const E = await w.device("E");
   await E.boot(server.url); await E.type("单篇的字。"); await E.wait(500);
-  const openRef = async () => { await E.eval(() => window.__xhw.setSidebar(true)); await E.wait(300); await E.page.click("#edgeReference"); await E.wait(300); await E.eval(() => window.__xhw.setSidebar(false)); await E.wait(200); };
+  const openRef = async () => { await E.page.click("#menuButton"); await E.wait(300); await E.page.click('.popup-menu [data-id="reference"]'); await E.wait(500); };
   const temps = (x) => x.size === 2 && x.cards[0].kind === "text" && x.cards[1].kind === "image" && x.cards[1].hasBytes;
   await openRef();
   s = await refState(E);
-  check("单篇稿子：侧栏能开参考窗，空的，状态行说是临时的", s.open && s.size === 0 && /临时参考|Temporary/.test(await E.eval(() => document.getElementById("toast")?.textContent ?? "")), JSON.stringify(s));
+  check("单篇稿子：☰ 里能开参考窗，空的，状态行说是临时的", s.open && s.size === 0 && /临时参考|Temporary/.test(await E.eval(() => document.getElementById("toast")?.textContent ?? "")), JSON.stringify(s));
   await E.eval(() => { const dt = new DataTransfer(); dt.setData("text/plain", "临时抄的一段"); document.getElementById("referenceWindow").dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, composed: true, cancelable: true })); });
   await E.page.setInputFiles("#referenceFileInput", { name: "tmp.png", mimeType: "image/png", buffer: PNG_RED_8 }); await E.wait(1000);
   s = await refState(E); check("贴文字、导入图：两张卡", temps(s), JSON.stringify(s.cards));
@@ -213,8 +213,8 @@ try {
   await E.eval(() => window.__xhw.newDraft()); await E.wait(500);
   s = await refState(E); check("换一篇稿子：卡和窗都还在", s.open && temps(s), JSON.stringify(s));
   await E.type("升成书的字。"); await E.wait(500);
-  await E.page.click("#menuButton"); await E.wait(300); await E.page.click("#edgeLift"); await E.wait(300); await E.page.click("#sheetConfirm"); await E.wait(1200);
-  await E.eval(() => window.__xhw.setSidebar(false)); await E.wait(200);
+  await E.page.click("#menuButton"); await E.wait(300); await E.page.click('.popup-menu [data-id="lift"]'); await E.wait(300); await E.page.click("#sheetConfirm"); await E.wait(1200);
+  await E.eval(() => window.__xhw.toc.close()); await E.wait(200);
   s = await refState(E); check("升成书：窗收起，牌组是书自己的（空）", !s.open && s.size === 0, JSON.stringify(s));
   const inFile = async () => { await E.eval(() => window.__xhw.project.flushLocal()); await E.wait(300); await E.pushNow(); await E.wait(800); const b = await cloudBook(await E.eval(() => window.__xhw.project.name())); return [...b.references].map(([k, v]) => k + td.decode(v)).join("|"); };
   await E.type("再写一句。"); await E.wait(400);

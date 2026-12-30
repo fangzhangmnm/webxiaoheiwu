@@ -1,4 +1,4 @@
-// 侧栏「按名字排」加回（v3.1.5）的无头实测：组标题两个钮都在、点了按自然序排（2 在 10 前，二在十前）、锁着时灰。created 2026-12-02 by Claude Opus 5.5
+// 目录行菜单「子节按名字重排」的无头实测（原来是侧栏的钮，v4.0.29 搬进菜单）：点了按自然序排（2 在 10 前，二在十前）、锁着时灰。created 2026-12-02 by Claude Opus 5.5
 //   用法：在仓目录里 node probe/sort-name/sort-name.mjs
 const ROOT = process.cwd();
 const { buildBundle, startServer, createWorld, makeChecker } = await import(ROOT + "/test/e2e-sync/harness.mjs");
@@ -24,18 +24,19 @@ try {
     void window.__xhw.openLocalBook({ fileName: "排序.webxiaoheiwu.zip", canWriteBack: true, read: async () => new Blob([bytes]), write: async () => "written" });
   }, { data: await b64(await book) });
   await A.page.waitForFunction(() => window.__xhw.project.active() && window.__xhw.project.current(), null, { timeout: 8000 }); await A.wait(300);
-  const header = () => A.eval(() => { window.__xhw.setSidebar(true); window.__xhw.sidebar.render(); return [...document.querySelectorAll("#edgeList li.header")].map((li) => li.textContent.trim() + [...li.querySelectorAll(".edge-sort")].map((b) => (b.disabled ? "(灰)" : "")).join("")); });
-  const h = await header();
-  check("组标题有「按名字排」「按日期排」两个钮", h.some((x) => x.includes("按名字排") && x.includes("按日期排")), h.join(" | "));
-  const kidsNow = () => A.eval(() => [...document.querySelectorAll("#edgeList li[data-block=children]")].map((li) => li.dataset.name.split("/").pop()));
+  await A.eval(() => window.__xhw.toc.open()); await A.wait(200);
+  const rowMenu = async () => { await A.page.click('#tocTree [data-key="正文.txt"] [data-act="menu"]'); await A.wait(150); await A.page.click('.popup-menu [data-id="more"]'); await A.wait(150); };
+  await rowMenu();
+  check("行菜单「更多」里有按名字、按日期重排子节", await A.eval(() => ["sortName", "sortDate"].every((id) => { const b = document.querySelector(`.popup-menu [data-id="${id}"]`); return b && !b.disabled; })));
+  const kidsNow = () => A.eval(() => [...document.querySelectorAll("#tocTree [data-key^='正文/']")].map((li) => li.dataset.key.split("/").pop()));
   check("排前是乱序", (await kidsNow()).join(",") === kids.join(","), (await kidsNow()).join(","));
-  await A.eval(() => { const li = [...document.querySelectorAll("#edgeList li.header")].find((l) => l.textContent.includes("子节")); [...li.querySelectorAll(".edge-sort")].find((b) => b.textContent === "按名字排").click(); });
+  await A.page.click('.popup-menu [data-id="sortName"]');
   await A.wait(300);
   const after = await kidsNow();
   check("点「按名字排」= 自然序（一 < 2 = 二 < 十 = 10，同键保持原先后）", after.join(",") === "第一话.txt,第2话.txt,第二话.txt,第十话.txt,第10话.txt", after.join(","));
-  check("状态栏说排好了", /已按名字排好 5 页/.test(await A.eval(() => document.body.innerText)));
+  check("说排好了", /已按名字排好 5 页/.test(await A.eval(() => document.body.innerText)));
   await A.eval(() => window.__xhw.project.toggleReadOnly()); await A.wait(200);
-  const h2 = await header();
-  check("锁着：两个钮都灰", h2.some((x) => x.includes("按名字排") && x.endsWith("(灰)(灰)")), h2.join(" | "));
+  await rowMenu();
+  check("锁着：两项都灰", await A.eval(() => ["sortName", "sortDate"].every((id) => document.querySelector(`.popup-menu [data-id="${id}"]`)?.disabled)));
 } finally { await w.close?.(); await server.close?.(); }
 process.exit(failed() ? 1 : 0);

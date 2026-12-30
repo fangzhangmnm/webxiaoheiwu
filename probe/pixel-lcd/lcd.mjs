@@ -44,7 +44,7 @@ for (const c of CASES) {
     const cvs = [...layer.querySelectorAll("canvas:not(.lcd-caret)")];
     return { ink: e.classList.contains("lcd-ink"), fill: cs.webkitTextFillColor, font: parseFloat(cs.fontSize), lh: parseFloat(cs.lineHeight), h: e.getBoundingClientRect().height, rect: (() => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })(),
       tiles: cvs.length, cw: cvs[0]?.width ?? 0, ch: cvs[0]?.height ?? 0, crect: cvs[0] ? (() => { const r = cvs[0].getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })() : null,
-      status: document.querySelector(".toast")?.textContent ?? "", dpr: devicePixelRatio, screen: document.body.classList.contains("lcd-screen"), padR: cs.paddingRight };
+      status: document.querySelector("#toast")?.textContent ?? "", dpr: devicePixelRatio, screen: document.body.classList.contains("lcd-screen"), padR: cs.paddingRight };
   });
   await page.screenshot({ path: join(SHOTS, `lcd-dpr${c.dpr}.png`) });
   await page.addStyleTag({ content: "body.lcd-screen .page { box-shadow: none !important; }" });   // 取色时先去掉四周压暗（它是盖在底色上的渐变）
@@ -137,7 +137,7 @@ for (const c of CASES) {
     p.style.maxWidth = `${p.getBoundingClientRect().width - 3 * cell()}px`; await new Promise((r) => setTimeout(r, 300));
     const narrowed = { cols: cols(), fits: fits(), ink: e.classList.contains("lcd-ink") };
     p.style.maxWidth = ""; await new Promise((r) => setTimeout(r, 300));
-    return { before, narrowed, back: { cols: cols(), fits: fits(), ink: e.classList.contains("lcd-ink") }, toast: document.querySelector(".toast").textContent };
+    return { before, narrowed, back: { cols: cols(), fits: fits(), ink: e.classList.contains("lcd-ink") }, toast: document.querySelector("#toast").textContent };
   });
   check(`${tag}：纸被挤窄又放宽（窗口大小没变）：格数跟着变、一直在 canvas、没有「行数对不上」`, narrow.narrowed.ink && narrow.back.ink && narrow.narrowed.cols === narrow.narrowed.fits && narrow.back.cols === narrow.back.fits && narrow.narrowed.cols < narrow.before.cols && !/行数/.test(narrow.toast), JSON.stringify(narrow));
   // 关液晶屏：没有没亮的点，纸回到原来的颜色

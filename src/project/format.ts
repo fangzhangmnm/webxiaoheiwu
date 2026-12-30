@@ -5,7 +5,7 @@
 //   ├─ graph.json                 清单：format / version=3 / minor / patch / wroteWith / readOnly?（修改锁跟着作品）/ cover?（封面来源页的路径）/ trunk[] / order{} / pages{ <路径>: { created, modified, hidden?, links? } }
 //   │                             · trunk = 主干上的根，按顺序（值 = pages/ 根下的文件名）。根下别的页不在主干上：有同名文件夹的 = 另一棵树的根，没有的 = 散页。
 //   │                             · order = 每个文件夹里的手排顺序：键 = 文件夹路径，值 = 那一层的文件名。没记的页排到那一层末尾（按名字自然排）。
-//   │                             · hidden = 这页自己的「不出门」旗子（Unity activeSelf）；有效值 = 自己 ∨ 任一祖先：导出 / 长图 / 字数统计跳过整支；导航 / 侧栏 / 检索照走。只写 true。
+//   │                             · hidden = 这页自己的「不出门」旗子（Unity activeSelf）；有效值 = 自己 ∨ 任一祖先：导出 / 长图 / 字数统计跳过整支；导航 / 目录 / 检索照走。只写 true。
 //   │                             · links = 指向（多对多）。界面 2026-12-02 起下线，文件里有的原样留着；没有就不写这个键。
 //   │                             · cover = 「设为封面」时的来源图片页（Thumbnails/thumbnail.png 仍是快照本体；这个字段只记出处，给导出取高清图）。
 //   │                             · version > 3 = too-new（整本只读不覆盖）；version 2 = 旧的平铺书，读进来按它的 tree 排进文件夹（migrate/graph-2-to-3.ts）；< 2 = not-project。

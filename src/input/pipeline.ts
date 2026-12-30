@@ -75,7 +75,7 @@ export function createInputPipeline(d: PipelineDeps): InputPipeline {
     const a = focused();
     if (a) return a;
     const l = lastField;
-    if (!l || !l.el.isConnected || l.el.offsetParent === null) return null;   // 已经不在屏上（sheet 关了 / 侧栏收了 / 换了显示）
+    if (!l || !l.el.isConnected || l.el.offsetParent === null) return null;   // 已经不在屏上（sheet 关了 / 窗关了 / 换了显示）
     l.focus();
     return focused() === l ? l : null;
   }

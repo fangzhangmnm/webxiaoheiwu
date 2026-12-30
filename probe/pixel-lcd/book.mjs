@@ -34,7 +34,7 @@ for (const dpr of (process.env.DPRS ?? "2,1.75").split(",").map(Number)) {
     await page.evaluate(({ data }) => { const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0)); void window.__xhw.openLocalBook({ fileName: "诗.webxiaoheiwu.zip", canWriteBack: true, read: async () => new Blob([bytes]), write: async () => "written" }); }, { data });
     if (await page.waitForFunction(() => window.__xhw.project.active(), null, { timeout: 2000 }).then(() => true, () => false)) break;
   }
-  await page.waitForFunction(() => window.__xhw.project.active() && document.querySelector("#editor").classList.contains("lcd-ink") && document.querySelector("#nodeTitle").classList.contains("lcd-ink"), null, { timeout: 30000 }).catch(async () => console.log("  waited 30 s; state:", await page.evaluate(() => ({ active: window.__xhw.project.active(), font: document.body.dataset.font, ink: document.querySelector("#editor").classList.contains("lcd-ink"), title: document.querySelector("#nodeTitle").classList.contains("lcd-ink"), toast: document.querySelector(".toast").textContent }))));
+  await page.waitForFunction(() => window.__xhw.project.active() && document.querySelector("#editor").classList.contains("lcd-ink") && document.querySelector("#nodeTitle").classList.contains("lcd-ink"), null, { timeout: 30000 }).catch(async () => console.log("  waited 30 s; state:", await page.evaluate(() => ({ active: window.__xhw.project.active(), font: document.body.dataset.font, ink: document.querySelector("#editor").classList.contains("lcd-ink"), title: document.querySelector("#nodeTitle").classList.contains("lcd-ink"), toast: document.querySelector("#toast").textContent }))));
   const geo = await page.evaluate(() => {
     const e = document.querySelector("#editor"), t = document.querySelector("#nodeTitle"), cs = getComputedStyle(e), tcs = getComputedStyle(t);
     const x0 = e.getBoundingClientRect().left + e.clientLeft + parseFloat(cs.paddingLeft), cell = parseFloat(cs.fontSize) * 0.75;
@@ -43,7 +43,7 @@ for (const dpr of (process.env.DPRS ?? "2,1.75").split(",").map(Number)) {
     const L0 = document.querySelectorAll(".lcd-layer")[0], cols = L0 ? Math.round(parseFloat(L0.style.width) / cell) : -1;
     return { bodyInk: e.classList.contains("lcd-ink"), titleInk: t.classList.contains("lcd-ink"), offCells: (tx - x0) / cell, cols, n: [...t.value].length, layers, lh: parseFloat(cs.lineHeight), font: parseFloat(cs.fontSize), align: tcs.textAlign };
   });
-  console.log("  toast:", await page.evaluate(() => document.querySelector(".toast").textContent), await page.evaluate(() => { const e = document.querySelector("#editor"); return { h: e.clientHeight, sh: e.scrollHeight, lh: getComputedStyle(e).lineHeight, w: e.clientWidth, pad: getComputedStyle(e).paddingLeft, val: e.value.length }; }));
+  console.log("  toast:", await page.evaluate(() => document.querySelector("#toast").textContent), await page.evaluate(() => { const e = document.querySelector("#editor"); return { h: e.clientHeight, sh: e.scrollHeight, lh: getComputedStyle(e).lineHeight, w: e.clientWidth, pad: getComputedStyle(e).paddingLeft, val: e.value.length }; }));
   check(`${tag}：正文和章节名都由 canvas 画`, geo.bodyInk && geo.titleInk && geo.layers.every((l) => !l.hidden && l.canvases > 0), JSON.stringify(geo.layers));
   check(`${tag}：章节名左边空的是整数格、落在正文的格子上（${geo.offCells.toFixed(3)} 格，一行 ${geo.cols} 格、标题 ${geo.n} 字）`, Math.abs(geo.offCells - Math.round(geo.offCells)) < 0.02 && Math.round(geo.offCells) === Math.floor((geo.cols - geo.n) / 2), JSON.stringify(geo));
   check(`${tag}：行高 = 10 个字像素（20 字档）`, Math.abs(geo.lh / (geo.font / 8) - 10) < 0.05, `${geo.lh} / ${geo.font}`);
@@ -67,11 +67,11 @@ for (const dpr of (process.env.DPRS ?? "2,1.75").split(",").map(Number)) {
   await page.screenshot({ path: join(SHOTS, `book-selection-dpr${dpr}.png`) });
   // 设置：液晶屏开着时「稿纸」藏着；关掉就露
   const rows = await page.evaluate(async () => {
-    const r = () => ({ ruled: document.querySelector("#paperGroup").hidden, lcd: document.querySelector("#lcdScreenRow").hidden, sec: document.querySelector("#readingModeSection summary").textContent });
+    const r = () => ({ ruled: document.querySelector("#paperGroup").hidden, lcd: document.querySelector("#lcdScreenRow").hidden });
     const a = r(); const t = document.querySelector("#lcdScreenToggle"); t.checked = false; t.dispatchEvent(new Event("change", { bubbles: true })); await new Promise((x) => setTimeout(x, 100));
     const b = r(); t.checked = true; t.dispatchEvent(new Event("change", { bubbles: true })); return { a, b };
   });
-  check(`${tag}：液晶屏开着时「稿纸」藏着、关了露出来；节名「显示」`, rows.a.ruled && !rows.a.lcd && !rows.b.ruled && rows.a.sec === "显示", JSON.stringify(rows));
+  check(`${tag}：液晶屏开着时「稿纸」藏着、关了露出来`, rows.a.ruled && !rows.a.lcd && !rows.b.ruled, JSON.stringify(rows));
   // 夜间 + 液晶屏关
   await page.evaluate(async () => {
     const pick = (v) => { const r = document.querySelector(`#themePicker input[value="${v}"]`); r.checked = true; r.dispatchEvent(new Event("change", { bubbles: true })); };
@@ -82,10 +82,9 @@ for (const dpr of (process.env.DPRS ?? "2,1.75").split(",").map(Number)) {
   const night = await page.evaluate(() => ({ theme: document.documentElement.dataset.theme, bg: getComputedStyle(document.querySelector(".page")).backgroundColor }));
   check(`${tag}：夜间配色`, night.theme === "night" && night.bg === "rgb(18, 17, 16)", JSON.stringify(night));
   await page.screenshot({ path: join(SHOTS, `book-night-dpr${dpr}.png`) });
-  await page.evaluate(() => { window.__xhw.setSidebar?.(true); document.querySelector("#readingModeSection").open = true; });
-  await page.evaluate(() => { const b = [...document.querySelectorAll("button")].find((x) => /settings|设置/.test(x.id + x.getAttribute("aria-label"))); b?.click(); });
+  await page.click("#lookButton");
   await page.waitForTimeout(300);
-  await page.screenshot({ path: join(SHOTS, `settings-night-dpr${dpr}.png`) });
+  await page.screenshot({ path: join(SHOTS, `look-night-dpr${dpr}.png`) });
   check(`${tag}：没有页面错误`, errors.length === 0, errors.slice(0, 3).join(" | "));
   await browser.close();
 }

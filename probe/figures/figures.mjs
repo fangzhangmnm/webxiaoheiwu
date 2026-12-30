@@ -16,7 +16,7 @@ try {
   const drawn = () => A.eval(() => [...document.querySelectorAll("#markdownPage .md-picture img, #markdownPage img")].filter((i) => i.closest(".md-image")).map((i) => `${i.naturalWidth}x${i.naturalHeight}`).join());
   const toast = () => A.eval(() => document.getElementById("toast")?.textContent ?? "");
   const pages = () => A.eval(() => window.__xhw.project.nodeNames().filter((n) => /png|jpg/.test(n)).sort().join());
-  const side = () => A.eval(() => [...document.querySelectorAll("#edgeList li")].map((l) => l.textContent.replace(/设日期/g, "").trim()).join("|"));
+  const side = () => A.eval(() => [...document.querySelectorAll("#tocTree .wbe-tree-name")].map((l) => l.textContent.trim()).join("|"));
   const sheet = () => A.eval(() => document.getElementById("sheet").classList.contains("hidden") ? null : [...document.querySelectorAll("#sheetChoices button")].map((b) => b.textContent + (b.classList.contains("primary") ? "*" : "") + (b === document.activeElement ? "!" : "")).join("|"));
 
   // ── 单篇稿：先变成书，图落在原来的光标那儿 ──
@@ -30,10 +30,10 @@ try {
 
   // ── 撤销、重做 ──
   await key("Control+z"); check("撤销：正文退回去，图还在书里", (await A.text()) === "前后" && (await pages()) === `${dir}/图1.png`, JSON.stringify([await A.text(), await pages()]));
-  await A.eval(() => window.__xhw.setSidebar(true)); await A.wait(400);
-  check("侧栏：单独列在「正文里没用到的图」", /正文里没用到的图\|图1/.test(await side()) && !/配图/.test(await side()), await side()); await shot("loose");
+  await A.eval(() => window.__xhw.toc.open()); await A.wait(400);
+  check("目录：单独列在「正文里没用到的图」", /正文里没用到的图 1/.test(await side()) && !/配图/.test(await side()), await side()); await shot("loose");
   await A.eval(() => window.__xhw.focusWriting()); await key("Control+y", 900);
-  check("重做：图回来，侧栏收成「配图 1」", (await A.text()).includes("图1.png") && /配图 1/.test(await side()) && !/没用到/.test(await side()), JSON.stringify([await A.text(), await side()]));
+  check("重做：图回来，目录收成「配图 1」", (await A.text()).includes("图1.png") && /配图 1/.test(await side()) && !/没用到/.test(await side()), JSON.stringify([await A.text(), await side()]));
 
   // ── 查重 ──
   await A.eval(() => window.__xhw.focusWriting()); await key("Control+End", 100); await key("Enter", 100); await picture(300, 200, 1); await key("Control+v", 900);
@@ -55,10 +55,10 @@ try {
   const before = await A.text(); await A.page.keyboard.press("Escape"); await A.wait(400); if (await sheet()) await A.page.click("#sheetCancel"); await A.wait(300); check("取消：什么都没放", (await A.text()) === before);
   await A.eval(() => navigator.clipboard.writeText("只是字")); await A.eval(() => window.__xhw.focusWriting()); await key("Control+Shift+v", 500); check("Ctrl+Shift+V 贴字照旧", (await A.text()) === before + "只是字", JSON.stringify((await A.text()).slice(-30)));
 
-  // ── 侧栏点开、翻页跳过 ──
-  const count = (await pages()).split(",").length; await A.page.click("#edgeFigures"); await A.wait(300); check("点开「配图」逐张列", (await A.eval(() => document.querySelectorAll("#edgeList .is-figure").length)) === count, String(count)); await shot("side");
+  // ── 目录点开、翻页跳过 ──
+  const count = (await pages()).split(",").length; await A.page.locator("#tocTree .wbe-tree-row", { hasText: "配图" }).click(); await A.wait(300); check("点开「配图」逐张列", (await A.eval(() => document.querySelectorAll("#tocTree [data-key$='.png']").length)) === count, String(count)); await shot("side");
   await A.eval(() => { window.__xhw.project.newSibling("第二页", "md"); }); await A.wait(500); await A.eval(() => window.__xhw.project.prevPage()); await A.wait(500); check("从下一页翻回来：直接到这一页，不停在图上", (await A.eval(() => window.__xhw.project.current())) === page);
-  await A.eval(() => window.__xhw.setSidebar(false)); await A.wait(300);
+  await A.eval(() => window.__xhw.toc.close()); await A.wait(300);
 
   // ── 拷到别的文件夹里的页：地址跟着改 ──
   await A.eval(() => window.__xhw.focusWriting()); await key("Control+a", 200); await key("Control+c", 200);

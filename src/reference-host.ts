@@ -1,7 +1,7 @@
 // 参考窗的宿主适配层（ADR-0016；2026-09-29）。created 2026-09-29 by Claude Fable 5.1
 //
 // 参考窗本体 = @internal/reference-window（家族共享库：牌组模型 + 默认视图）。本文件是 WXHW 里**唯一**认识那个库的地方：
-//   · 注入：菜单端口（ui/popup-menu）、文案（i18n）、地板（顶栏下缘）、导入漏斗（图片走 image/ 的减肥管线，文字原样）；层级 = 侧栏之下（styles.css --z-window）
+//   · 注入：菜单端口（零件库的弹出菜单）、文案（i18n）、地板（顶栏下缘）、导入漏斗（图片走 image/ 的减肥管线，文字原样）；层级 = 和目录窗同一叠，顶栏之下（styles.css --z-window）
 //   · 持久化：整个 `.webxiaoheiwu/references/` 目录（manifest.json + 字节）经库的 encodeDeck / decodeDeck 进出，本文件只搬字节
 //     （mode/session 对目录零知识：保存前 collect、开书后 apply——ADR-0016）
 //   · 链接卡（user 2026-09-29「link图片页和文字页…一个立绘只用存一次」）：卡上 target = "page:<页名>"，内容从书里现取，只显示不存；
@@ -9,7 +9,7 @@
 //   · 脏：加 / 删 / 挪卡 = 正经改动（mode.noteReferencesChanged）；翻页 / 滚动 / 字号 / 窗口位置 = 随下次保存写，不标脏（ADR-0010 口径）
 //   · 单篇稿子（没开着书）也能开：放进来的卡只在内存里，不进任何文件，换一篇还在，刷新就没了。开书时收到一边，换成书自己的参考；关了书再拿出来（仓主 2026-12-25「单文件能给我开放一下临时的参考小窗吗」；Claude Code，会话 wxhw-kb5）
 //   · 清单比库新（DeckManifestTooNewError）→ 目录原样带着、保存时原样写回、状态行如实说；不吞、不猜
-// 推不拉（user 2026-09-29「+里面去pull蛮akward的…在页面上加一个send to reference」）：「发到参考窗」在边栏的页行菜单里，
+// 推不拉（user 2026-09-29「+里面去pull蛮akward的…在页面上加一个send to reference」）：「发到参考窗」在目录的行菜单里，
 //   宿主直接 deck.add，库不参与；参考窗自己的 ＋ 只剩导入文件 / 粘贴（云盘项藏掉）。
 import "@internal/reference-window";
 import type { WpReferenceWindow, RefMenuPort, RefPanelRect } from "@internal/reference-window";
@@ -147,7 +147,7 @@ export function createReferenceHost(d: ReferenceHostDeps) {
     }
   }
 
-  // ── 对外：推（边栏「发到参考窗」）/ 开关 ──
+  // ── 对外：推（目录行「发到参考窗」）/ 开关 ──
   /** 把书里的一页发到参考窗：链接卡（不复制字节）。已有同一页的卡 → 翻过去。 */
   function sendPage(name: string): void {
     const kind = nodeKind(name) === "image" ? "image" : isTextPage(name) ? "text" : null;

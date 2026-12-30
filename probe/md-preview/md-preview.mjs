@@ -110,12 +110,12 @@ try {
   await caret(A, "$x^2"); await shown(A); await A.eval(() => document.getElementById("editor").blur()); await A.wait(100); check("焦点离开正文：收", !(await look(A)).on);
   await caret(A, "$x^2"); await shown(A); const box = await look(A); await A.page.mouse.click((box.l + box.r) / 2, (box.t + box.b) / 2); await A.wait(150);
   check("点预览：焦点、光标都还在正文里", (await look(A)).on && (await A.eval(() => document.activeElement?.id)) === "editor");
-  await A.eval(() => window.__xhw.setSidebar(true)); await A.eval(() => document.getElementById("edgeSearch")?.focus()); await A.wait(150); await A.eval(() => window.__xhw.setSidebar(false));
+  await A.eval(() => window.__xhw.toc.open()); await A.eval(() => document.getElementById("tocSearch")?.focus()); await A.wait(150); await A.eval(() => window.__xhw.toc.close());
   await caret(A, "$x^2"); await shown(A); await A.eval(() => window.__xhw.project.toggleReadOnly()); await A.wait(500);
   check("锁上（修改锁）：还是原文，预览还露着", (await look(A)).on && (await A.eval(() => document.getElementById("editor").readOnly && !["md-finished", "md-editing"].some((c) => document.body.classList.contains(c)))));
-  await A.eval(() => document.getElementById("edgeWysiwyg").click()); await A.page.waitForFunction(() => document.body.classList.contains("md-finished"), null, { timeout: 5000 }); await A.wait(150);
+  await A.eval(() => document.getElementById("lookWysiwyg").click()); await A.page.waitForFunction(() => document.body.classList.contains("md-finished"), null, { timeout: 5000 }); await A.wait(150);
   check("锁着切到所见即所得：预览收了", !(await look(A)).on);
-  await A.eval(() => document.getElementById("edgeWysiwyg").click()); await A.page.waitForFunction(() => !document.body.classList.contains("md-finished"), null, { timeout: 5000 });
+  await A.eval(() => document.getElementById("lookWysiwyg").click()); await A.page.waitForFunction(() => !document.body.classList.contains("md-finished"), null, { timeout: 5000 });
   await A.eval(() => { document.querySelector('#editorFontPicker input[value="pixel"]').click(); }); await A.wait(700); await caret(A, "$x^2");
   check("锁着、像素字体照原文：光标进公式照样露", (await shown(A)).on); await shot(A, "pixel");
   await A.eval(() => window.__xhw.project.toggleReadOnly()); await A.eval(() => { document.querySelector('#editorFontPicker input[value="sans"]').click(); }); await A.wait(400);
@@ -140,7 +140,7 @@ try {
 
   // ── 包取不到 ──
   const B = await device("B"); await open(B); await B.ctx.route(/katex\.min\.js/, (r) => r.abort());
-  await go(B, "推导.md"); await caret(B, "$x^2"); await B.wait(500); const toast = () => B.eval(() => document.querySelector(".toast").textContent);
+  await go(B, "推导.md"); await caret(B, "$x^2"); await B.wait(500); const toast = () => B.eval(() => document.querySelector("#toast").textContent);
   check("包取不到：说一句，正文照写", !(await look(B)).on && /公式预览/.test(await toast()), await toast());
   const asked = B.got.length; await caret(B, "再设 $"); await caret(B, "$x^2"); check("这一次写作里不再试", B.got.length === asked, `${asked} ${B.got.length}`);
   await B.ctx.unroute(/katex\.min\.js/); await B.eval(() => document.getElementById("editor").blur()); await B.wait(80); await caret(B, "$x^2"); check("离开再回来：再试，画得出", (await shown(B, "x^2 + 1")).on);

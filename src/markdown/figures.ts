@@ -1,5 +1,5 @@
 // 正文里用着哪些图片页（纯函数，不碰 DOM）。created 2026-12-26 by Claude Code（会话 wxhw-kb5；仓主「贴图管理 同意」：侧栏不逐张列，只写「配图 3」，没用到的单独列出来）
-//   用没用着 = 现算的，不存进书：正文里写着它的地址就是用着。所以把那一行删掉、撤销回来，侧栏跟着变。
+//   用没用着 = 现算的，不存进书：正文里写着它的地址就是用着。所以把那一行删掉、撤销回来，目录跟着变。
 import { nodeKind } from "../project/format.ts";
 import { childDir, dirKey, pathDir } from "../project/page-path.ts";
 import { pageLookup } from "./page-target.ts";

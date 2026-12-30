@@ -65,14 +65,14 @@ const look = (dev) => dev.eval(() => {
   const e = document.getElementById("editor"), h = document.getElementById("markdownPage"), cm = h.querySelector(".cm-content"), seen = (x) => !!x && x.getClientRects().length > 0 && getComputedStyle(x).visibility !== "hidden" && x.getBoundingClientRect().height > 0;
   const a = document.activeElement, card = h.querySelector(".math-preview");
   return { raw: seen(e), rich: seen(cm), writable: cm?.isContentEditable ?? false, mode: ["pending", "finished", "editing"].filter((m) => document.body.classList.contains("md-" + m)).join(), focus: a === e ? "raw" : cm && cm.contains(a) ? "rich" : a?.id || a?.tagName, value: e.value, sel: [e.selectionStart, e.selectionEnd], dir: e.selectionDirection,
-    marks: h.querySelectorAll(".md-mark, .md-tex, .md-source, .is-bare").length, math: h.querySelectorAll(".katex").length, card: !!card && !card.hidden, drawn: cm ? [...cm.querySelectorAll(".cm-line")].map((l) => l.textContent.replace(/[​⁠]/g, "")) : [], top: document.querySelector("main.surface").scrollTop, status: document.querySelector(".toast")?.textContent ?? "" };
+    marks: h.querySelectorAll(".md-mark, .md-tex, .md-source, .is-bare").length, math: h.querySelectorAll(".katex").length, card: !!card && !card.hidden, drawn: cm ? [...cm.querySelectorAll(".cm-line")].map((l) => l.textContent.replace(/[​⁠]/g, "")) : [], top: document.querySelector("main.surface").scrollTop, status: document.querySelector("#toast")?.textContent ?? "" };
 });
 const until = async (dev, want, ms = 4000) => { const end = Date.now() + ms; for (;;) { const s = await look(dev); if (want(s) || Date.now() > end) return s; await dev.wait(40); } };
 /** 等到那一种显示：两个编辑面只许活一个。 */
 const editing = (dev) => until(dev, (s) => s.mode === "editing" && s.rich);
 const alone = (s) => s.raw !== s.rich && (s.mode === "editing" ? s.rich && s.writable && s.focus !== "raw" : true);
 const go = async (dev, name) => { await dev.eval((n) => window.__xhw.project.jump(n), name); await dev.wait(120); };
-const toggle = async (dev) => { await dev.eval(() => document.getElementById("edgeWysiwyg").click()); await dev.wait(60); };
+const toggle = async (dev) => { await dev.eval(() => document.getElementById("lookWysiwyg").click()); await dev.wait(60); };
 const key = async (dev, ...list) => { for (const k of list) { await dev.page.keyboard.press(k); await dev.wait(30); } await dev.wait(60); };
 const type = async (dev, text) => { await dev.page.keyboard.type(text, { delay: 8 }); await dev.wait(80); };
 const shot = async (dev, name) => { if (SHOTS) await dev.page.screenshot({ path: `${SHOTS}/${name}.png`, caret: "initial" }); };
@@ -85,7 +85,7 @@ const J = JSON.stringify;
 
 try {
   if (part("缺")) {
-    const A = await w.device("A"); await open(A); await go(A, "混排.md"); let s = await editing(A); const on = () => A.eval(() => { const b = document.getElementById("edgeWysiwyg"); return [b.hidden, b.getAttribute("aria-pressed")].join(); });
+    const A = await w.device("A"); await open(A); await go(A, "混排.md"); let s = await editing(A); const on = () => A.eval(() => { const b = document.getElementById("lookWysiwyg"); return [b.hidden, b.getAttribute("aria-pressed")].join(); });
     check("没选过的设备：Markdown 页一打开就是所见即所得", alone(s) && s.value === MIX && (await on()) === "false,true", J([s.mode, await on()]));
     await A.eval(() => window.__xhw.focusWriting()); await caret(A, "最后一行。"); await type(A, "写"); check("能写", (await look(A)).value.includes("最后一行。写"));
     await toggle(A); await until(A, (x) => x.mode === ""); await A.page.reload(); await open(A); await go(A, "混排.md"); await A.wait(500); s = await look(A); check("切到原文：重开 app 还是原文", alone(s) && s.raw && (await on()) === "false,false", J(s.mode));
@@ -95,7 +95,7 @@ try {
 
   if (part("切")) {
     const A = await device("A"); await open(A); let s = await look(A);
-    const entry = () => A.eval(() => { const b = document.getElementById("edgeWysiwyg"); return { hidden: b.hidden, on: b.getAttribute("aria-pressed"), title: b.title }; });
+    const entry = () => A.eval(() => { const b = document.getElementById("lookWysiwyg"); return { hidden: b.hidden, on: b.getAttribute("aria-pressed"), title: b.title }; });
     check("纯文本页：没有切换钮，照原文", (await entry()).hidden && s.raw && !s.rich);
     await go(A, "混排.md"); s = await look(A);
     check("选过原文的设备：照原文写，不取画法的包", !(await entry()).hidden && (await entry()).on === "false" && s.raw && !s.rich && !A.got.some((n) => /markdown-view/.test(n)), J([await entry(), A.got]));

@@ -1,10 +1,11 @@
 /* ═══ z-index band 表（2026-09-10，抄 WeebPaint styles.css 顶部：**全仓唯一允许出现 z-index 数字的地方**；test/z-index.test.mjs 机械执法，局部 ≤3 的层内小序放行）
-   不变量：page（纸面内浮件：话筒/候选/锁卡/横幅）< chrome（顶栏/侧栏；侧栏遮罩 = chrome-1）< overlay（书库一屏）< drawer（设置抽屉，能开在书库之上；其遮罩 = drawer-1）
+   不变量：page（纸面内浮件：话筒/候选/锁卡/横幅）< window（目录 / 参考窗）< chrome（顶栏）< overlay（书库一屏）< drawer（设置抽屉，能开在书库之上；其遮罩 = drawer-1）
            < menu（弹出菜单，能从抽屉行弹）< popover（菜单内再弹）< toast < idle（闲置模糊）< busy < modal（sheet；解锁循环在 busy 外）< gate（冲突必 surface）< notice < error
    user 2026-09-10「麦克风按钮和边栏的 z order 乱了。z order 的问题系统解决一下」：话筒以前 7 > 侧栏 5。 ═══ */
 :root {
   --z-page: 5;
   --z-adv-stage: 4;   /* 对话框模式的台（背景图，v3.0.0）：纸面浮件（page：对话框 / 话筒 / ‹ ›）之下；参考窗（chrome − 2）自然在它上面 */
+  --z-window: 7;      /* 浮窗那一叠（目录 / 参考窗）的底数：零件库按叠放次序往上加，要是纯数字；纸面之上、顶栏之下 */
   --z-chrome: 10;
   --z-overlay: 300;
   --z-drawer: 350;
@@ -14,7 +15,7 @@
   --z-idle: 470;
   --z-busy: 490;
   --z-modal: 500;
-  --z-ime: 530;      /* 内置输入法候选条：高于 sheet(500)、低于 gate/notice——名字 sheet / 侧栏检索框里打字候选也在最上（user 2026-09-10「输入法的 z order 不对」） */
+  --z-ime: 530;      /* 内置输入法候选条：高于 sheet(500)、低于 gate/notice——名字 sheet / 目录检索框里打字候选也在最上（user 2026-09-10「输入法的 z order 不对」） */
   --z-gate: 540;
   --z-notice: 560;
   --z-error: 9999;
@@ -214,7 +215,7 @@ html:has(> body.pip-body) { overflow: hidden; height: 100%; }   /* 挡住 body �
 .pip-body::-webkit-scrollbar { display: none; }
 .pip-body .page { margin: 0; width: auto; max-width: none; min-height: 0; border: 0; border-radius: 0; box-shadow: none; padding: 8px 32px calc(var(--editor-lh) + 8px) 14px; }
 /* 点名藏，不用 .page > :not(.page-body)：稿纸量尺的探针和孪生框（paper.ts）也是 .page 的直接子元素，藏了就量不出正文高度 */
-.pip-body .parent-link, .pip-body .page-date, .pip-body .node-title-row, .pip-body .page-image, .pip-body .page-foot-row, .pip-body .mic-button, .pip-body .toast, .pip-body .lock-card, .pip-body .child-toc { display: none !important; }
+.pip-body .parent-link, .pip-body .page-date, .pip-body .node-title-row, .pip-body .page-image, .pip-body .page-foot-row, .pip-body .mic-button, .pip-body .status-toast, .pip-body .lock-card, .pip-body .child-toc { display: none !important; }
 .pip-body .candidates { top: 2px; bottom: auto; max-width: calc(100% - 8px); }   /* 候选条在小窗顶上：盖住最旧的一两行，正在写的那一行（第三行）一直露着 */
 .pip-status { position: fixed; top: 7px; right: 8px; display: flex; flex-direction: column; gap: 6px; color: var(--ink-muted); opacity: 0.45; pointer-events: none; z-index: var(--z-page); }   /* 小、淡、不压字、悬停不变样 */
 .pip-status svg { display: block; width: 14px; height: 14px; }
@@ -1320,9 +1321,9 @@ html:has(> body.pip-body) { overflow: hidden; height: 100%; }   /* 挡住 body �
   z-index: var(--z-toast);
 }
 .offline-bar.hidden { display: none; }
-body:has(.offline-bar:not(.hidden)) .toast { bottom: calc(var(--sheet-bottom) + 50px); }
+body:has(.offline-bar:not(.hidden)) .status-toast { bottom: calc(var(--sheet-bottom) + 50px); }
 body.adv .offline-bar { bottom: calc(var(--sheet-bottom) + 20px + var(--adv-h, 0px) + 18px); }
-body.adv:has(.offline-bar:not(.hidden)) .toast { bottom: calc(var(--sheet-bottom) + 20px + var(--adv-h, 0px) + 54px); }
+body.adv:has(.offline-bar:not(.hidden)) .status-toast { bottom: calc(var(--sheet-bottom) + 20px + var(--adv-h, 0px) + 54px); }
 .offline-bar[data-state="syncing"] { cursor: default; }
 .offline-bar .ico { width: 14px; height: 14px; flex: none; }
 
@@ -1543,7 +1544,6 @@ body.adv:has(.offline-bar:not(.hidden)) .toast { bottom: calc(var(--sheet-bottom
 .sheet-pick li > button .ico { width: 16px; height: 16px; flex: 0 0 auto; color: var(--ink-muted); }
 .sheet-pick li > button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet-pick li > button .pick-hint { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-muted); font-size: 11px; font-weight: 400; }
-.edge-path { flex: 0 1 auto; min-width: 0; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-muted); font-size: 11px; }
 .sheet-pick li[aria-selected="true"] > button { background: var(--paper, #f1e6cf); font-weight: 600; }
 .sheet-choice { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line-strong, #c9b89a); background: var(--paper, #f1e6cf); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .sheet-choice.primary { background: var(--accent, #a05826); color: #fff; border-color: transparent; }
@@ -1686,7 +1686,6 @@ body[data-page-kind="image"] .page-body { flex: none; }
 .page-image.natural img { max-width: none; max-height: none; cursor: zoom-out; }
 .page-image-bar { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--ink-soft); }
 .page-image-meta { font-variant-numeric: tabular-nums; }
-.edge-kind { flex: none; width: 14px; height: 14px; color: var(--ink-soft); }
 .sheet-check { display: flex; align-items: center; gap: 8px; margin: 10px 0 2px; font-size: 14px; cursor: pointer; }
 .sheet-check.hidden { display: none; }
 .node-title.locked { color: var(--ink-muted); }
@@ -1700,22 +1699,26 @@ body[data-page-kind="image"] .page-body { flex: none; }
 .doc-main .doc-name { flex: 1 1 auto; min-width: 0; }
 .doc-badge { margin-left: 0; }
 .doc-lead { width: 13px; flex: none; }
-.toast {
+.status-toast {
   position: fixed; left: 50%; bottom: calc(var(--sheet-bottom) + 14px); transform: translateX(-50%); z-index: var(--z-toast);   /* 图库屏（8）之上：图库里的状态提示也得看见 */
   max-width: min(86%, 560px); padding: 6px 12px; border-radius: 999px;
   background: color-mix(in srgb, var(--ink) 86%, transparent); color: var(--bg);
   font-family: var(--font-ui); font-size: 12px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   box-shadow: var(--shadow); pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 180ms ease, visibility 0s linear 180ms;
 }
-.toast.show { opacity: 1; visibility: visible; transition: opacity 120ms ease; }
-.toast.error { background: var(--danger); color: #fff; }
-body:has(.candidates:not(.hidden)) .toast { bottom: calc(var(--sheet-bottom) + 64px); }   /* 候选条已不在 .page 里：兄弟选择器换成 body:has */
+/* 状态行自己一个类名：`.toast` 归零件库的提示条（带钮、不自动藏），两套规则不相混（v4.0.29） */
+.notice-stack { bottom: calc(var(--sheet-bottom) + 14px); }
+body:has(.candidates:not(.hidden)) .notice-stack { bottom: calc(var(--sheet-bottom) + 64px); }
+body.adv .notice-stack { bottom: calc(var(--sheet-bottom) + 20px + var(--adv-h, 0px) + 74px); }
+.status-toast.show { opacity: 1; visibility: visible; transition: opacity 120ms ease; }
+.status-toast.error { background: var(--danger); color: #fff; }
+body:has(.candidates:not(.hidden)) .status-toast { bottom: calc(var(--sheet-bottom) + 64px); }   /* 候选条已不在 .page 里：兄弟选择器换成 body:has */
 /* 语音模式退格钮（话筒左邻，只在纯口述时出现）。Quest「键盘不在本页」提示条 + 压暗 2026-09-04 撤（user：光标失踪本身看得见，没有煤气灯疑惑）；焦点找回逻辑留在 app.ts */
 .mic-side { right: calc(max(0px, 50% - var(--box-max) / 2) + 70px); width: 40px; height: 40px; bottom: calc(var(--sheet-bottom) + 18px); }
 .mic-side .ico { width: 18px; height: 18px; }
 /* 话筒悬浮在纸面右下、不占版面；页脚字数统计露着时往上让一让（user 2026-09-10「麦克风也是悬浮的，如果和字数统计挡了可以稍微往上挪一点」）。#wordCount 在 DOM 里排在话筒前面，兄弟选择器够用 */
 /* ── 纸面亲缘（v2.1.9，user 2026-09-26「父亲页面拉到最下面可以显示孩子页面的目录列表，然后标题栏也有回到上一级的链接，这样导航就舒服」）──
-   回上一级：章节名上方一行 `.. 父页名`（UI 小字；与侧栏 `..` 行同语汇）；顶层页 hidden（顶栏已是书名）。 */
+   回上一级：章节名上方一行 `.. 父页名`（UI 小字）；顶层页 hidden（顶栏已是书名）。 */
 .parent-link { display: none; align-self: center; align-items: center; gap: 6px; max-width: 100%; margin: 0 0 4px; padding: 2px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-soft); font-family: var(--font-ui); font-size: 12px; line-height: 1.4; cursor: pointer; }
 body[data-project] .parent-link:not([hidden]) { display: inline-flex; }
 .parent-link .edge-dots { flex: none; letter-spacing: 1px; }
@@ -1764,58 +1767,38 @@ button, .top-bar, .drawer, .menu-panel, .mic-button, .lock-card, .candidates { -
 /* ── iOS 软键盘：visualViewport → --kb-offset，进 --sheet-bottom（.surface 底部让位；光标 / 候选 / 话筒都在可见区，user 2026-09-04「屏幕没跟上，被键盘遮挡，候选也看不到」）── */
 
 
-/* ═══ 2.0 侧栏（☰ 唯一入口；user 2026-09-10「只有一个三条杠」「侧栏不应默认开」「侧栏不平衡，放在右边试试看」）：顶部 书库/设置 两入口 + 工程内导航（当前节点的出边，ADR-0008）。
-   开关 = body[data-edges]（默认 0）。永远是纸面之上的一层浮层、不推纸面（user 2026-09-10「windows 上面弹侧栏的时候写作区不应该位移，而是侧栏在上面一个图层里」）；窄屏（≤900px）加遮罩。零全图、零计数。 ═══ */
-.edge-sidebar {
-  position: fixed; top: 52px; bottom: 12px; right: 12px; width: 280px;   /* 240 → 280（v3.1.2，user 12-01「目录自己也可以稍微宽一点」） */
-  display: none; flex-direction: column; gap: 8px; padding: 10px;
+/* ═══ 目录浮窗（v4.0.29，用户 2026-12-29「右栏非常反人类」「catsup是可以显示树」；工单 ai-docs/workorders/toc-window.md）═══
+   行、拖拽、圆钮、斜纹角的样子归零件库（vendor/internal-css/workbench-elements.css）；这里只有窗的底色边框、头上那两行和空状态。 */
+.toc-window {
+  position: fixed; display: flex; flex-direction: column; box-sizing: border-box; min-height: 0;
   border: 1px solid var(--line-strong); border-radius: 12px; background: var(--bg-1); color: var(--ink);
-  font-family: var(--font-ui); font-size: 13px; z-index: var(--z-chrome); box-sizing: border-box; box-shadow: var(--shadow);
+  font-family: var(--font-ui); font-size: 13px; box-shadow: var(--shadow); --wbe-tree-hover: color-mix(in srgb, var(--ink) 8%, transparent);
 }
-body[data-edges="1"] .edge-sidebar { display: flex; }
-.edge-backdrop { display: none; position: fixed; inset: 0; z-index: calc(var(--z-chrome) - 1); background: rgba(58, 40, 24, 0.22); }   /* 顶栏（5）之下：☰ 仍可点 */
-.edge-entries { display: flex; gap: 6px; }
-/* 四个入口只留图标（user 2026-09-30「也许就 icon 就够了」：四个带字挤成两行）；文字留给读屏（.edge-entry span 视觉隐藏）+ title 悬停 */
-.edge-entry { flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 0; padding: 9px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-0); color: var(--ink); font: inherit; cursor: pointer; }
-.edge-entry[aria-pressed="true"] { color: var(--accent-strong); border-color: var(--accent-strong); }   /* 开着的模式入口（对话框，v3.0.2）：强调色 */
-.edge-entry:hover, .edge-entry:focus-visible { background: color-mix(in srgb, var(--ink) 8%, var(--bg-0)); }
-.edge-entry .ico { width: 18px; height: 18px; flex: none; }
-.edge-entry span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.edge-entry[hidden] { display: none; }
-/* 孤儿页入口（2026-09-30）：导航底部一行小字钮，有孤儿才露 */
-.edge-orphans { align-self: flex-start; margin: 2px 0 0; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--ink-soft); font: inherit; font-size: 12px; cursor: pointer; }
-.edge-orphans:hover, .edge-orphans:focus-visible { background: color-mix(in srgb, var(--ink) 8%, var(--bg-0)); color: var(--ink); }
-.edge-orphans[hidden] { display: none; }   /* 参考窗入口在 txt 稿上藏（display 规则会盖过 hidden 属性，得点名） */
-.edge-txt { display: flex; flex-direction: column; gap: 6px; }
-.edge-txt[hidden] { display: none; }
-.edge-txt .edge-entry { flex: none; justify-content: flex-start; gap: 8px; padding: 9px 10px; }   /* 单篇稿的动词（变成书 / 换种类）：带字，不跟着顶上那排只留图标 */
-.edge-txt .edge-entry span { position: static; width: auto; height: auto; clip: auto; text-overflow: ellipsis; }
-.edge-pane { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1 1 auto; }
-.edge-pane[hidden] { display: none; }
-.edge-head { display: flex; align-items: center; gap: 6px; }
-.edge-titles { min-width: 0; flex: 1; }
-.edge-node { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.edge-project { color: var(--ink-soft); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.edge-search { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-0); color: var(--ink); font: inherit; }
-.edge-list { list-style: none; margin: 0; padding: 0; flex: 1 1 auto; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
-.edge-row { display: flex; align-items: center; gap: 4px; }
-.edge-row.header { color: var(--ink-soft); font-size: 11px; text-transform: none; padding: 6px 4px 2px; }
-.edge-row.header > span { flex: 1; }
-.edge-sort { flex: none; background: transparent; border: none; border-radius: 4px; padding: 0 4px; color: var(--ink-soft); font: inherit; font-size: 11px; cursor: pointer; }   /* 一键按名字排（v3.1.0） */
-.edge-sort:hover:not(:disabled), .edge-sort:focus-visible { color: var(--accent-strong); background: color-mix(in srgb, var(--ink) 8%, transparent); }
-.edge-sort:disabled { opacity: 0.4; cursor: default; }
-.edge-row.figures .edge-main { color: var(--ink-soft); }
-.edge-row.figures .edge-main > .ico:last-child { width: 12px; height: 12px; margin-left: auto; }
-.edge-row.is-figure { padding-left: 14px; }   /* 「配图 3」点开之后逐张列（v4.0.25） */
-.edge-row.empty { color: var(--ink-soft); padding: 8px 4px; line-height: 1.5; }
-.edge-main { flex: 1; min-width: 0; text-align: left; background: transparent; border: none; border-radius: 6px; padding: 7px 8px; color: var(--ink); font: inherit; cursor: pointer; display: flex; align-items: center; gap: 6px; }
-.edge-main:hover, .edge-main:focus-visible { background: color-mix(in srgb, var(--ink) 8%, transparent); }
-.edge-row.current .edge-main { background: color-mix(in srgb, var(--accent) 14%, transparent); }
-.edge-name { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.edge-ext { flex: none; color: var(--ink-muted); font-size: 11px; }   /* Markdown 页行里淡淡的 .md（v4.0.1） */
-.edge-date { flex: none; background: transparent; border: none; border-radius: 4px; padding: 4px 2px; color: var(--ink-soft); font: inherit; font-size: 11px; font-variant-numeric: tabular-nums; cursor: pointer; }   /* 右边那格 = 立项日期（v3.1.1）；点 = 面板 */
-.edge-date:hover, .edge-date:focus-visible { color: var(--accent-strong); background: color-mix(in srgb, var(--ink) 8%, transparent); }
-.edge-date.unset { opacity: 0.45; }
+.toc-window[hidden] { display: none; }
+.toc-head { flex: none; display: flex; align-items: center; gap: 2px; min-height: 40px; padding: 0 6px 0 38px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }   /* 左边 38 = 零件库的圆钮 */
+.toc-head:active { cursor: grabbing; }
+.toc-title { flex: 1 1 auto; min-width: 0; font-weight: 600; color: var(--ink-soft); }
+.toc-window .row-icon-button { flex: none; width: 32px; height: 32px; opacity: 1; color: var(--ink-soft); }
+.toc-window .row-icon-button .ico { width: 18px; height: 18px; }
+.toc-window .row-icon-button:disabled { opacity: 0.3; cursor: default; background: transparent; }
+.toc-tools { flex: none; display: flex; align-items: center; gap: 4px; padding: 0 6px 6px 10px; }
+.toc-search { flex: 1 1 auto; min-width: 0; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-0); color: var(--ink); font: inherit; }
+.toc-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 6px 20px; border-top: 1px solid var(--line); }   /* 底下 20 = 右下角的斜纹 */
+.toc-empty { padding: 12px 8px; color: var(--ink-soft); line-height: 1.5; }
+.toc-empty[hidden] { display: none; }
+.toc-download { flex: none; margin: 6px 24px 8px 10px; }
+.toc-download[hidden] { display: none; }
+/* ═══ 看法面板（v4.0.29，用户 2026-12-29「看法也是专门分出来」）：只管怎么显示。零件库收养成弹层，位置它算。 ═══ */
+.look-panel { width: min(340px, calc(100vw - 16px)); max-width: none; max-height: calc(100vh - 72px); box-sizing: border-box; padding: 10px; overflow-y: auto; overscroll-behavior: contain; color: var(--ink); font-family: var(--font-ui); font-size: 13px; }
+.look-panel.hidden { display: none; }
+.look-panel .voice-config-toggle { display: flex; }
+.look-panel .reading-mode-option { text-align: center; }
+.look-modes { display: flex; gap: 6px; }
+.look-mode { flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-0); color: var(--ink); font: inherit; cursor: pointer; }
+.look-mode .ico { width: 18px; height: 18px; flex: none; }
+.look-mode[aria-pressed="true"] { color: var(--accent-strong); border-color: var(--accent-strong); }
+.look-mode:hover:not(:disabled), .look-mode:focus-visible { background: color-mix(in srgb, var(--ink) 8%, var(--bg-0)); }
+.look-mode:disabled { opacity: 0.4; cursor: default; }
 .date-panel { padding: 10px; width: min(300px, calc(100vw - 16px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; }
 .date-panel-title { font-size: 12px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .date-panel-row { display: flex; gap: 6px; align-items: stretch; }
@@ -1828,18 +1811,7 @@ body[data-edges="1"] .edge-sidebar { display: flex; }
 .date-panel-chip span { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .date-panel-chip:hover:not(:disabled), .date-panel-ok:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .date-panel-chip:disabled, .date-panel-ok:disabled { opacity: 0.4; cursor: default; }
-.edge-row.add .edge-main { color: var(--ink-soft); border: 1px dashed var(--line); justify-content: center; margin-top: 4px; }   /* 列表末尾的「+」 */
-.edge-row.add .edge-main .ico { width: 14px; height: 14px; }
-.edge-more { flex: none; }
-.edge-foot { display: flex; flex-wrap: wrap; gap: 4px; border-top: 1px solid var(--line); padding-top: 8px; }
-/* v2 邻域（ADR-0014 §7）：`..` 行 = 父页（顶层 = 书，不可点）；块头 = 兄弟 / 子节 / 链接 / 谁指向这里；没有第三层。 */
-.edge-row.parent .edge-main { font-weight: 600; }
-/* hidden（2026-09-30，Unity Hierarchy 同款）：藏着的行只变灰、不画图标（user「都改颜色了那么眼睛图标就不要了吧」） */
-.edge-row.hidden-self :is(.edge-name, .edge-ext), .edge-row.hidden-inherited :is(.edge-name, .edge-ext) { opacity: 0.5; }
 .page-hidden-badge { color: var(--ink-muted); opacity: 0.8; }
-.edge-row.parent .edge-dots { flex: none; color: var(--ink-soft); font-family: var(--font-ui); letter-spacing: 1px; }
-.edge-row.parent.root .edge-main { color: var(--ink-soft); font-weight: 500; cursor: default; }
-.edge-row.parent.root .edge-main:hover { background: transparent; }
 /* 纸面页脚：上一页 / 下一页（全树前序 DFS；首尾灰、散页灰）。书模式才显示；图片页也要有（DFS 会经过图片页）。 */
 /* 上一页 / 下一页 = 章节名两侧的 chevron 钮（页脚 .page-nav 2026-09-10 撤）；锁着 / 无书时整颗 hidden，两端到头只是灰（仍占位让章节名居中） */
 .page-nav-btn { flex: none; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; background: transparent; border: 0; border-radius: 8px; padding: 0; color: var(--ink-soft); cursor: pointer; }
@@ -1847,10 +1819,6 @@ body[data-edges="1"] .edge-sidebar { display: flex; }
 .page-nav-btn[hidden] { display: none; }
 .page-nav-btn:hover:not(:disabled), .page-nav-btn:focus-visible:not(:disabled) { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
 .page-nav-btn:disabled { opacity: .3; cursor: default; }
-@media (max-width: 900px) {
-  .edge-sidebar { width: min(86vw, 340px); }
-  body[data-edges="1"] .edge-backdrop { display: block; }
-}
 
 
 /* ═══ 2.0 图库屏（@internal/gallery card view，独立一屏替代抽屉列表；网格/tile 皮在 vendor/internal-css/gallery.css）═══ */
@@ -1877,12 +1845,11 @@ body.ime-docked .editor-version { display: none; }   /* 软键盘那一块占着
 
 /* ═══ 输入法附件（v2.1.16，2026-09-29；src/input/）：app 内软键盘 + 常驻候选（手机式）/ 悬浮候选条（PC 式，实体键盘）═══
    user 2026-09-29「加软键盘，以后不用触屏手机的自带键盘了」「软键盘的时候候选框和软键盘应该在一起，就和手机一样，然后常驻」「物理键盘的时候是这种 pc 式的悬浮的」。
-   手机式那一块住 body 层贴底、z = --z-ime（sheet / 锁屏之上：sheet 里的输入框也要用它打字）；纸面 / 侧栏 / sheet / 抽屉让出它的高度（:root --dock-h，dock.ts 量了写）。
+   手机式那一块住 body 层贴底、z = --z-ime（sheet / 锁屏之上：sheet 里的输入框也要用它打字）；纸面 / sheet / 抽屉让出它的高度（:root --dock-h，dock.ts 量了写）。
    拼音单独一行、候选另起一行：长拼音再也挤不走首选（以前拼音芯片排在候选前面，375 宽的屏上首选只露 30px）。 */
 :root { --dock-h: 0px; --key-bg: color-mix(in srgb, var(--bg) 92%, white); --key-fn-bg: color-mix(in srgb, var(--line) 70%, var(--bg)); --key-pressed: color-mix(in srgb, var(--accent) 22%, var(--bg)); --kb-bg: color-mix(in srgb, var(--void) 78%, var(--line-strong)); }
 
 body.ime-docked { --bottom-floor: 6px; }   /* 底部安全区由键盘那一块自己垫；纸面贴着它 */
-body.ime-docked .edge-sidebar { bottom: calc(12px + var(--dock-h, 0px)); }
 /* 卡片比可用高度高时能滚（手机横屏 + 键盘只剩 170px）；margin:auto = 放得下就居中、放不下从顶排起。
    底部让位是 ::after 占位块不是 padding-bottom（v2.3.40，同 .surface：WebKit bug 316902 下 flex 滚动容器的 padding 不算可滚范围，卡片底下的按钮够不着）。 */
 .crypto-modal { flex-direction: column; justify-content: flex-start; align-items: center; overflow-y: auto; box-sizing: border-box; padding-bottom: 0; --modal-floor: 16px; }
@@ -2085,10 +2052,10 @@ body[data-paper="dots"]:not(.lcd-screen) .page { --paper-marks: radial-gradient(
 .child-toc-row .ico { flex: none; align-self: flex-start; width: 0.7em; height: 0.7em; margin-top: calc((var(--editor-lh) - 0.7em) / 2); color: var(--ink-muted); }
 .child-toc-name { flex: 0 1 auto; min-width: 0; line-height: var(--editor-lh); white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .child-toc-sub { flex: none; margin-left: auto; padding-left: 0.6em; line-height: var(--editor-lh); font-family: var(--font-ui); font-size: 11px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
-/* hidden（2026-09-30 user「hidden 的话正文里的链接也应该有颜色变化」「都改颜色了那么眼睛图标就不要了吧」）：目录行与侧栏同一套只变灰；`..` 指向的上级本身不出门也灰 */
+/* hidden（2026-09-30 user「hidden 的话正文里的链接也应该有颜色变化」「都改颜色了那么眼睛图标就不要了吧」）：子节行与目录窗同一套只变灰；`..` 指向的上级本身不出门也灰 */
 .child-toc-row.hidden-self .child-toc-name, .child-toc-row.hidden-inherited .child-toc-name { opacity: 0.5; }
 .kin-hidden { opacity: 0.55; }
-/* 拖拽排序（v3.1.0，src/ui/drag-reorder.ts）：子节目录 + 侧栏兄弟 / 子节共用。拿起来的行浮起跟手；落点 = 一条 accent 线（画在落点那行的上沿 / 最后一行的下沿，不占位、不挤动别的行）。
+/* 拖拽排序（v3.1.0，src/ui/drag-reorder.ts）：子节目录用（目录窗的拖拽归零件库）。拿起来的行浮起跟手；落点 = 一条 accent 线（画在落点那行的上沿 / 最后一行的下沿，不占位、不挤动别的行）。
    行不给系统长按菜单、不选字（手指长按才开拖）。 */
 li[data-drag-group] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .drag-active, .drag-active * { cursor: grabbing !important; }
@@ -2104,18 +2071,6 @@ body.paper-short .page { --page-pad-y: 6px; }
 body.paper-short .page:has(> .mic-button:not([hidden])) { --floater-band: 44px; }
 body.paper-short .mic-button { width: 40px; height: 40px; bottom: calc(var(--sheet-bottom) + 8px); }
 
-/* ═══ 设置住在侧栏里（v2.1.18，user 2026-09-29「不如设置和侧条都是同一个侧条里面？」）═══
-   侧栏 data-view="settings"：导航各块让位，设置面板占满；面板加宽到抽屉那么宽（设置里的下拉和说明文字是按 320 排的）。 */
-.edge-settings { display: none; flex-direction: column; min-height: 0; flex: 1 1 auto; margin: -10px; }   /* 吃掉侧栏的内边距：设置各节自己有分隔线和留白 */
-.edge-sidebar[data-view="settings"] { width: min(320px, 86vw); }
-.edge-sidebar[data-view="settings"] > * { display: none; }
-.edge-sidebar[data-view="settings"] > .edge-settings { display: flex; }
-.edge-settings-head { flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
-.edge-settings-title { font-size: 13px; font-weight: 600; color: var(--ink-soft); letter-spacing: 0.06em; }
-.edge-settings-head .row-icon-button { opacity: 1; color: var(--ink-soft); }   /* 这颗返回钮是导航，不是「悬停才露的行内钮」 */
-.edge-settings-head .row-icon-button .ico { width: 18px; height: 18px; }
-.edge-settings-mount { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; border-radius: 0 0 12px 12px; overflow: hidden; }
-.edge-settings-mount > .settings-view { flex: 1 1 auto; min-height: 0; }
 
 /* ═══ 书库封面（v2.1.19 立，v2.1.21 改成两层；2026-09-29；排版规则在 src/ui/book-cover.ts）═══
    user 2026-09-29「封面上印书名…配色用花璃同人的那个。但是更加哑一点，不要渐变，扁平，不过花璃那本旁边的装订线很漂亮，保留。然后最好下面的日期 大小也收上来？」
@@ -2237,9 +2192,9 @@ body.paper-short .mic-button { width: 40px; height: 40px; bottom: calc(var(--she
 
 
 /* ═══ 参考窗（ADR-0016，2026-09-29；本体 = @internal/reference-window，chrome / 手势 / 排版全在 shadow 里；宿主接线 src/reference-host.ts）═══
-   宿主只管三件：① 层级（band 表里的 --z-popover，压在纸面 / 侧栏之上、toast / 锁屏之下）；② define 前不闪 light DOM；③ 书库那一屏盖住时不露。
+   宿主只管三件：① 层级（band 表里的 --z-popover，压在纸面 / 浮窗之上、toast / 锁屏之下）；② define 前不闪 light DOM；③ 书库那一屏盖住时不露。
    颜色 / 圆角 / 阴影它读的就是本仓 :root 的 --bg / --ink / --ink-soft / --line / --shadow / --radius / --void，不用另配。 */
-wp-reference-window { --z-window: calc(var(--z-chrome) - 2); }   /* 侧栏 / 设置（chrome − 1）之下、纸面之上（user 2026-09-30「参考窗应该在设置和侧栏的下面」） */
+
 wp-reference-window:not(:defined) { display: none; }
 body[data-mode="gallery"] wp-reference-window { display: none !important; }
 
@@ -2279,7 +2234,7 @@ body.adv .adv-nav, body.adv .adv-corner { padding: 2px; border-radius: 10px; bor
    toast / 悬浮候选条再往上（不盖正在写的那一行） */
 body.adv .mic-button { bottom: calc(var(--sheet-bottom) + 20px + var(--adv-h, 0px) + 18px); }
 body.adv .mic-side { bottom: calc(var(--sheet-bottom) + 20px + var(--adv-h, 0px) + 22px); }
-body.adv .toast { bottom: calc(var(--sheet-bottom) + 20px + var(--adv-h, 0px) + 74px); }
+body.adv .status-toast { bottom: calc(var(--sheet-bottom) + 20px + var(--adv-h, 0px) + 74px); }
 body.adv .candidates { bottom: calc(var(--sheet-bottom) + 20px + var(--adv-h, 0px) + 18px); }
 /* 名字牌（v3.0.5）：galgame 名字栏——框左上角、骑在上边线上；只显示 */
 .adv-name { position: absolute; top: -13px; left: calc(var(--page-pad-x) - 8px); max-width: 60%; height: 24px; padding: 0 10px; box-sizing: border-box; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg-1); color: var(--ink); font: 600 13px/22px var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
@@ -2303,7 +2258,7 @@ body.adv.adv-context .adv-prev {
 .adv-stage-img[hidden] { display: none; }
 body.adv .adv-corner { display: flex; gap: 4px; position: fixed; z-index: var(--z-page); top: calc(var(--sheet-top) + 8px); right: max(8px, 50% - var(--box-max) / 2); }
 .adv-corner .menu-button[hidden] { display: none; }
-body.adv .adv-corner:not(:has(> .menu-button:not([hidden]))) { display: none; }   /* 没配背景 = 这一格整个不出现。逐段 / 整页只在 ☰ 侧栏「逐段」和 Alt+T 切，屏上不放切换钮（v3.0.4，user「不应该有切换回整页的按钮，这个是在汉堡里面调的」） */
+body.adv .adv-corner:not(:has(> .menu-button:not([hidden]))) { display: none; }   /* 没配背景 = 这一格整个不出现。逐段 / 整页只在「看法」面板的「逐段」和 Alt+T 切，屏上不放切换钮（v3.0.4，user「不应该有切换回整页的按钮，这个是在汉堡里面调的」） */
 /* 小窗里的对话框（user 2026-10-25「小窗可以改成adv模式，合理」）：框铺满小窗、没有纸边；‹ › / 台 / 角上的钮都不放（小窗「不放，都不放」）。
    留白和 app.ts 的 PIP_PAD_* 同值：上下 8px、左 14px、右 32px（状态小图标）；小窗高度 = 行数 × 行高 + 上下留白（pip size / fitToRows）。 */
 .pip-body.adv { overflow: hidden; }
@@ -2492,7 +2447,7 @@ body.ime-docked:has(.mic-side:not([hidden])) { --math-aside: 236px; }
 .math-preview .katex-display { margin: 0; }
 .math-preview .md-why { flex: none; overflow-wrap: anywhere; }
 .math-preview .md-why:empty { display: none; }
-body:has(.math-preview:not([hidden], .is-under)) .toast.toast { bottom: calc(var(--math-bottom) + var(--math-h, 0px) + 8px); }
+body:has(.math-preview:not([hidden], .is-under)) .status-toast.toast { bottom: calc(var(--math-bottom) + var(--math-h, 0px) + 8px); }
 
 /* ── 公式编辑面（src/formula/field.ts，2026-12-24，工单 keyboard 第 2 刀）──
    公式本身和成品排得一模一样（字号、边距同 .md-page .katex 和 .md-math-block，那边改了这边一起改），打开编辑时一个字都不挪。

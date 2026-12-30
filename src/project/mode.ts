@@ -68,7 +68,7 @@ export interface ProjectModeDeps {
   setStatus: (text: string, opts?: { error?: boolean; unsynced?: boolean }) => void;
   setState: (text: string, opts?: { error?: boolean; unsynced?: boolean }) => void;
   isSignedIn: () => boolean;
-  /** 身份/节点/脏态变了 → 顶栏 + 边栏重画。 */
+  /** 身份/节点/脏态变了 → 顶栏 + 目录重画。 */
   onChanged: () => void;
   onBeforeLoad?: () => void;
   /** 新节点 / 分裂的名字框（app 注入 in-app sheet）。返回 null = 取消。 */
@@ -212,7 +212,7 @@ export function createProjectMode(d: ProjectModeDeps) {
     const cur = session!.current()!;
     const figures = (): string => (currentKind() === "md" ? [...session!.figures()].join("\n") : ""), before = figures();
     if (session!.setCurrentText(d.editorEl.value)) d.references?.pageChanged(cur);   // 链接了这一页的参考卡要重取（ADR-0016）
-    if (figures() !== before) queueMicrotask(() => { if (active()) d.onChanged(); });   // 正文里多用、少用了一张图：侧栏和目录里它的位置跟着变（v4.0.25）
+    if (figures() !== before) queueMicrotask(() => { if (active()) d.onChanged(); });   // 正文里多用、少用了一张图：目录和子节里它的位置跟着变（v4.0.25）
   }   // 图片页的 textarea 是空壳，绝不提交   // 打不开的书 = 空 session 没有当前页，别把 textarea 提交进去（2026-09-10 审计抓到「no current node」）
   /** 切节点 / 落盘前：章节名框 + 正文都先落进内存图。force=false（定时落盘 / 推云）：章节名框还聚焦着就别碰它——半截名字不是名字，离开框自会提交（v2.1.13）。 */
   function commitEditor(force = true): void { if (force || document.activeElement !== d.titleEl) commitTitle(); d.pendingPages?.(); commitTextarea(); }
@@ -677,6 +677,21 @@ export function createProjectMode(d: ProjectModeDeps) {
     syncTitle(); scheduleLocalSave(); d.onChanged();
     return true;
   }
+  /** 在目录里改名（v4.0.29）：哪一页都行，规矩和章节名框同一套（renamedNodeName）。没变 = false（不算错）。 */
+  function renamePage(target: string, raw: string): boolean {
+    if (!canEdit()) { if (active() && !locked && userReadOnly()) d.setStatus(t("edge.lockedHint"), { error: true }); return false; }
+    if (!raw.trim()) return false;
+    commitEditor();
+    const s = session!; if (!s.exists(target)) { d.setStatus(t("edge.noSuchPage"), { error: true }); return false; }
+    const nn = renamedNodeName(target, raw);
+    if (!nn) { d.setStatus(t("edge.badName"), { error: true }); return false; }
+    if (nn === pathName(target)) return false;
+    if (s.siblingTaken(target, nn)) { d.setStatus(t("edge.nameTaken"), { error: true }); return false; }
+    try { s.rename(target, nn); } catch (e) { d.setStatus(sayErr(e), { error: true }); return false; }
+    applyMoved();
+    syncTitle(); scheduleLocalSave(); d.onChanged();
+    return true;
+  }
   /** 「改成 Markdown 页」/「改回纯文本页」（v4.0.1）：只换扩展名，正文一个字节不动，走改名那一条路（回退栈 / 参考窗的链接卡跟着；子页住的文件夹名不带扩展名，不动）。
    *  重名按不带扩展名比，所以换扩展名撞不上别人。已经是这一种 = 什么都不做。 */
   const convertTextPage = guardEdit((target: string, ext: TextExt) => {
@@ -692,7 +707,7 @@ export function createProjectMode(d: ProjectModeDeps) {
     const cur = s.treeChildrenOf(parent);
     if (cur.length < 2) { d.setStatus(t("edge.sortNoop")); return false; }
     const ok = reorderChildren(parent, [...cur].sort(naturalCompare));
-    if (ok) d.setStatus(t("edge.sorted", { n: cur.length })); else if (canEdit()) d.setStatus(t("edge.sortNoop"));
+    if (!ok && canEdit()) d.setStatus(t("edge.sortNoop"));   // 排好了那一句由目录说（带「撤销」）
     return ok;
   }
   function sortChildrenByDate(parent: string | null): boolean {
@@ -702,7 +717,7 @@ export function createProjectMode(d: ProjectModeDeps) {
     const key = (n: string) => dateSortKey(n, s.project.nodes.get(n)?.modified ?? 0);
     const sorted = cur.map((n, i) => ({ n, i, k: key(n) })).sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : a.i - b.i)).map((x) => x.n);
     const ok = reorderChildren(parent, sorted);
-    if (ok) d.setStatus(t("edge.sortedDate", { n: cur.length })); else if (canEdit()) d.setStatus(t("edge.sortDateNoop"));
+    if (!ok && canEdit()) d.setStatus(t("edge.sortDateNoop"));
     return ok;
   }
   /** 废弃（用户面 = 删除）：最上面那一页加前缀（按界面语言）、连子树移出主干；里面的页名字不动（路径跟着换）；不删字节。回退 / 前进栈跟着走。lastDiscarded = 路径变了的页（最上面那一页在首；toast 用）。 */
@@ -820,7 +835,7 @@ export function createProjectMode(d: ProjectModeDeps) {
     encrypted: () => encrypted, locked: () => locked, unlock, toggleEncryption, readOnly: () => userReadOnly(), toggleReadOnly,
     openStore, openLocal, createInStore, abandonOpen, adoptName, close, flushLocal, pushNow, refreshIfClean, noteExternalEdit, pendingLocalSave: () => !!localTimer, lastPersistMs: () => lastPersistMs, forceWouldWrite,
     jump, goBack, goForward, canGoBack: () => back.length > 0, canGoForward: () => forward.length > 0, prevPage, nextPage, neighborhood, spawnFromSelection, newNode, newSibling, newChild, treeMove, reorderChildren, sortChildrenNatural, sortChildrenByDate, detachFromTree, archiveAfterCurrent, archiveUnderCurrent, movePage, moveTargets, exportBranchText, commitEditor,
-    addLink, removeLink, moveLink, lastDetached: () => lastDetached, setPageDate, convertTextPage, currentTextExt, discardPage, lastDiscarded: () => lastDiscarded, subtreeCount, isDiscarded, purgePage, isInTree: (n: string) => session?.isInTree(n) ?? false, commitTitle, focusTitle, syncTitle, nodeNames: () => [...(session?.project.contents.keys() ?? [])],
+    addLink, removeLink, moveLink, lastDetached: () => lastDetached, setPageDate, renamePage, convertTextPage, currentTextExt, discardPage, lastDiscarded: () => lastDiscarded, subtreeCount, isDiscarded, purgePage, isInTree: (n: string) => session?.isInTree(n) ?? false, commitTitle, focusTitle, syncTitle, nodeNames: () => [...(session?.project.contents.keys() ?? [])],
     current: () => session?.current() ?? null, currentKind,
     cutIncoming, backlinksOfCurrent, backlinksOfPage, addImagePages, addFigures, lastAdded: () => lastAdded, lastPlaced: () => lastPlaced, pageBytes, replaceImage, putImage, setThumbnail, thumbnail, coverPage, setHidden, isHidden, isHiddenInTree, hiddenAncestor,
     noteReferencesChanged, setBookPrefs,

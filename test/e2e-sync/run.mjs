@@ -43,8 +43,8 @@ async function seedTxt(w, A, B, text) {
 /** A 建一本两页的书（第一章 / 第二章）并推上云；B 打开同一本。 */
 async function seedBook(w, A, B) {
   await A.boot(server.url); await A.type("第一章原文。"); await A.wait(500);
-  await A.page.click("#menuButton"); await A.wait(300); await A.page.click("#edgeLift"); await A.wait(300); await A.page.click("#sheetConfirm"); await A.wait(1200);
-  await A.eval(() => window.__xhw.setSidebar(false));
+  await A.page.click("#menuButton"); await A.wait(300); await A.page.click('.popup-menu [data-id="lift"]'); await A.wait(300); await A.page.click("#sheetConfirm"); await A.wait(1200);
+  await A.eval(() => window.__xhw.toc.close());
   const ch1 = await A.eval(() => window.__xhw.project.current());
   await A.eval(() => window.__xhw.project.newSibling("第二章")); await A.wait(300);
   await A.type("第二章原文。"); await A.wait(500);
@@ -652,7 +652,7 @@ scenario("回来 · 干净的书 · 云端有新版、下载不通（没选离�
   check("不弹「在你编辑期间」", seen == null, String(seen));
   check("网盘字节没变", sameBytes(cloudBefore, await w.cloudBytes(bk.name)), "");
   check("库里待传 = 0", (await B.eval(() => window.__xhw.store().files.dirty.count())) === 0, "");
-  const status = await B.eval(() => [...document.querySelectorAll(".toast, #statusToast, [data-status]")].map((x) => x.textContent).join(" | ") + " | " + (document.getElementById("toast")?.textContent ?? ""));
+  const status = await B.eval(() => [...document.querySelectorAll("#toast, #statusToast, [data-status]")].map((x) => x.textContent).join(" | ") + " | " + (document.getElementById("toast")?.textContent ?? ""));
   check("状态行说实话：没能核对云端，这次没有上传。", status.includes("没能核对云端，这次没有上传。"), status);
   await A.close(); await B.close();
 });
@@ -693,7 +693,7 @@ scenario("回来 · 保存钮说实话 · 文本稿：同一版 → 已是云端
   check("网盘有新版、下载不通 → 没能核对云端，不确定是不是最新。", x.includes("没能核对云端，不确定是不是最新。"), x);
   check("网盘字节没被动（文本稿按保存本来就不推干净的）", new TextDecoder().decode(await w.cloudBytes(name)) === "原文。A改了。", "");
   await offlineContinueBlockedDownloads(B);
-  await B.eval(() => window.__xhw.setSidebar?.(false));
+  await B.eval(() => window.__xhw.toc.close());
   await clearToast(B); await B.page.keyboard.press("Control+s");
   x = await waitToast(B, /没能核对|已是云端最新/);
   check("选了离线 → 没能核对云端，不确定是不是最新。", x.includes("没能核对云端，不确定是不是最新。"), x);
@@ -709,7 +709,7 @@ async function makeCleanBook(D, encrypted) {
   await D.page.waitForFunction(() => !document.getElementById("sheet").classList.contains("hidden"), null, { timeout: 8000 });
   await D.page.click("#sheetConfirm");
   await lifting; await D.wait(800);
-  await D.eval(() => window.__xhw.setSidebar(false));
+  await D.eval(() => window.__xhw.toc.close());
   const first = await D.eval(() => window.__xhw.project.current());
   await D.eval(() => window.__xhw.project.newSibling("第二章")); await D.wait(300);
   await D.type("第二章原文。"); await D.wait(500);
@@ -1443,12 +1443,12 @@ scenario("词库：用系统输入法时清空入口照样看得见；先清网�
   await A.eval(() => localStorage.setItem("e2eSystemIme", "1"));
   await A.boot(server.url); await A.wait(800);
   check("重开成系统输入法：内置输入法没加载", !(await A.eval(() => window.__xhw.ime.initialized)));
-  await A.eval(() => window.__xhw.setSidebar(true)); await A.wait(200);
-  await A.eval(() => document.getElementById("edgeSettings").click()); await A.wait(300);
+  await A.page.click("#menuButton"); await A.wait(200);
+  await A.page.click('.popup-menu [data-id="settings"]'); await A.wait(300);
   await A.eval(() => { document.getElementById("imeSection").open = true; }); await A.wait(150);
   const vis = await A.eval((src) => { const shown = new Function("id", src); return { builtinHidden: document.getElementById("imeBuiltinOptions").hidden, btn: shown("clearUserDictButton"), enc: shown("clearEncDictButton"), schema: shown("imeSchemaSelect"), label: document.getElementById("clearUserDictButton").textContent }; }, `const el = document.getElementById(id); const r = el.getBoundingClientRect(); return el.offsetParent !== null && r.width > 0 && r.height > 0;`);
   check("设置 → 输入法：内置输入法那一组藏着（方案选单看不见），清空的两个钮看得见", vis.builtinHidden && !vis.schema && vis.btn && vis.enc, JSON.stringify(vis));
-  await A.eval(() => document.getElementById("edgeSettingsBack").click()); await A.eval(() => window.__xhw.setSidebar(false)); await A.wait(200);
+  await A.page.click("#drawerCloseButton"); await A.wait(200);
   check("钮上写清是哪本：明文", /明文/.test(vis.label), vis.label);
   await A.eval(() => document.getElementById("clearUserDictButton").click());
   await A.page.waitForFunction(() => !document.getElementById("sheet").classList.contains("hidden"), null, { timeout: 5000 });
@@ -2053,7 +2053,7 @@ scenario("换稿 ③ 从书切回文本稿时敲字：文本稿和书在本机�
   await A.page.waitForFunction(() => !document.getElementById("sheet").classList.contains("hidden"), null, { timeout: 8000 });
   await A.page.click("#sheetConfirm");
   await A.page.waitForFunction(() => window.__xhw.project.active(), null, { timeout: 8000 }); await A.wait(500);
-  await A.eval(() => window.__xhw.setSidebar(false));
+  await A.eval(() => window.__xhw.toc.close());
   await A.type("改。"); await A.wait(500); await A.pushNow(); await A.wait(600);   // 拆出来的书不脏，推送是空操作：改一个字让它推上去
   const book = await A.eval(() => window.__xhw.project.name()), page = await A.eval(() => window.__xhw.project.current());
   const BOOK_PAGE = "书的一页原文。改。";
@@ -2292,7 +2292,7 @@ scenario("换稿 ⑨ 冷启动：这台上次开的是书（读得慢），别�
   await A.page.waitForFunction(() => !document.getElementById("sheet").classList.contains("hidden"), null, { timeout: 8000 });
   await A.page.click("#sheetConfirm");
   await A.page.waitForFunction(() => window.__xhw.project.active(), null, { timeout: 8000 }); await A.wait(500);
-  await A.eval(() => window.__xhw.setSidebar(false));
+  await A.eval(() => window.__xhw.toc.close());
   await A.type("改。"); await A.wait(500); await A.pushNow(); await A.wait(600);   // 这台停在书上：上次开的 = 书
   const book = await A.eval(() => window.__xhw.project.name());
   await A.eval(() => window.__xhw.store().files.dirty.pushAll()); await A.wait(800);
@@ -2412,7 +2412,7 @@ async function seedTxtAndBook(w, A) {
   await A.page.waitForFunction(() => !document.getElementById("sheet").classList.contains("hidden"), null, { timeout: 8000 });
   await A.page.click("#sheetConfirm");
   await A.page.waitForFunction(() => window.__xhw.project.active(), null, { timeout: 8000 }); await A.wait(500);
-  await A.eval(() => window.__xhw.setSidebar(false));
+  await A.eval(() => window.__xhw.toc.close());
   await A.type("改。"); await A.wait(500); await A.pushNow(); await A.wait(600);
   const book = await A.eval(() => window.__xhw.project.name()), page = await A.eval(() => window.__xhw.project.current());
   if ((await bookPages(await w.cloudBytes(book)))[page] !== BOOK_PAGE) throw new Error("seed: book page not on cloud");
@@ -2614,7 +2614,7 @@ async function swapsDuringBookClose(w, textFirst) {
   await A.page.waitForFunction(() => !document.getElementById("sheet").classList.contains("hidden"), null, { timeout: 8000 });
   await A.page.click("#sheetConfirm");
   await A.page.waitForFunction(() => window.__xhw.project.active(), null, { timeout: 8000 }); await A.wait(500);
-  await A.eval(() => window.__xhw.setSidebar(false));
+  await A.eval(() => window.__xhw.toc.close());
   const book2 = await A.eval(() => window.__xhw.project.name()), page2 = await A.eval(() => window.__xhw.project.current());
   await A.type("脏");   // 第二本书有没存的字：关它要真写一次盘，先来的那次换稿停在这一下里
   const r = await A.eval(async ([txt, bk, tf]) => {

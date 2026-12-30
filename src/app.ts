@@ -25,7 +25,8 @@ import { humanSize, readPngText, withPngText, PNG_BLURB_KEYWORD, type GalleryVie
 import { createProjectMode } from "./project/mode.ts";
 import { createReferenceHost } from "./reference-host.ts";
 import type { WpReferenceWindow } from "@internal/reference-window";
-import { createEdgeSidebar, fmtTime, listName, foldDatePrefix } from "./project/sidebar.ts";
+import { createTocWindow } from "./project/toc-window.ts";
+import { fmtTime, listName, foldDatePrefix } from "./project/page-label.ts";
 import { pageDate, fmtPageDate } from "./project/page-date.ts";
 import { pickLocalProject, triggerDownload, type LocalHome } from "./project/local-home.ts";
 import { nodeDisplayName } from "./project/naming.ts";
@@ -64,7 +65,7 @@ import { wireRememberPassword, restoreRemembered, rememberCurrent, forgetRemembe
 import { deviceKvGet, deviceKvSet } from "./device-kv.ts";
 import { parseDocName } from "./doc-model.ts";
 import { runFactoryReset } from "./factory-reset.ts";
-import { togglePopupMenu, currentPopupMenu } from "@internal/workbench-elements";
+import { togglePopupMenu, currentPopupMenu, closePopupMenu, toggleAdoptedPopup, configureFloatingWindows, joinFloatingWindowStack } from "@internal/workbench-elements";
 import { setQuoteStyle, tidyPunctuation as tidyPunct } from "./zh-punct.ts";
 import { replaceRange } from "./text-edit.ts";
 import { createInputPipeline } from "./input/pipeline.ts";
@@ -357,10 +358,12 @@ const editor = createEditor({
 let voiceAbortHook: (() => void) | null = null;
 // ── 参考窗（ADR-0016）：宿主适配层；书模式的钩子在 createProjectMode 里接（保存前 collect / 开书后 apply / 页改动 → 链接卡重取）。──
 /** 键盘（内置的那一块 + 系统的）盖住窗口底下多高（px）。 */
+/** 顶栏下缘：浮窗不进到它上面。 */
+function barBottom(): number { return Math.round(document.querySelector<HTMLElement>("header.top-bar")?.getBoundingClientRect().bottom ?? 0); }
 function keyboardHeight(): number { const st = document.documentElement.style; return Math.round((parseFloat(st.getPropertyValue("--dock-h")) || 0) + (parseFloat(st.getPropertyValue("--kb-offset")) || 0)); }
 const refHost = createReferenceHost({
   el: $<WpReferenceWindow>("referenceWindow"), fileInput: $<HTMLInputElement>("referenceFileInput"), setStatus,
-  topFloor: () => Math.round(document.querySelector<HTMLElement>("header.top-bar")?.getBoundingClientRect().bottom ?? 0),
+  topFloor: barBottom,
   bottomFloor: keyboardHeight,
   focusEditor: () => focusWriting(),
 });
@@ -373,7 +376,7 @@ const project = createProjectMode({
   imageBox: $("pageImage"), imageEl: $<HTMLImageElement>("pageImageImg"), imageMeta: $("pageImageMeta"),
   imageMetaText: (o) => t("img.meta", { name: o.name, w: o.w, h: o.h, size: humanSize(o.bytes) }),
   isSignedIn: () => auth.isSignedIn(),
-  onChanged: () => { renderTopbar(); renderLockCard(); renderSaveButton(); renderWordCount(); renderCoverButton(); renderHiddenBadge(); syncEditorChars(); syncEditorFont(); renderAdvLines(); renderAdvStage(); renderMicVisibility(); renderPageNav(); renderPageKin(); boards?.sync(); syncMarkdown(); edgeSidebar.render(); drawer.refresh(); rememberLastActive(); },   // renderLockCard：书开/新建时重画锁卡，否则上一篇锁定加密稿留下的「xxx 是加密稿」卡一直盖着（user 2026-09-10）
+  onChanged: () => { renderTopbar(); renderLockCard(); renderSaveButton(); renderWordCount(); renderCoverButton(); renderHiddenBadge(); syncEditorChars(); syncEditorFont(); renderAdvLines(); renderAdvStage(); renderMicVisibility(); renderPageNav(); renderPageKin(); boards?.sync(); syncMarkdown(); toc.render(); drawer.refresh(); rememberLastActive(); },   // renderLockCard：书开/新建时重画锁卡，否则上一篇锁定加密稿留下的「xxx 是加密稿」卡一直盖着（user 2026-09-10）
   onBeforeLoad: () => { voiceAbortHook?.(); if (ime.isComposing()) { ime.resetComposition(); renderImeState(); } },
   onReplacing: (on) => { setReplacing(on); boards?.sync(); },
   askName: (title, def, hint) => openInputSheet(title, { message: hint, defaultValue: def, placeholder: t("edge.namePh"), okLabel: t("common.ok") }),
@@ -382,27 +385,18 @@ const project = createProjectMode({
   ownsTextarea: () => editor.isParked(),   // v3.0.19 第三层：文本稿编辑器没放下时，编辑框里的字一个也不进书
 });
 refHost.bindMode(project);
-onKeyboardFloor = () => refHost.relayout();
-const edgeSidebar = createEdgeSidebar({
-  el: $("edgeSidebar"), mode: project, setStatus, focusEditor: () => focusWriting(),
-  onReference: () => refHost.toggle(), onSendToReference: (name) => refHost.sendPage(name),
-  orphanCount: () => orphanPages().length, onOrphans: () => { void orphansFlow(); },
-  hideDatePrefix: () => hideDatePrefixOn(),
-  onLibrary: () => { void galleryHost.open(); },
-  onExport: () => { void exportSheetFlow(); },
-  onPip: () => { void togglePip(); },   // 小窗（v2.3.60）：同 Alt+P
-  onWysiwyg: () => { setSidebar(false); setMdEdit(!mdEditOn); },
-  onAdv: () => { setSidebar(false); setAdv(!advOn); },   // 对话框模式（v3.0.2 从顶栏搬来）：同 Alt+T；收起侧栏、焦点进框
-  pipSupported,
-  onSettings: () => showSidebarSettings(),
-  onSettingsBack: () => hideSidebarSettings(),
-  onAddSibling: () => addPageFlow("sibling"), onAddChild: () => addPageFlow("child"), onMove: (name) => movePageFlow(name),
-  onExportBranch: (name) => exportBranchFlow(name),
-  draftKind: () => (!project.active() && editor.canEdit() ? editor.kind() : null), onConvertDraft: () => editor.convertTo(editor.kind() === "md" ? "txt" : "md"),
-  onLift: () => liftDraftToBook(), canLift: () => !project.active() && editor.canEdit() && editorEl.value.trim().length > 0,
+onKeyboardFloor = () => { refHost.relayout(); toc.relayout(); };
+// 目录浮窗（v4.0.29）：参考窗和它排同一个前后，按哪扇哪扇在上
+configureFloatingWindows({ topFloor: barBottom });
+joinFloatingWindowStack($("referenceWindow"), "reference");
+const toc = createTocWindow({
+  el: $("tocWindow"), button: $<HTMLButtonElement>("tocButton"), mode: project, setStatus, focusEditor: () => focusWriting(),
+  onAdd: (anchor) => openAddMenu(anchor), onMove: (name) => movePageFlow(name), onExportBranch: (name) => exportBranchFlow(name), onSendToReference: (name) => refHost.sendPage(name),
   onDownload: () => { const s = project.session(); const h = project.home(); if (!s || !h || h.kind !== "local") return; void packProject(s.project).then((b) => { triggerDownload(b, h.home.fileName); setStatus(t("project.downloaded")); }); },
+  hideDatePrefix: () => hideDatePrefixOn(), bottomFloor: keyboardHeight, topFloor: barBottom,
+  paperRight: () => document.querySelector("article.page")?.getBoundingClientRect().right ?? 0,
 });
-/** 加一页（ADR-0014：「+」拆成「+ 兄弟」「+ 子节」；顶栏「+」的菜单与侧栏两条「+」行同一个流程）：问名字，**不提示不预填**（user 2026-09-10「不用自动第 xx 章命名。不同的人会用节，幕，所以不要替用户做决定」）
+/** 加一页（ADR-0014：「+」拆成「+ 兄弟」「+ 子节」；顶栏「+」的菜单和目录窗的「+」同一份）：问名字，**不提示不预填**（user 2026-09-10「不用自动第 xx 章命名。不同的人会用节，幕，所以不要替用户做决定」）
  *  → 当场建空文件并入树、跳过去；打已有名 = 归档 / 链接（ADR-0009 §6）。散页上只有「子节」= 链出去的新散页。 */
 async function addPageFlow(where: "sibling" | "child"): Promise<boolean> {
   if (!project.canEdit()) return false;
@@ -417,50 +411,12 @@ async function addPageFlow(where: "sibling" | "child"): Promise<boolean> {
   if (v == null || !v.trim()) return false;
   const ext = r!.checked ? "md" : "txt";
   const ok = where === "sibling" ? project.newSibling(v, ext) : project.newChild(v, ext);
-  if (ok) { edgeSidebar.render(); focusWriting(); }
+  if (ok) { toc.render(); focusWriting(); }
   return ok;
 }
 /** 挪到…（user 2026-09-10「点之后弹一个对话框，搜索，下拉，选中，就 reparent 了」）：通用 pick sheet（sheets.ts openPickSheet）搜主干里的页 → 放到它之下 / 之后；
  *  固定首行「书的末尾（顶层）」= v2.1.6 的「归入主干」并进来（空树唯一入口仍在）。子树跟着走，文案写明子节数。散页首行 / 顶栏「+」菜单 / 树行 ⋯ 菜单三处同一条路。 */
 const MOVE_END = "\u0000end";   // pick sheet 固定首行「书的末尾」的哨兵（含 NUL，不会和页名撞）
-/** 孤儿页 = 废弃的 `_废-` 页 + 没有入链、也不在主干的散页（user 2026-09-30「不是一键全删除，而是一个系统的列举所有孤儿的入口」）。 */
-function orphanPages(): { name: string; discarded: boolean; links: number }[] {
-  if (!project.active()) return [];
-  return project.nodeNames().map((name) => ({ name, discarded: project.isDiscarded(name), links: project.backlinksOfPage(name).length }))
-    .filter((o) => o.discarded || (!project.isInTree(o.name) && o.links === 0))
-    .sort((a, b) => Number(b.discarded) - Number(a.discarded) || a.name.localeCompare(b.name, "zh"));
-}
-/** 孤儿页入口：pick sheet 列全部孤儿（可搜），选一页 → 打开 / 挪到… / 废弃 / 彻底删除（只对 `_废-`，删前确认）。做完一件回到列表，直到取消。 */
-async function orphansFlow(): Promise<void> {
-  for (;;) {
-    const rows = orphanPages(); if (!rows.length) { setStatus(t("edge.noResults")); return; }
-    const r = await openPickSheet<string, "open" | "move" | "discard" | "purge">(t("edge.orphansTitle"), {
-      message: t("edge.orphansHint"), placeholder: t("edge.orphansPh"), emptyText: t("edge.noResults"),
-      search: (q) => rows.filter((o) => !q.trim() || o.name.toLowerCase().includes(q.trim().toLowerCase()))
-        .map((o) => ({ value: o.name, hint: o.name, label: `${nodeDisplayName(o.name)} · ${t(o.discarded ? "edge.orphanDiscarded" : "edge.orphanLoose")}`, icon: project.isInTree(o.name) ? undefined : "file" })),
-      actions: (row) => project.isDiscarded(row.value)
-        ? [{ id: "open", label: t("edge.orphanOpen"), primary: true }, { id: "purge", label: t("edge.purge") }]
-        : [{ id: "open", label: t("edge.orphanOpen"), primary: true }, { id: "move", label: t("edge.moveTo") }, { id: "discard", label: t("edge.discard") }],
-    });
-    if (!r) return;
-    const name = r.value, shown = nodeDisplayName(name);
-    if (r.action === "open") { project.jump(name); edgeSidebar.render(); focusWriting(); return; }
-    if (r.action === "move") { await movePageFlow(name); continue; }
-    if (r.action === "discard") {
-      const n = project.subtreeCount(name); const prefix = t("edge.discardPrefix");
-      if (await openConfirmSheet(n ? t("edge.discardTitleTree", { name: shown, n }) : t("edge.discardTitle", { name: shown }), n ? t("edge.discardMsgTree", { prefix, n }) : t("edge.discardMsg", { prefix }), { danger: true, okLabel: t("edge.discard") }) && project.discardPage(name)) {
-        const first = project.lastDiscarded()[0];
-        setStatus(t("edge.discarded", { from: nodeDisplayName(first?.from ?? name), to: nodeDisplayName(first?.to ?? name) }));
-      }
-      continue;
-    }
-    if (r.action === "purge") {
-      const n = project.subtreeCount(name);   // 连它文件夹里的一起删：面上写明几页
-      if (await openConfirmSheet(t("edge.purgeTitle", { name: shown }), n ? t("edge.purgeMsg", { n }) : t("edge.purgeMsgNoLinks"), { danger: true, okLabel: t("edge.purge") })) { project.purgePage(name); edgeSidebar.render(); }
-      continue;
-    }
-  }
-}
 async function movePageFlow(name: string): Promise<boolean> {
   if (!project.canEdit()) { if (project.active() && project.readOnly()) setStatus(t("edge.lockedHint"), { error: true }); return false; }
   const n = project.subtreeCount(name);
@@ -473,7 +429,7 @@ async function movePageFlow(name: string): Promise<boolean> {
   if (!project.movePage(name, r.action === "end" ? { kind: "end" } : { kind: r.action, anchor: r.value })) return false;
   const shown = nodeDisplayName(name);
   setStatus(r.action === "end" ? t("edge.movedEnd", { name: shown }) : t(r.action === "under" ? "edge.movedUnder" : "edge.movedAfter", { name: shown, to: nodeDisplayName(r.value) }));
-  edgeSidebar.render(); focusWriting();
+  toc.render(); focusWriting();
   return true;
 }
 /** 导出这一支（ADR-0014 §6）：子树 DFS 拼成一篇稿 → 存进书库（撞名 hex4）或下载一份；无地的书只有下载。名字归 user（默认 = 页名）。种类跟着这一支最上面那一页：Markdown 页 → .md，其余 → .txt（v4.0.3）。 */
@@ -507,10 +463,10 @@ function renderPageNav(): void {
     prev.title = nb?.prev ? nodeDisplayName(nb.prev) : t("edge.prev"); next.title = nb?.next ? nodeDisplayName(nb.next) : t("edge.next");
   }
 }
-for (const b of [pagePrev, pagePrevFoot]) b.addEventListener("click", () => { if (project.prevPage()) edgeSidebar.render(); });
-for (const b of [pageNext, pageNextFoot]) b.addEventListener("click", () => { if (project.nextPage()) edgeSidebar.render(); });
+for (const b of [pagePrev, pagePrevFoot]) b.addEventListener("click", () => { if (project.prevPage()) toc.render(); });
+for (const b of [pageNext, pageNextFoot]) b.addEventListener("click", () => { if (project.nextPage()) toc.render(); });
 // ── 纸面亲缘（v2.1.9，user 2026-09-26「父亲页面拉到最下面可以显示孩子页面的目录列表，然后标题栏也有回到上一级的链接，这样导航就舒服」）：
-//   `.. 父页名` 住章节名上方（顶层页藏：顶栏已是书名；与侧栏 `..` 行同一语汇）；子节目录住正文之下，有子节就露。
+//   `.. 父页名` 住章节名上方（顶层页藏：顶栏已是书名）；子节目录住正文之下，有子节就露。
 //   一张纸模型（v2.1.26，user 2026-09-30「对的，整张纸滚」）：正文框高度 = 内容高度、自己不滚，滚的是 main.surface；目录紧跟正文最后一行；
 //   以前「正文滚到底才露目录」的迟滞（v2.1.11）随内部滚动一起退役。
 const parentLink = $<HTMLButtonElement>("parentLink"), parentLinkName = $("parentLinkName"), pageDateButton = $<HTMLButtonElement>("pageDate");
@@ -589,7 +545,7 @@ const lcd = createLcd({
 });
 let lcdRowsRetried = false;
 // 文本框宽度变了就重算格子（v3.1.8，user 2026-12-07「刚打开页面的时候没有，有时候要交互一次」「画的行数和文本框实际的行数对不上…显示了这个」）：
-//   一行几格是按文本框的宽度算的；纸宽变了而窗口大小没变（开机时的罩 / 锁卡收起、侧栏开合、出现滚动条）以前收不到通知，
+//   一行几格是按文本框的宽度算的；纸宽变了而窗口大小没变（开机时的罩 / 锁卡收起、出现滚动条）以前收不到通知，
 //   液晶层还按旧格数画——先是画的和光标错开，下一次核对时行数对不上就收起，要等某次交互让稿纸重算才回来。
 if (typeof ResizeObserver === "function") {
   let lastW = -1, queued = false;
@@ -757,7 +713,7 @@ function renderPageKin(): void {
   const s = project.session();
   for (const n of tocChildren) {
     const li = document.createElement("li");
-    // hidden（2026-09-30）：正文里的目录行和侧栏同一套——只变灰不画图标（user「都改颜色了那么眼睛图标就不要了吧」）
+    // hidden（2026-09-30）：正文里的子节行和目录窗同一套——只变灰不画图标（user「都改颜色了那么眼睛图标就不要了吧」）
     const hiddenSelf = project.isHidden(n), hiddenUp = !hiddenSelf && project.isHiddenInTree(n);
     const b = document.createElement("button"); b.type = "button"; b.className = "child-toc-row" + (hiddenSelf ? " hidden-self" : hiddenUp ? " hidden-inherited" : ""); b.dataset.name = n;
     const meta = s?.project.nodes.get(n);
@@ -766,7 +722,7 @@ function renderPageKin(): void {
     const kindIcon = nodeKind(n) === "image" ? `<svg class="ico" aria-hidden="true"><use href="#image"/></svg>` : "";
     b.innerHTML = (kindIcon || `<svg class="ico" aria-hidden="true"><use href="#chevron-right"/></svg>`) + `<span class="child-toc-name"></span>` + (pd ? `<span class="child-toc-sub">${fmtPageDate(pd.date)}</span>` : "");   // 右边小字 = 立项日期（v3.1.1；没有 = 不显示。改在侧栏点）
     b.querySelector(".child-toc-name")!.textContent = listName(n, hideDatePrefixOn());
-    b.addEventListener("click", () => { project.jump(n); edgeSidebar.render(); focusWriting(); });
+    b.addEventListener("click", () => { project.jump(n); toc.render(); focusWriting(); });
     li.dataset.dragGroup = "children"; li.dataset.name = n;   // 拖拽排序（v3.1.0，src/ui/drag-reorder.ts）
     li.appendChild(b); childTocList.appendChild(li);
   }
@@ -774,8 +730,8 @@ function renderPageKin(): void {
 }
 // 子节目录拖拽排序（v3.1.0，user 2026-12-01「帮我加一个拖拽排序子页的功能」）：鼠标按住拖、手指长按再拖；放下 = 当前页的孩子整层换序（mode.reorderChildren，锁着不动）。
 enableDragReorder({ container: childTocList, rowSelector: "li[data-drag-group]", canDrag: () => project.canEdit(), onDrop: (_g, names) => { const cur = project.current(); if (cur) project.reorderChildren(cur, names); } });
-pageDateButton.addEventListener("click", () => { const cur = project.current(); if (cur) edgeSidebar.openDate(pageDateButton, cur); });
-parentLink.addEventListener("click", () => { const p = project.neighborhood()?.parent; if (p) { project.jump(p); edgeSidebar.render(); focusWriting(); } });
+pageDateButton.addEventListener("click", () => { const cur = project.current(); if (cur) toc.openDate(pageDateButton, cur); });
+parentLink.addEventListener("click", () => { const p = project.neighborhood()?.parent; if (p) { project.jump(p); toc.render(); focusWriting(); } });
 // 打字热路径（v2.3.31，user 2026-10-04「键盘反应尽量灵敏，不要被阻塞，不要卡。高实时要求」）：每次 input 都把全文塞进孪生框量两遍（正文高度 + 光标行），
 //   3 万字一次 ≈ 30 ms（CPU ×4 量的，空格上屏 21 → 80 ms、有 70 ms 的长任务）。改成：只加了字 = 行数只会多不会少 → 正文框自己的 scrollHeight 就够；
 //   字变少（删 / 替换）或停手 300 ms 后才量全文校正；光标在末尾时光标行底边 = 正文框高度，不量。
@@ -847,7 +803,7 @@ async function copyCurrentImage(): Promise<void> {
   catch (e) { reportError(e, "log"); setStatus(t("copy.failed", { e: errText(e) }), { error: true }); }
 }
 // ── 导出（v2.3.1，2026-09-30 user「先做图片导出吧，这个今晚就能用」「wysiwyg，就用编辑器的行宽」「所以就是和我直觉一样，长图，pdf，文本」）：
-//   侧栏「导出」= 一张 sheet：复制文字（v2.1.9 的那一下）/ 长图：这一页 · 这一支 · 整本（txt 稿 = 整篇）。
+//   ☰「导出」= 一张 sheet：复制文字（v2.1.9 的那一下）/ 长图：这一页 · 这一支 · 整本（txt 稿 = 整篇）。
 //   长图 = 所见即所得：look 从编辑器此刻的 computed style 量来（字体栈 / 字号 / 行高 / 正文框宽 / 纸色 / 墨色 / 写字线），
 //   排版 = src/export/long-image.ts（纯函数），落像素 = image/codec.ts（唯一 canvas 点），PNG = vendored UPNG。
 //   分享必须在用户手势里调（iOS Safari）：先生成、再弹「好了」sheet，点「分享」那一下才 navigator.share；没有 share 的（Quest / 桌面）= 下载；一张时还能进剪贴板。
@@ -1337,7 +1293,7 @@ imageFileInput.addEventListener("change", () => { const files = [...(imageFileIn
 imageReplaceInput.addEventListener("change", () => { const f = imageReplaceInput.files?.[0]; imageReplaceInput.value = ""; if (f) void replaceImageFlow(f, { hd: pendingHd }); });
 /** 正文里的贴图（v4.0.25，figure-desk.ts）：Markdown 页上粘贴、拖进来、「正文里插图…」都走它。别的页照旧加成图片页。 */
 const bodyField = (): Field | null => (adv?.active ? fieldAt(advInput) : mdPage?.formulaField() ? null : mdPage?.field() ?? fieldAt(editorEl));
-const figures = createFigureDesk({ project, body: bodyField, focusBody: () => focusWriting(), setStatus, humanSize, added: () => edgeSidebar.render() });
+const figures = createFigureDesk({ project, body: bodyField, focusBody: () => focusWriting(), setStatus, humanSize, added: () => toc.render() });
 /** 正文里的白板（v4.0.26，whiteboard/desk.ts）。单篇稿里没有放它的地方：先变成书。 */
 boards = createBoardDesk({
   root: $("board"), project, figures, body: bodyField, focusBody: () => focusWriting(), setStatus, covered: keyboardHeight,
@@ -1379,7 +1335,7 @@ async function importImageFiles(files: File[], opts: { hd: boolean; unnamed?: bo
     const placed = project.lastPlaced();
     const where = t(placed === "sibling" ? "img.addedSibling" : placed === "child" ? "img.addedChild" : "img.addedLinked", { n: keep.length, name: nodeDisplayName(anchor ?? "") });   // 状态行说进了哪（user「加图片没说清楚是兄弟还是孩子」）
     setStatus(where + (keep.some((k) => k.r.reencoded) ? t("img.compressedSuffix", { from: humanSize(from), to: humanSize(to) }) : ""));   // 只状态行不弹框（抄 WeebPaint 参考图）
-    edgeSidebar.render();
+    toc.render();
   }
   if (bad.length) setStatus(t("img.notImage", { name: bad.join(", ") }), { error: true });
 }
@@ -1557,21 +1513,21 @@ async function liftDraftToBook({ message = t("lift.hint"), blank = false } = {})
     const name = await createProjectDoc(raw.trim() || stem, await packProject(p), formatDate(Date.now()), editor.currentDir(), { encrypted: wasEncrypted });   // 原稿加密 → 新书也封（先封再存；名字不动：2026-09-26 user「加密不改名同意」）
     const ok = await openAny(name);
     if (!ok) return false;
-    edgeSidebar.render();
+    toc.render();
     setStatus(t(wasEncrypted ? "lift.doneEncrypted" : "lift.done", { name: project.displayName() ?? name }));
     return true;
   } catch (e) { reportError(e); setStatus(t("lift.failed", { e: e instanceof Error ? e.message : String(e) }), { error: true }); return false; }
 }
 const addPageButton = $<HTMLButtonElement>("addPageButton");
 /** 顶栏「+」（书模式，☰ 左边）：菜单 = 加兄弟页（树里才有）/ 加子节（ADR-0014 把「+」拆成兄弟 / 子节）；「从图片…」住名字框里（先选位置再选来源）。 */
-addPageButton.addEventListener("click", (e) => {
-  e.stopPropagation();
+addPageButton.addEventListener("click", (e) => { e.stopPropagation(); openAddMenu(addPageButton); });
+function openAddMenu(anchor: HTMLElement): void {
   const cur = project.current(); const inTree = !!cur && project.isInTree(cur);
   if (!project.active()) {   // 单篇的 Markdown 稿：只有往正文里放的两样（v4.0.26）
-    togglePopupMenu({ anchor: addPageButton, align: "right", items: () => [{ id: "figure", label: t("fig.insert"), icon: "image" }, { id: "board", label: t("board.insert"), icon: "pen" }], onPick: (id) => { if (id === "figure") pickFigures(); else void insertBoard(); } });
+    togglePopupMenu({ anchor, align: "right", items: () => [{ id: "figure", label: t("fig.insert"), icon: "image" }, { id: "board", label: t("board.insert"), icon: "pen" }], onPick: (id) => { if (id === "figure") pickFigures(); else void insertBoard(); } });
     return;
   }
-  togglePopupMenu({ anchor: addPageButton, align: "right", items: () => [
+  togglePopupMenu({ anchor, align: "right", items: () => [
     { id: "sibling", label: t("edge.addSibling"), icon: "new", hidden: !inTree },
     { id: "child", label: t("edge.addChild"), icon: "new" },
     { id: "figure", label: t("fig.insert"), icon: "image", hidden: !cur || nodeKind(cur) !== "md", disabled: !project.canEdit(), separatorBefore: true },   // 正文里插图（v4.0.25）：没有键盘的设备靠它
@@ -1581,16 +1537,16 @@ addPageButton.addEventListener("click", (e) => {
     { id: "hide", separatorBefore: true, label: t(cur && project.isHidden(cur) ? "edge.unhide" : "edge.hide"), icon: cur && project.isHidden(cur) ? "visibility-show" : "visibility-hide", disabled: !project.canEdit() },   // 隐藏 = 不出门（导出 / 长图 / 字数），连同子节（Unity 语义；user 2026-09-30）
     { id: "convert", label: t(cur && nodeKind(cur) === "md" ? "edge.toPlain" : "edge.toMarkdown"), hidden: !cur || !isTextPage(cur), disabled: !project.canEdit() },   // 换成另一种正文页（v4.0.1）：只换扩展名，字不动
   ], onPick: (id) => { if (id === "move") { if (cur) void movePageFlow(cur); } else if (id === "toRef") { if (cur) refHost.sendPage(cur); } else if (id === "hide") { if (cur) toggleHiddenFlow(cur); } else if (id === "convert") { if (cur) convertPageFlow(cur); } else if (id === "figure") pickFigures(); else if (id === "board") void insertBoard(); else void addPageFlow(id === "sibling" ? "sibling" : "child"); } });
-});
+}
 /** 纯文本页 ↔ Markdown 页（v4.0.1）。 */
 function convertPageFlow(name: string): void {
   const toMd = nodeKind(name) !== "md";
-  if (project.convertTextPage(name, toMd ? "md" : "txt")) { edgeSidebar.render(); setStatus(t(toMd ? "edge.toMarkdownDone" : "edge.toPlainDone", { name: nodeDisplayName(name) })); }
+  if (project.convertTextPage(name, toMd ? "md" : "txt")) { toc.render(); setStatus(t(toMd ? "edge.toMarkdownDone" : "edge.toPlainDone", { name: nodeDisplayName(name) })); }
 }
-/** 隐藏 / 取消隐藏这一页（自己的旗子）；侧栏与纸上的眼睛跟着重画。 */
+/** 隐藏 / 取消隐藏这一页（自己的旗子）；目录与纸上的眼睛跟着重画。 */
 function toggleHiddenFlow(name: string): void {
   const v = !project.isHidden(name);
-  if (project.setHidden(name, v)) { edgeSidebar.render(); renderHiddenBadge(); setStatus(t(v ? "edge.hiddenDone" : "edge.unhiddenDone", { name: nodeDisplayName(name) })); }
+  if (project.setHidden(name, v)) { toc.render(); renderHiddenBadge(); setStatus(t(v ? "edge.hiddenDone" : "edge.unhiddenDone", { name: nodeDisplayName(name) })); }
 }
 /** 纸上章节名旁的眼睛（2026-09-30）：这一页在树上「不出门」才露；自己藏的 → 点了取消；被祖先藏的 → 点了说是谁藏的（去那一页取消）。 */
 function renderHiddenBadge(): void {
@@ -1617,7 +1573,7 @@ const stateAny = () => (project.active() ? project.stateText() : editor.statusFo
 const isDirtyAny = () => (project.active() ? (project.session()?.dirty ?? false) : editor.isDirty());
 async function leaveProject(): Promise<void> {
   if (!project.active()) { project.abandonOpen(); return; }   // 书还在读（还没开着）：那一次作废，读回来不接管编辑框（v3.0.19 丁）
-  await project.close(); delete document.body.dataset.project; edgeSidebar.render(); editor.resume();
+  await project.close(); delete document.body.dataset.project; toc.render(); editor.resume();
 }
 /** 书这一次真的开着的是不是它（v3.0.19 丁）：开书被放弃时 openStore 返回 true（「被更新的 open 抢先，不算失败」），不核这一句就会把界面切成书的样子。 */
 const bookIsOpen = (name: string): boolean => project.active() && project.name() === name;
@@ -1661,7 +1617,7 @@ let libraryReturn: { reopen: string | null } | "replaced" = { reopen: null };
 async function releaseForLibrary(): Promise<void> {
   input.flushText();
   libraryReturn = { reopen: activeName() };
-  if (project.active()) { await project.close(); delete document.body.dataset.project; edgeSidebar.render(); }
+  if (project.active()) { await project.close(); delete document.body.dataset.project; toc.render(); }
   else project.abandonOpen();   // 书还在读：那一次作废（v3.0.19 丁）
   if (!editor.isParked() && !(await editor.park())) { libraryReturn = "replaced"; return; }   // park = 离开这一篇（保存全部做完）再静默、身份清空；没放下 = 稿留在书库底下原样，回来时什么都不换
   editor.takeLeaveNote();   // 书库里没有「加载中…」盖它：提示已经露过了
@@ -1726,7 +1682,7 @@ const galleryHost = initGalleryHost({
   onClosed: () => { void returnFromLibrary(); },
 });
 $("galleryBack").addEventListener("click", () => galleryHost.close());
-$("gallerySettingsBtn").addEventListener("click", () => openDrawerSettings());
+$("gallerySettingsBtn").addEventListener("click", () => openSettings());
 // 书库的回收站 / 备份箱：同一条栏上的两个页签（图库包里它们是同一种视图的两个 kind）。列表、恢复、彻底删、清空全是图库包的；
 //   这里只有外壳：哪个页签亮着、清空钮上写什么。备份箱 = 同步冲突里被换下的那一版（store 留的底）。
 function showLibraryView(v: GalleryView): void {
@@ -1822,18 +1778,18 @@ adv = createAdvBox({
   tagLength: (line) => (speakerOn() ? speakerTag(line, speakerRules())?.length ?? 0 : 0),
 });
 /** 对话框开不开 = （主窗口开着 ∨ 小窗开着）∧ 这页能写。小窗就是对话框模式（user 2026-10-26「小窗不应该是adv模式吗」），收回小窗 = 回到主窗口自己的开关。
- *  开关住 ☰ 侧栏顶行（v3.0.2，user「adv模式我建议也收到汉堡里面」）：这页不能写 = 入口藏；开着 = 强调色。 */
+ *  开关住「看法」（v4.0.29；v3.0.2 起在 ☰ 侧栏顶行）：这页不能写 = 入口藏；开着 = 强调色。 */
 function applyAdv(): void {
   const on = (advOn || !!pip?.active) && pageWritable;
   document.body.classList.toggle("adv", on);
-  const entry = document.getElementById("edgeAdv");   // 侧栏建好之前 boot 早期也可能被调
+  const entry = document.getElementById("lookAdv");
   if (entry) { entry.hidden = !pageWritable; entry.setAttribute("aria-pressed", advOn ? "true" : "false"); }
   adv!.setActive(on);
   syncMarkdown();   // 逐段 / 小窗里照原文，出来再换回成品 / 所见即所得
 }
-/** 侧栏顶行的切换钮：Markdown 页才有，锁着也能按；按下 = 现在正用着。 */
+/** 「看法」里的切换钮：Markdown 页才有，锁着也能按；按下 = 现在正用着。 */
 function renderWysiwygEntry(): void {
-  const entry = document.getElementById("edgeWysiwyg");   // 侧栏建好之前也可能被调
+  const entry = document.getElementById("lookWysiwyg");
   if (entry) { entry.hidden = !markdownOpen(); entry.setAttribute("aria-pressed", mdEditOn && !wysiwygBlocked() ? "true" : "false"); }
 }
 /** Markdown 页：所见即所得 ⇄ 原文（v4.0.9）。字、光标、停在哪都不变，只换显示。 */
@@ -1858,7 +1814,7 @@ for (const [b, go] of [[advPrev, () => adv!.prev()], [advNext, () => adv!.next()
   b.addEventListener("pointerdown", (e) => e.preventDefault());
   b.addEventListener("click", () => { go(); adv!.focus(); });
 }
-// ── 小窗（老板键，v2.3.60；设计稿 ai-docs/20261024-mini-window-proposal.md）：Alt+P / 侧栏顶行「小窗」→ 纸搬进置顶、没地址栏的小窗，四行高（三行字 + 一行空的）。
+// ── 小窗（老板键，v2.3.60；设计稿 ai-docs/20261024-mini-window-proposal.md）：Alt+P / ☰「小窗」→ 纸搬进置顶、没地址栏的小窗，四行高（三行字 + 一行空的）。
 //   user 2026-10-24「我要的老板键其实就是小窗口」「小窗就是非常borderless精简的」「一行空的，三行字，我看了之后调」「不放，都不放，盲人。说出去的话泼出去的水」。
 //   只有能写字的页能开（同对话框钮的条件）；要弹面板（setBeforeModal）/ 闲置锁屏 / 进书库 / 变成锁着或图片页 → 先收回。翻页用已有的 Alt+↑ / Alt+↓（快捷键也挂在小窗上）。
 const PIP_PAD_TOP = 8, PIP_PAD_BOTTOM = 8, PIP_PAD_LEFT = 14, PIP_PAD_RIGHT = 32, PIP_NAME_ROW = 16;   // PIP_NAME_ROW：说话人识别开着时框顶上多留的那一窄条（放名字牌，v3.0.8，user 选 A），和 styles.css 同值   // 和 styles.css「小窗」那节同值：上下 = 光标跟随的边距（scroll-padding），右边留给状态小图标
@@ -1918,7 +1874,7 @@ function leavePip(): void {
   if (!idle.isShown()) { focusWriting({ preventScroll: true }); followCaret(); }   // 闲置锁屏收回的：锁屏刚拿走焦点，别还回去（不然隔着遮罩还能打字）
   imeDock.render();
 }
-/** Alt+P / 侧栏「小窗」：开着就收回；没开就开（要在用户手势里：pip.open() 在第一个 await 之前就调 requestWindow）。 */
+/** Alt+P / ☰「小窗」：开着就收回；没开就开（要在用户手势里：pip.open() 在第一个 await 之前就调 requestWindow）。 */
 async function togglePip(): Promise<void> {
   if (!pip) return;
   if (pip.active) { pip.close(); return; }
@@ -1986,38 +1942,39 @@ function renderTopbar(): void {
   renderMicVisibility();
 }
 const keyBanner = $("keyBanner");
-// ── 侧栏开关（☰ 唯一入口；user 2026-09-10「侧栏不应默认开」）：body[data-edges]，默认关；宽屏停靠、窄屏浮层（CSS 分派）──
-const NARROW_MQ = matchMedia("(max-width: 900px)");
-const menuButton = $<HTMLButtonElement>("menuButton");
-const sidebarOpen = () => document.body.dataset.edges === "1";
-// 设置住在侧栏里（v2.1.18，user 2026-09-29「进设置的时候，关闭设置，还要关一次侧条，麻烦。不如设置和侧条都是同一个侧条里面？」）：
-//   侧栏里点「设置」= 侧栏这块面板自己换成设置（#settingsView 整个挪进来，面板加宽）；☰ / 遮罩 / Esc 关一次就全关了；面板头的返回 = 回到导航。
-//   书库那一屏的扳手仍然开抽屉（书库盖在侧栏上面，侧栏够不着）；#settingsView 只有一份，谁要用挪到谁那里。
-const settingsView = $("settingsView"), drawerEl = $("drawer"), edgeSidebarEl = $("edgeSidebar");
-const sidebarSettingsShown = (): boolean => edgeSidebarEl.dataset.view === "settings";
-const settingsShown = (): boolean => sidebarSettingsShown() || drawer.currentView() === "settings";
-function showSidebarSettings(): void {
-  if (drawer.currentView() !== "closed") drawer.close();
-  $("edgeSettingsMount").appendChild(settingsView);
-  settingsView.hidden = false;
-  edgeSidebarEl.dataset.view = "settings";
-  renderSettings();
+// ── 顶栏右边三颗（v4.0.29，工单 toc-window）：目录（浮窗，toc-window.ts）/ 看法 / ☰ ──
+const menuButton = $<HTMLButtonElement>("menuButton"), lookButton = $<HTMLButtonElement>("lookButton"), lookPanel = $("lookPanel");
+const settingsShown = (): boolean => drawer.currentView() === "settings";
+/** 设置 = 抽屉，关一次就回到原来的地方，没有上一级可退。 */
+function openSettings(): void { drawer.open("settings"); $("drawerBackButton").hidden = true; }
+/** 看法：只管怎么显示的。上下键在一组单选里挪，别处不管。 */
+lookButton.addEventListener("click", (e) => {
+  e.stopPropagation();
+  toggleAdoptedPopup(lookPanel, { anchor: lookButton, align: "right", band: "menu", mountToBody: true, onArrow: (dir) => {
+    const a = document.activeElement; if (!(a instanceof HTMLInputElement) || a.type !== "radio") return;
+    const all = [...lookPanel.querySelectorAll<HTMLInputElement>(`input[type="radio"][name="${a.name}"]`)], next = all[(all.indexOf(a) + dir + all.length) % all.length]!; next.focus(); next.click();
+  } });
+});
+$("lookWysiwyg").addEventListener("click", () => { closePopupMenu(); setMdEdit(!mdEditOn); });
+$("lookAdv").addEventListener("click", () => { closePopupMenu(); setAdv(!advOn); });   // 同 Alt+T；焦点进框
+function openMainMenu(): void {
+  const draft = !project.active() && editor.canEdit() ? editor.kind() : null;
+  togglePopupMenu({ anchor: menuButton, align: "right", ariaLabel: t("ui.menu"), items: () => [
+    { id: "export", label: t("menu.export"), icon: "export" },
+    { id: "reference", label: t(refHost.isOpen() ? "menu.referenceOff" : "ref.title"), icon: "picture-in-picture" },
+    { id: "pip", label: t(pip?.active ? "menu.pipOff" : "pip.entryShort"), icon: "mini-window", hidden: !pipSupported() },   // 同 Alt+P
+    { id: "lift", label: t("lift.entry"), icon: "book", separatorBefore: true, hidden: !draft || !editorEl.value.trim() },   // 单篇稿的两个动词（有正文才能变成书）
+    { id: "convert", label: t(draft === "md" ? "draft.toPlain" : "draft.toMarkdown"), icon: "file", hidden: !draft },
+    { id: "settings", label: t("ui.settings"), icon: "wrench", separatorBefore: true },
+  ], onPick: (id) => {
+    if (id === "export") void exportSheetFlow();
+    else if (id === "reference") refHost.toggle();
+    else if (id === "pip") void togglePip();
+    else if (id === "lift") void liftDraftToBook();
+    else if (id === "convert") void editor.convertTo(editor.kind() === "md" ? "txt" : "md");
+    else openSettings();
+  } });
 }
-function hideSidebarSettings(): void {
-  if (!sidebarSettingsShown()) return;
-  delete edgeSidebarEl.dataset.view;
-  settingsView.hidden = true;
-  drawerEl.insertBefore(settingsView, $("drawerActions"));   // 放回抽屉里原来的位置（书库的扳手还要用）
-}
-function openDrawerSettings(): void { hideSidebarSettings(); drawer.open("settings"); }
-function setSidebar(on: boolean): void {
-  if (!on) hideSidebarSettings();
-  document.body.dataset.edges = on ? "1" : "0";
-  menuButton.setAttribute("aria-expanded", on ? "true" : "false");
-  if (on) edgeSidebar.render();
-}
-setSidebar(false);
-$("edgeBackdrop").addEventListener("click", () => setSidebar(false));
 docNameButton.addEventListener("click", () => { void renameCurrentDoc(); });
 $("libraryButton").addEventListener("click", () => { void galleryHost.open(); });   // 顶栏最左 = 回书库（user 2026-09-10「标题左边放书库图标。标题还是改名」）
 /** 顶栏改名 sheet：文件名只是管理句柄，OneDrive 上可见（加密稿也一样）——文案里说清，别把标题写进来。空 = 不改。 */
@@ -2034,7 +1991,7 @@ async function renameCurrentDoc(): Promise<void> {
     typed = v;
   }
 }
-/** 工程文件改名（文件名 = 管理句柄，ADR-0007；工程内节点改名在边栏）。本机工程不在这改（文件在磁盘上）。 */
+/** 工程文件改名（文件名 = 管理句柄，ADR-0007；工程内节点改名在目录）。本机工程不在这改（文件在磁盘上）。 */
 async function renameProjectFile(): Promise<void> {
   const name = project.name();
   if (!name) { setStatus(t("project.localRenameHint")); return; }
@@ -2632,9 +2589,9 @@ $("advSpeakerRules").addEventListener("change", () => {
 });
 prefs.onChange("advSpeaker", () => renderSpeakerSettings());
 // 设置「框上方淡淡显示前文」（v3.0.8）
-// 收起页名开头的日期（v3.1.1，user 2026-12-01「内部的yyyymmdd能不能隐藏显示」）：只管侧栏和正文底下子节目录的显示，页名一个字不动；跟人走（synced prefs hideDatePrefix，缺 = 开）
+// 收起页名开头的日期（v3.1.1，user 2026-12-01「内部的yyyymmdd能不能隐藏显示」）：只管目录窗和正文底下子节目录的显示，页名一个字不动；跟人走（synced prefs hideDatePrefix，缺 = 开）
 const hideDateToggle = $<HTMLInputElement>("hideDatePrefixToggle");
-function renderHideDate(): void { hideDateToggle.checked = hideDatePrefixOn(); edgeSidebar.render(); renderPageKin(); project.syncTitle(); }
+function renderHideDate(): void { hideDateToggle.checked = hideDatePrefixOn(); toc.render(); renderPageKin(); project.syncTitle(); }
 hideDateToggle.addEventListener("change", () => { prefs.setItem("hideDatePrefix", hideDateToggle.checked); renderHideDate(); });
 prefs.onChange("hideDatePrefix", () => renderHideDate());
 hideDateToggle.checked = hideDatePrefixOn();
@@ -2967,7 +2924,7 @@ initDiagLogUi({ status: (text) => setStatus(text) });   // 2026-09-09 黑匣子�
 function renderSettings(): void { renderAuthRow(); renderImeSection(); renderPasswordSection(); renderVoiceConfig(); }
 
 // ── 抽屉按钮 ──
-menuButton.addEventListener("click", () => { if (galleryHost.isOpen()) galleryHost.close(); else if (drawer.currentView() !== "closed") drawer.close(); else setSidebar(!sidebarOpen()); });   // 2.0：☰ = 侧栏（书库/设置入口 + 工程内导航）
+menuButton.addEventListener("click", (e) => { e.stopPropagation(); if (galleryHost.isOpen()) galleryHost.close(); else if (drawer.currentView() !== "closed") drawer.close(); else openMainMenu(); });
 $("drawerCloseButton").addEventListener("click", () => drawer.close());
 $("drawerBackButton").addEventListener("click", () => drawer.open("active"));
 $("drawerBackdrop").addEventListener("click", () => drawer.close());
@@ -2995,16 +2952,14 @@ function openNewMenu(anchor: HTMLElement, currentFolder: () => string, afterNew:
 newDocButton.addEventListener("click", (e) => { e.stopPropagation(); openNewMenu(newDocButton, () => drawer.currentFolder(), () => drawer.close()); });
 $("galleryNewBtn").addEventListener("click", (e) => { e.stopPropagation(); openNewMenu($("galleryNewBtn"), () => galleryHost.currentFolder(), () => galleryHost.close()); });
 $("openTrashButton").addEventListener("click", () => drawer.open("trash"));
-$("settingsButton").addEventListener("click", () => openDrawerSettings());   // 设置入口在抽屉头云图标旁（user 2026-09-04「扳手还是收到 gallery 里面吧…看看 weebpaint 的布局」）
+$("settingsButton").addEventListener("click", () => openSettings());   // 设置入口在抽屉头云图标旁（user 2026-09-04「扳手还是收到 gallery 里面吧…看看 weebpaint 的布局」）
 $("emptyTrashButton").addEventListener("click", () => { void drawer.onEmptyTrash(); });
 $("reloadButton").addEventListener("click", () => { void (async () => { await flushLocalAny(); await flushCollections(); setStatus(t("st.reloading")); location.reload(); })(); });
 // app 快捷键（具名：小窗开着时也挂在小窗的 document 上，v2.3.60）
 function onAppKeydown(event: KeyboardEvent): void {
-  if (event.isComposing) return;   // 系统输入法组字中的按键归输入法（v2.1.13；检索框 / sheet 里组字按 Esc 不该顺手把侧栏关了）
+  if (event.isComposing) return;   // 系统输入法组字中的按键归输入法（v2.1.13；检索框 / sheet 里组字按 Esc 不该顺手把窗关了）
   if (event.key === "Escape" && !event.defaultPrevented && drawer.currentView() !== "closed") { drawer.close(); return; }
-  if (event.key === "Escape" && !event.defaultPrevented && sidebarSettingsShown() && !galleryHost.isOpen()) { hideSidebarSettings(); return; }   // 设置面板里按 Esc = 回到侧栏导航
   if (event.key === "Escape" && !event.defaultPrevented && galleryHost.isOpen()) { galleryHost.close(); return; }
-  if (event.key === "Escape" && !event.defaultPrevented && sidebarOpen() && NARROW_MQ.matches) { setSidebar(false); focusWriting(); return; }
   if ((event.ctrlKey || event.metaKey) && (event.key === "s" || event.key === "S")) { event.preventDefault(); void smartSave(); return; }
   // 对话框模式 Alt+T（打字机模式那颗键照搬，user 2026-10-24「你可以编一个」；Alt+P 留给小窗）。认物理键位：Mac 的 Option+T 出的是「†」；内置输入法不碰 Alt 组合
   if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === "KeyT" && pageWritable && !pip?.active) { event.preventDefault(); setAdv(!advOn); return; }   // 小窗里永远是对话框，不切
@@ -3012,8 +2967,8 @@ function onAppKeydown(event: KeyboardEvent): void {
   if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === "KeyP") { event.preventDefault(); void togglePip(); return; }
   // 插公式 Alt+=（Word 的键），公式块再加 Shift。认物理键位，同上
   if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === "Equal" && formulaKeyboardOn() && mdPage?.editing() && writingFocused()) { event.preventDefault(); void insertFormula(event.shiftKey); return; }
-  if (project.active() && event.altKey && event.key === "ArrowLeft") { event.preventDefault(); if (project.goBack()) edgeSidebar.render(); }
-  if (project.active() && event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown") && !event.shiftKey) { event.preventDefault(); if (event.key === "ArrowUp" ? project.prevPage() : project.nextPage()) edgeSidebar.render(); }   // 上一页 / 下一页（DFS）
+  if (project.active() && event.altKey && event.key === "ArrowLeft") { event.preventDefault(); if (project.goBack()) toc.render(); }
+  if (project.active() && event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown") && !event.shiftKey) { event.preventDefault(); if (event.key === "ArrowUp" ? project.prevPage() : project.nextPage()) toc.render(); }   // 上一页 / 下一页（DFS）
 }
 document.addEventListener("keydown", onAppKeydown);
 
@@ -3303,4 +3258,4 @@ window.addEventListener("unhandledrejection", (event) => {
 void boot();
 
 // 供 boot smoke / 调试台探针（非 API）
-(window as unknown as { __xhw?: unknown }).__xhw = { gateTune, focusWriting, encDict, rimeEncDict, encContainer: ENC_CONTAINER, exportSheet: exportSheetFlow, importDropped: importDroppedFiles, gate, cloudOnline, newProject: newProjectFlow, liftDraft: () => liftDraftToBook(), looksEncrypted: (b: Blob | Uint8Array) => appEncryption.looksEncryptedContainer(b), version: APP_VERSION, fontReady, setExportFont, exportFontPref, editorFontPref, setPartCover, partCoverOf, setExportEmbed, exportEmbedPref, editor, drawer, project, reference: refHost, sidebar: edgeSidebar, setSidebar, sidebarOpen, openAny, copyPage: copyCurrentPage, exportLongImage: renderLongImageFiles, exportPdf: renderPdfFile, exportTxt: renderTxtFile, renderPageKin, openLocalBook: openLocalHome, exportBranchFlow, store: requireStore, hasVerifier, parseDocName, choice: openChoiceSheet, confirm: openConfirmSheet, asr, models: MODELS, factoryReset, changePassword: changePasswordFlow, verifyDocPassword, forgetFilePassword, deleteFolder, snapshotFolders, ime, setImeEnabled, voiceBackspace: deleteBeforeCaret, lockNow: lockCryptoNow, isUnlocked, remember: { until: rememberedUntil, forget: forgetRemembered }, smartSave, idle, resumeSync, setPassword: setCurrentPassword, newDraft: openNewDraft, pressKey: (key: string) => input.press(key), setVoiceMode: (on: boolean) => { voiceMode = on; renderMicVisibility(); }, recoverEditorFocus, followCaret, pip: () => pip, shieldDocument, formula: { enable: (on: boolean) => mdPage?.enableFormula(on), desk: () => mdPage?.formula() ?? null } };
+(window as unknown as { __xhw?: unknown }).__xhw = { gateTune, focusWriting, encDict, rimeEncDict, encContainer: ENC_CONTAINER, exportSheet: exportSheetFlow, importDropped: importDroppedFiles, gate, cloudOnline, newProject: newProjectFlow, liftDraft: () => liftDraftToBook(), looksEncrypted: (b: Blob | Uint8Array) => appEncryption.looksEncryptedContainer(b), version: APP_VERSION, fontReady, setExportFont, exportFontPref, editorFontPref, setPartCover, partCoverOf, setExportEmbed, exportEmbedPref, editor, drawer, project, reference: refHost, toc, openAny, copyPage: copyCurrentPage, exportLongImage: renderLongImageFiles, exportPdf: renderPdfFile, exportTxt: renderTxtFile, renderPageKin, openLocalBook: openLocalHome, exportBranchFlow, store: requireStore, hasVerifier, parseDocName, choice: openChoiceSheet, confirm: openConfirmSheet, asr, models: MODELS, factoryReset, changePassword: changePasswordFlow, verifyDocPassword, forgetFilePassword, deleteFolder, snapshotFolders, ime, setImeEnabled, voiceBackspace: deleteBeforeCaret, lockNow: lockCryptoNow, isUnlocked, remember: { until: rememberedUntil, forget: forgetRemembered }, smartSave, idle, resumeSync, setPassword: setCurrentPassword, newDraft: openNewDraft, pressKey: (key: string) => input.press(key), setVoiceMode: (on: boolean) => { voiceMode = on; renderMicVisibility(); }, recoverEditorFocus, followCaret, pip: () => pip, shieldDocument, formula: { enable: (on: boolean) => mdPage?.enableFormula(on), desk: () => mdPage?.formula() ?? null } };

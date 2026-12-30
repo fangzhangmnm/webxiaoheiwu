@@ -54,7 +54,7 @@ const lock = async (dev, on) => { if ((await dev.eval(() => window.__xhw.project
 const drawn = async (dev) => { await dev.page.waitForFunction(() => document.body.classList.contains("md-finished"), null, { timeout: 5000 }); await dev.eval(() => document.fonts.ready.then(() => {})); await dev.wait(250); };
 const showing = (dev) => dev.eval(() => ["finished", "editing"].find((m) => document.body.classList.contains("md-" + m)) ?? "source");
 const until = async (dev, want) => { await dev.page.waitForFunction((v) => (["finished", "editing"].find((m) => document.body.classList.contains("md-" + m)) ?? "source") === v && !document.body.classList.contains("md-pending"), want, { timeout: 5000 }); await dev.wait(250); };
-const flip = (dev) => dev.eval(() => document.getElementById("edgeWysiwyg").click());
+const flip = (dev) => dev.eval(() => document.getElementById("lookWysiwyg").click());
 const page = (dev, fn, arg) => dev.eval(fn, arg);
 const surface = (dev, y) => dev.eval((v) => { const s = document.querySelector("main.surface"); if (v != null) s.scrollTop = v; return s.scrollTop; }, y);
 
@@ -196,7 +196,7 @@ try {
   await A.page.keyboard.press("Alt+t"); await drawn(A);
   check("关掉逐段：又是成品", (await showing(A)) === "finished");
   // ── 选了原文：锁没锁都是原文，切换钮锁着也在 ──
-  const entry = () => page(A, () => { const b = document.getElementById("edgeWysiwyg"); return `${b.hidden} ${b.getAttribute("aria-pressed")}`; });
+  const entry = () => page(A, () => { const b = document.getElementById("lookWysiwyg"); return `${b.hidden} ${b.getAttribute("aria-pressed")}`; });
   check("锁着：切换钮在，按下的样子", (await entry()) === "false true", await entry());
   await flip(A); await until(A, "source");
   check("锁着切到原文：写不进去，页上没有留下成品", (await entry()) === "false false" && (await page(A, () => document.getElementById("editor").readOnly && !document.querySelector("#markdownPage .cm-editor"))), await entry());
@@ -236,11 +236,11 @@ try {
   // ── 包取不到 ──
   const B = await w.device("B"); await open(B); await B.ctx.route(/markdown-view/, (r) => r.abort());
   await lock(B, true); await B.wait(300); await go(B, "课堂.md"); await B.wait(700);
-  const fell = await page(B, () => ({ status: document.querySelector(".toast").textContent, vis: getComputedStyle(document.getElementById("editor")).visibility, h: document.getElementById("editor").getBoundingClientRect().height }));
+  const fell = await page(B, () => ({ status: document.querySelector("#toast").textContent, vis: getComputedStyle(document.getElementById("editor")).visibility, h: document.getElementById("editor").getBoundingClientRect().height }));
   check("排版的包取不到：照原文显示，说一句", (await showing(B)) === "source" && fell.vis === "visible" && fell.h > 200 && /Markdown/.test(fell.status), JSON.stringify(fell));
   await B.ctx.unroute(/markdown-view/); await B.ctx.route(/katex\.min\.js/, (r) => r.abort());
   await go(B, "推导.md"); await drawn(B);
-  check("公式的包取不到：别的照排，公式露原文，说一句", (await page(B, () => !document.querySelector("#markdownPage .katex") && document.querySelector("#markdownPage .md-math .md-raw").textContent.startsWith("$H"))) && /公式|formula/.test(await page(B, () => document.querySelector(".toast").textContent)));
+  check("公式的包取不到：别的照排，公式露原文，说一句", (await page(B, () => !document.querySelector("#markdownPage .katex") && document.querySelector("#markdownPage .md-math .md-raw").textContent.startsWith("$H"))) && /公式|formula/.test(await page(B, () => document.querySelector("#toast").textContent)));
 
   // ── 截图：三篇 × 白天 / 夜间 × 桌面 / 手机宽 ──
   if (SHOTS) for (const [size, opts] of [["desk", { width: 1100, height: 1500 }], ["phone", { width: 390, height: 1700 }]]) {

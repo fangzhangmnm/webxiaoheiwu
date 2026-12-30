@@ -35,8 +35,8 @@ try {
   const shot = async (n) => { if (SHOTS) await A.page.screenshot({ path: `${SHOTS}/${n}.png` }); };
   /** 真点一行的 ⋯，回菜单项 { id: 灰不灰 }；菜单留着开。 */
   const rowMenu = async (name) => {
-    await A.eval(() => { window.__xhw.setSidebar(true); window.__xhw.sidebar.render(); }); await A.wait(150);
-    await A.page.locator(`#edgeList li[data-name="${name}"] .edge-more`).first().click(); await A.wait(120);
+    await A.eval(() => { window.__xhw.toc.open(); window.__xhw.toc.render(); }); await A.wait(150);
+    await A.page.locator(`#tocTree [data-key="${name}"] [data-act="menu"]`).click(); await A.wait(120); await A.page.click('.popup-menu [data-id="more"]'); await A.wait(120);
     return A.eval(() => Object.fromEntries([...document.querySelectorAll(".popup-menu [data-id]")].map((b) => [b.dataset.id, b.disabled])));
   };
   const pick = async (id) => { await A.page.locator(`.popup-menu [data-id="${id}"]`).click(); await A.wait(250); };
@@ -57,8 +57,8 @@ try {
   check("当前页换成 .md，正文框一个字没变", (await cur()) === "正文/第一话.md" && (await A.text()) === FIRST, await cur());
   check("参考窗的链接卡跟着", (await card()) === "page:正文/第一话.md", await card());
   check("章节名框不显示扩展名", (await A.eval(() => document.getElementById("titleInput")?.value ?? document.querySelector(".page textarea:not(#editor)")?.value)) === "第一话");
-  const rowText = () => A.eval(() => { window.__xhw.sidebar.render(); return [...document.querySelectorAll("#edgeList li[data-name]")].map((li) => li.querySelector(".edge-main")?.textContent.trim()).join("|"); });
-  check("侧栏那一行淡淡写着 .md，纯文本页不写", /第一话\.md/.test(await rowText()) && !/\.txt/.test(await rowText()), await rowText()); await shot("sidebar");
+  const rowText = () => A.eval(() => { window.__xhw.toc.render(); return [...document.querySelectorAll("#tocTree .wbe-tree-row")].map((li) => li.querySelector(".wbe-tree-name")?.textContent.trim()).join("|"); });
+  check("目录的行不写扩展名", /第一话/.test(await rowText()) && !/\.(md|txt)/.test(await rowText()), await rowText()); await shot("sidebar");
   let z = await saved();
   check("写回的 zip：扩展名换了，字节逐字相同，子页还住原来的文件夹", td.decode(z["pages/正文/第一话.md"] ?? new Uint8Array()) === FIRST && !z["pages/正文/第一话.txt"] && td.decode(z["pages/正文/第一话/附.txt"]) === "附\n", Object.keys(z).join(" "));
   let g = JSON.parse(td.decode(z["graph.json"]));
@@ -81,7 +81,7 @@ try {
   z = await saved(); check("改回：zip 里又是 .txt，字没动", td.decode(z["pages/正文/第一话.txt"]) === FIRST + "新的一行 **x**" && !z["pages/正文/第一话.md"]);
 
   // ── 顶栏「+」菜单 ──
-  await A.eval(() => window.__xhw.setSidebar(false)); let pm = await plusMenu(); await shot("plus-menu");
+  await A.eval(() => window.__xhw.toc.close()); let pm = await plusMenu(); await shot("plus-menu");
   check("顶栏「+」菜单里也有", pm.convert?.off === false && pm.convert.label === "改成 Markdown 页", JSON.stringify(pm.convert)); await pick("convert");
   check("从那里也改得成", (await cur()) === "正文/第一话.md", await cur());
 
@@ -114,7 +114,7 @@ try {
   // ── 页改名、分裂：正文里的图还指着同一张（v4.0.24，2026-12-25 Claude Code，会话 wxhw-kb5）──
   {
     const N = await w.device("N"); await N.boot(server.url); await N.type("起头"); await N.wait(400);
-    await N.eval(() => window.__xhw.setSidebar(true)); await N.wait(300); await N.page.click("#edgeLift"); await N.wait(300); await N.page.click("#sheetConfirm"); await N.wait(1200); await N.eval(() => window.__xhw.setSidebar(false));
+    await N.page.click("#menuButton"); await N.wait(300); await N.page.click('.popup-menu [data-id="lift"]'); await N.wait(300); await N.page.click("#sheetConfirm"); await N.wait(1200); await N.eval(() => window.__xhw.toc.close());
     await N.eval(() => { window.__xhw.project.newChild("第三章", "md"); }); await N.wait(400);
     const at = () => N.eval(() => window.__xhw.project.current()), text = () => N.text();
     const page = await at(), dir = page.replace(/\.md$/, ""), own = dir.split("/").at(-1);

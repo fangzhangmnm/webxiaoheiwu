@@ -6,8 +6,8 @@
 | 刀号 | 状态 | 前置 | 标题 |
 | --- | --- | --- | --- |
 | 1 | done | - | 零件库升到 0.10.1，弹出菜单和图标改用库里的 |
-| 2 | todo | 1 | 目录浮窗：整本书的树 |
-| 3 | todo | 2 | 看法面板和 ☰ 菜单，右栏撤掉 |
+| 2 | done | 1 | 目录浮窗：整本书的树 |
+| 3 | done | 2 | 看法面板和 ☰ 菜单，右栏撤掉 |
 | 4 | todo | 3 | 其余控件换代：下拉、设置行、提示条 |
 <!-- /pwa-workorder -->
 
@@ -47,3 +47,17 @@
 零件库 0.1.3 → 0.10.1（库仓已发的包，原样收）。库的样式随仓放 `vendor/internal-css/workbench-elements.css`，排在 `styles.css` 前面，自家规则照旧压过它，预缓存清单加了一行，守卫比对它和包里那份。自家的 `popup-menu.ts`、`anchored-popup.ts`、`icon.ts` 删掉，全部改叫库里的。
 
 跑过：`npm run check` 784 过，`npm run smoke` 全过，`npm run e2e:ref` 全过。`tools/ui-audit.mjs` 走到一半停在挪页那步，它的预期还是 9 月的文件名和侧栏，留到第 3 刀和右栏一起改。
+
+### 第 2、3 刀（v4.0.29，2026-12-30，Claude Code，一起推的）
+
+右栏整个撤掉（`src/project/sidebar.ts` 删了）。目录窗在 `src/project/toc-window.ts`，树变成行是纯函数 `toc-rows.ts`，窗和树的手势都归零件库。看法面板、☰ 菜单接在 `src/app.ts`。
+
+和提案不一样、或者提案没写到的：
+
+- 「显示」「逐段」两节从设置搬进看法面板，设置里不再有。
+- 原来的「孤儿页」列表并进树末尾「不在目录里 n」那一组，动作都在行菜单里。
+- 行上不写淡色的 `.md`。换种类、发到参考窗、上移下移在行菜单的「更多」里。
+- 圆钮和右下角一直看得见，没用库里「不动就变淡」那一项：手机上没有悬停，淡掉就找不到。
+- 库里带钮的提示条用类名 `.toast`，和自家状态行撞名，提示条原来看不见。状态行改叫 `.status-toast`。
+
+跑过：`npm run check` 791 过；`npm run smoke`、`npm run e2e:ref`、`npm run e2e:no-assist` 全过；`npm run e2e:sync -- --changed` 96 个场景，一个等超时，单独重跑绿；探针 toc-window（新）、sort-name、md-docs、md-pages、md-preview、md-wysiwyg、md-locked、figures、path-identity/upgrade、pixel-lcd/book 绿。`tools/ruled-audit.mjs` 有 2 项红，v4.0.28 上一样红。`tools/ui-audit.mjs` 停用。

@@ -132,15 +132,15 @@ export const S = {
   "ui.reading.advLines3": { zh: "3 行", en: "3 lines" },
   "ui.reading.advLines4": { zh: "4 行", en: "4 lines" },
   "ui.reading.advLines5": { zh: "5 行", en: "5 lines" },
-  "ui.reading.advLinesHint": { zh: "逐段（☰ 侧栏「逐段」，Alt+T）一次只露一段；框有几行高，写长了在框里滚。和行宽一样跟书走。", en: "Paragraph mode (☰ sidebar, Alt+T) shows one paragraph at a time; this is how many lines tall its box is. Longer paragraphs scroll inside. Saved with the book, like the line width." },
+  "ui.reading.advLinesHint": { zh: "逐段（「看法」里的「逐段」，Alt+T）一次只露一段；框有几行高，写长了在框里滚。和行宽一样跟书走。", en: "Paragraph mode (in View, or Alt+T) shows one paragraph at a time; this is how many lines tall its box is. Longer paragraphs scroll inside. Saved with the book, like the line width." },
   "ui.reading.advSplit":  { zh: "逐段怎么分段", en: "What makes a paragraph" },   // v3.0.3，user 2026-10-26「逐段能不能开启单回车算一段模式？」「然后默认单回车」；跟人走（synced prefs advSplit）
   "ui.reading.advSplitLine": { zh: "一个换行就分段", en: "Every line break" },
   "ui.reading.advSplitBlank": { zh: "空一行才分段", en: "A blank line" },
   "ui.reading.advSplitHint": { zh: "一个换行就分段（默认）：回车 = 下一段；整页里的空行在逐段里跳过，连按两下回车 = 加一个空行。空一行才分段：回车 = 段内换行，连按两下回车 = 下一段。跟账号走。", en: "Every line break (default): Enter starts the next paragraph; blank lines stay in the page but are skipped here, and pressing Enter twice adds one. A blank line: Enter breaks the line inside the paragraph, pressing Enter twice starts the next. Saved with your account." },
   "ui.sec.adv":           { zh: "逐段", en: "Paragraph mode" },   // v3.0.5：逐段的选项收成一节（框几行高 / 怎么分段 / 说话人识别）
   "ui.adv.context":       { zh: "框上方淡淡显示前文", en: "Show the preceding text faintly above the box" },   // v3.0.8；缺 = 开
-  "ui.reading.hideDate":  { zh: "侧栏和目录里收起页名开头的日期", en: "Hide the date at the front of page names in the sidebar and contents" },   // v3.1.1；缺 = 开
-  "ui.reading.hideDateHint": { zh: "页名「20260102 夏祭」在侧栏和子节目录里显示成「夏祭」，日期在右边那一格。只是显示，页名和文件不变。跟账号走。", en: "A page named “20260102 Festival” shows as “Festival” in the sidebar and contents, with the date on the right. Display only; the name and the file are unchanged. Follows your account." },
+  "ui.reading.hideDate":  { zh: "目录里收起页名开头的日期", en: "Hide the date at the front of page names in the contents" },   // v3.1.1；缺 = 开
+  "ui.reading.hideDateHint": { zh: "页名「20260102 夏祭」在目录和子节里显示成「夏祭」，日期在右边那一格。只是显示，页名和文件不变。跟账号走。", en: "A page named “20260102 Festival” shows as “Festival” in the contents, with the date on the right. Display only; the name and the file are unchanged. Follows your account." },
   "ui.adv.speaker":       { zh: "认出说话人和动作：名字显示在框的左上角（像 galgame 的名字栏），整行动作的字变灰", en: "Recognise speakers and actions: the name shows at the box's top-left (like a visual novel's name box); whole-line actions turn grey" },
   "ui.adv.speakerRules":  { zh: "识别规则", en: "Rules" },
   "ui.adv.rule.colon":    { zh: "小月：明天再去拿吧。（剧本）", en: "Tsuki：Let's get it tomorrow. (script)" },
@@ -686,12 +686,36 @@ export const S = {
   "lift.failed":            { zh: "变成书失败：{e}", en: "Could not turn into a book: {e}" },
   "st.lastOpenFailed":      { zh: "上次打开的「{name}」现在打不开，先给你一张新稿；它还在书库里", en: "“{name}” from last time can’t be opened right now — here’s a new draft; it is still in the library" },
   "project.unavailable":    { zh: "本地没有这本书，云端也拿不到", en: "Book not available locally, and the cloud is unreachable" },
-  "edge.aria":              { zh: "侧栏", en: "Sidebar" },
+  // 看法面板、☰ 菜单（v4.0.29）
+  "look.title":             { zh: "看法", en: "View" },
+  "menu.export":            { zh: "导出…", en: "Export…" },
+  "menu.referenceOff":      { zh: "收起参考窗", en: "Hide reference window" },
+  "menu.pipOff":            { zh: "收回小窗", en: "Bring back from mini window" },
+  // 目录浮窗（v4.0.29）
+  "toc.title":              { zh: "目录", en: "Contents" },
+  "toc.toggle":             { zh: "目录", en: "Contents" },
+  "toc.close":              { zh: "关掉目录", en: "Close contents" },
+  "toc.knob":               { zh: "点一下收成小钮，按住能拖", en: "Tap to shrink to a button; hold to drag" },
+  "toc.restore":            { zh: "展开目录", en: "Expand contents" },
+  "toc.expand":             { zh: "展开", en: "Expand" },
+  "toc.collapse":           { zh: "收起", en: "Collapse" },
+  "toc.outside":            { zh: "不在目录里 {n}", en: "Not in contents · {n}" },
+  "toc.unused":             { zh: "正文里没用到的图 {n}", en: "Pictures not used in the text · {n}" },
+  "toc.rename":             { zh: "改名", en: "Rename" },
+  "toc.date":               { zh: "日期…", en: "Date…" },
+  "toc.sortTopName":        { zh: "顶层按名字重排", en: "Reorder top level by name" },
+  "toc.sortTopDate":        { zh: "顶层按日期重排", en: "Reorder top level by date" },
+  "toc.sortKidsName":       { zh: "子节按名字重排", en: "Reorder children by name" },
+  "toc.sortKidsDate":       { zh: "子节按日期重排", en: "Reorder children by date" },
+  "toc.openAll":            { zh: "全部展开", en: "Expand all" },
+  "toc.closeAll":           { zh: "全部收起", en: "Collapse all" },
+  "toc.undo":               { zh: "撤销", en: "Undo" },
+  "toc.undoGone":           { zh: "这一层的页已经变了，排不回去", en: "This level has changed since; can’t undo" },
   "top.addPage":            { zh: "这一页…（加页 / 挪到）", en: "This page… (add / move)" },
   // 逐段（v3.0.0 起，src/adv/box.ts；取代 v2.3.59 的打字机模式 / 只看几行）。名字 v3.0.3 定：user 2026-10-26「名字 逐段 同意」，和「整页」一对
   "top.adv":                { zh: "逐段（Alt+T）：一次只露一段", en: "Paragraph by paragraph (Alt+T)" },
   "adv.aria":               { zh: "逐段", en: "Paragraph by paragraph" },
-  "adv.entryShort":         { zh: "逐段", en: "Paragraphs" },   // ☰ 侧栏顶行（v3.0.2 从顶栏搬来）
+  "adv.entryShort":         { zh: "逐段", en: "Paragraphs" },   // 看法面板（v4.0.29）
   "adv.hideBackdrop":       { zh: "收起背景", en: "Hide the backdrop" },
   "adv.showBackdrop":       { zh: "露出背景", en: "Show the backdrop" },
   "adv.inputAria":          { zh: "逐段：当前这一段", en: "Current paragraph" },
@@ -708,9 +732,7 @@ export const S = {
   "edge.forward":           { zh: "前进（回退之后再回去）", en: "Forward (after going back)" },
   "edge.search":            { zh: "检索", en: "Search" },
   "edge.searchPh":          { zh: "检索", en: "Search" },
-  "edge.results":           { zh: "检索「{q}」", en: "Results for “{q}”" },
   "edge.noResults":         { zh: "没有", en: "Nothing" },
-  "edge.noLinks":           { zh: "还没有链接", en: "No links yet" },
   "edge.spawnTitle":        { zh: "分裂出去的页叫什么", en: "Name the split-off page" },
   "edge.spawnHint":         { zh: "选中的字会移进这一新页，当前页指向它。", en: "The selection moves into the new page, linked from here." },
   "edge.spawnNoSelection":  { zh: "先在正文里选中一段字", en: "Select some text first" },
@@ -737,21 +759,16 @@ export const S = {
   "edge.lockedHint":        { zh: "这本书是只读的，先点顶栏的笔解除", en: "This book is read-only — tap the pen in the top bar to unlock" },
   "edge.download":          { zh: "下载一份", en: "Download a copy" },
   "edge.more":              { zh: "更多", en: "More" },
+  "edge.children":          { zh: "子节", en: "Children" },
   "edge.up":                { zh: "上移", en: "Move up" },
   "edge.down":              { zh: "下移", en: "Move down" },
   "edge.nameTaken":         { zh: "已有同名的页", en: "A page with that name already exists" },
   "edge.title.ph":          { zh: "页名", en: "Page name" },
   "edge.title.aria":        { zh: "页名（改了就是改名）", en: "Page name (edit to rename)" },
   "sidebar.library":        { zh: "书库", en: "Library" },
-  "edge.settingsBack":   { zh: "回到侧栏", en: "Back to the sidebar" },
   "edge.times":             { zh: "创建 {created} · 修改 {modified}", en: "Created {created} · modified {modified}" },
-  // ── 主干树（ADR-0014，2026-09-10 树 session）：侧栏 = ..（父）/ 兄弟 / 子节 / 链接 / 谁指向这里；树移动六件；导出这一支；上一页/下一页 ──
-  "edge.parentTitle":       { zh: "父页：{name}", en: "Parent: {name}" },
+  // ── 主干树（ADR-0014，2026-09-10 树 session）：树移动六件；导出这一支；上一页/下一页 ──
   "edge.root":              { zh: "书", en: "Book" },
-  "edge.rootTitle":         { zh: "这一层就是书的顶层", en: "This is the book’s top level" },
-  "edge.siblings":          { zh: "兄弟", en: "Siblings" },
-  "edge.children":          { zh: "子节", en: "Children" },
-  "edge.links":             { zh: "链接", en: "Links" },
   "edge.addSibling":        { zh: "加兄弟页", en: "Add a sibling" },
   "edge.addChild":          { zh: "加子节", en: "Add a child" },
   "edge.addSiblingTitle":   { zh: "兄弟页叫什么", en: "Name the sibling page" },
@@ -777,12 +794,8 @@ export const S = {
   "edge.movedEnd":          { zh: "已把「{name}」挪到书的末尾", en: "Moved “{name}” to the end of the book" },
   "edge.exportBranch":      { zh: "导出这一支…", en: "Export this branch…" },
   "edge.moveNoop":          { zh: "已经到头了，没动", en: "Already at the edge; nothing moved" },
-  "edge.sortNatural":       { zh: "按名字排", en: "Sort by name" },   // v3.1.0；v3.1.3 撤，v3.1.5 加回（user 12-02「WXHW 把按名字排序的功能加回来」）
-  "edge.sortNaturalTip":    { zh: "这一层按名字自然排序（2 在 10 前面，二在十前面）", en: "Sort this level by name, numbers by value (2 before 10)" },
   "edge.sorted":            { zh: "已按名字排好 {n} 页", en: "Sorted {n} pages by name" },
   "edge.sortNoop":          { zh: "已经是按名字排的，没动", en: "Already sorted by name; nothing moved" },
-  "edge.sortDate":          { zh: "按日期排", en: "Sort by date" },   // v3.1.1
-  "edge.sortDateTip":       { zh: "这一层按立项日期排（页名开头的日期）；没有立项日期的页按修改时间那天", en: "Sort this level by start date (the date at the front of the page name); pages without one use the day they were last modified" },
   "edge.sortedDate":        { zh: "已按日期排好 {n} 页", en: "Sorted {n} pages by date" },
   "edge.sortDateNoop":      { zh: "已经是按日期排的，没动", en: "Already sorted by date; nothing moved" },
   "edge.dateSet":           { zh: "设日期", en: "Set date" },
@@ -808,7 +821,7 @@ export const S = {
   "edge.prev":              { zh: "上一页", en: "Previous page" },
   "edge.next":              { zh: "下一页", en: "Next page" },
   "edge.pageNav":           { zh: "上一页 / 下一页（沿目录顺序）", en: "Previous / next page (table-of-contents order)" },
-  // ── v2.1.9（user 2026-09-26）：侧栏「导出」= 当前页全页进剪贴板；纸面 `..` 回上一级 + 正文之下的子节目录 ──
+  // ── v2.1.9（user 2026-09-26）：☰「导出」= 当前页全页进剪贴板；纸面 `..` 回上一级 + 正文之下的子节目录 ──
   "sidebar.export":         { zh: "导出", en: "Export" },
   "sidebar.exportTitle":    { zh: "导出：复制文字 / 长图", en: "Export: copy text / long image" },
   // ── 2026-10-16 一键规整标点（user「一键把标点符号或者选中的标点符号全部正则化」）──
@@ -824,7 +837,7 @@ export const S = {
   "copy.locked":            { zh: "已锁定，先解锁再复制", en: "Locked — unlock first to copy" },
   "copy.failed":            { zh: "复制失败：{e}", en: "Copy failed: {e}" },
   "copy.imageUnsupported":  { zh: "这个浏览器不支持把图片复制到剪贴板", en: "This browser can’t copy images to the clipboard" },
-  // ── v2.3.1（user 2026-09-30「先做图片导出吧，这个今晚就能用」「wysiwyg，就用编辑器的行宽」）：侧栏「导出」= 一张 sheet：复制文字 / 长图（这一页 · 这一支 · 整本）──
+  // ── v2.3.1（user 2026-09-30「先做图片导出吧，这个今晚就能用」「wysiwyg，就用编辑器的行宽」）：☰「导出」= 一张 sheet：复制文字 / 长图（这一页 · 这一支 · 整本）──
   "export.title":           { zh: "导出", en: "Export" },
   "export.scope.page":      { zh: "这一页", en: "This page" },
   "export.scope.branch":    { zh: "这一支", en: "This branch" },
@@ -956,13 +969,6 @@ export const S = {
   "galx.folderNeedSignin":  { zh: "书库离线（未登录或权限失效），无法新建文件夹", en: "Library is offline (not signed in or access expired); cannot create a folder" },
   "galx.quotaCritical":     { zh: "本地存储 {pct}% 已满——立即去书库卸载不常用的稿", en: "Local storage is {pct}% full — unload rarely used documents from the library now" },
 
-  "edge.orphans":           { zh: "孤儿页 · {n}", en: "Orphans · {n}" },
-  "edge.orphansTitle":      { zh: "孤儿页", en: "Orphan pages" },
-  "edge.orphansHint":       { zh: "废弃的页，和没有任何页指向、也不在主干里的散页。选一页：打开、归入主干、废弃或彻底删除。", en: "Discarded pages, and loose pages nothing points to. Pick one to open, move into the trunk, discard, or delete for good." },
-  "edge.orphansPh":         { zh: "搜索孤儿页", en: "Search orphans" },
-  "edge.orphanDiscarded":   { zh: "废弃", en: "discarded" },
-  "edge.orphanLoose":       { zh: "散页", en: "loose" },
-  "edge.orphanOpen":        { zh: "打开", en: "Open" },
   "img.pasteAddTitle":      { zh: "把 {n} 张图片加成新页？", en: "Add {n} image(s) as new pages?" },
   "img.pasteAddMsg":        { zh: "会作为当前页的子节加进书里。要放进参考窗的话，先点一下参考窗再粘贴。", en: "They will be added under the current page. To put them in the reference window instead, click the window first, then paste." },
   "fig.autoName":           { zh: "图{n}", en: "fig{n}" },   // 贴图自动起的名（v4.0.25）：不带空格，地址里不用套尖括号
@@ -981,8 +987,6 @@ export const S = {
   "fig.twin":               { zh: "和「{name}」完全相同，用的是同一张", en: "Identical to “{name}”; reusing it" },
   "fig.alike":              { zh: "「{a}」和「{b}」像是同一张，两张都留着", en: "“{a}” looks like “{b}”; both are kept" },
   "fig.row":                { zh: "配图 {n}", en: "Pictures · {n}" },
-  "fig.rowTip":             { zh: "正文里用着的图。点开逐张看", en: "Pictures used in the text. Click to list them" },
-  "fig.loose":              { zh: "正文里没用到的图", en: "Pictures not used in the text" },
   "fig.clipboard":          { zh: "读不到剪贴板里的图：{e}", en: "Can't read the picture on the clipboard: {e}" },
   "fig.lift":               { zh: "单篇稿里放不下图。变成书以后，图就放在光标那儿。原稿留在书库里。", en: "A single draft can't hold pictures. Once it is a book, the picture goes in at the caret. The original draft stays in the library." },
   "board.title":            { zh: "白板", en: "Whiteboard" },

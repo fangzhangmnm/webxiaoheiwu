@@ -1,8 +1,8 @@
 // 路径身份契约（ai-docs/20261201-path-identity-contract.md）的无头实测：真 app 里开旧的平铺书 / 新格式的书。created 2026-12-02 by Claude Fable 5.2
 //   用法：在仓目录里 node probe/path-identity/upgrade.mjs
-//   ① 旧的平铺书（没有同层同名）：不问人、照常能写；侧栏的子节是文件夹里的页；不同父亲下建同名页；存出去的 zip 是文件夹树、graph.json version 3。
+//   ① 旧的平铺书（没有同层同名）：不问人、照常能写；目录里的子节是文件夹里的页；不同父亲下建同名页；存出去的 zip 是文件夹树、graph.json version 3。
 //   ② 旧的平铺书（同一层 夏音.txt / 夏音.jpg）：弹框列出改名；点「只读打开」= 不能写、不落盘；重开点「改名并打开」= 能写、存出去是新格式。
-//   ③ 检索结果行带小字路径；侧栏没有「链接」那一段。
+//   ③ 检索结果行带小字路径。
 const ROOT = process.cwd();
 const { buildBundle, startServer, createWorld, makeChecker } = await import(ROOT + "/test/e2e-sync/harness.mjs");
 const { ensureZipLoaded } = await import(ROOT + "/test/zip-node.mjs");
@@ -29,7 +29,7 @@ async function openLocal(D, blob, fileName) {
 }
 const written = async (D) => { const s = await D.eval(async () => { const b = window.__written; if (!b) return null; const u = new Uint8Array(await b.arrayBuffer()); let x = ""; for (const c of u) x += String.fromCharCode(c); return btoa(x); }); return s ? await zipUnpack(new Blob([Buffer.from(s, "base64")])) : null; };
 const sheetUp = (D) => D.eval(() => !document.getElementById("sheet").classList.contains("hidden"));
-const sidebarNames = (D) => D.eval(() => { window.__xhw.setSidebar(true); window.__xhw.sidebar.render(); return [...document.querySelectorAll("#edgeList li")].map((li) => (li.dataset.block ?? "") + ":" + (li.dataset.name ?? li.textContent.trim())); });
+const tocNames = (D) => D.eval(() => { window.__xhw.toc.open(); return [...document.querySelectorAll("#tocTree .wbe-tree-row")].map((r) => r.dataset.key); });
 
 const w = await createWorld();
 try {
@@ -40,9 +40,8 @@ try {
   check("① 没有同层同名：不弹框", !(await sheetUp(A)));
   check("① 当前页 = 正文.txt（旧书记的 last 对上了）", (await A.eval(() => window.__xhw.project.current())) === "正文.txt");
   check("① 能写（没变只读）", await A.eval(() => window.__xhw.project.canEdit()));
-  const rows1 = await sidebarNames(A);
-  check("① 侧栏的子节 = 文件夹里的页", rows1.includes("children:正文/第一幕.txt") && rows1.includes("children:正文/第二幕.txt"), rows1.join(" | "));
-  check("③ 侧栏没有链接那一段", !rows1.some((r) => r.startsWith("links:") || r.startsWith("incoming:")), rows1.join(" | "));
+  const rows1 = await tocNames(A);
+  check("① 目录里的子节 = 文件夹里的页", rows1.includes("正文/第一幕.txt") && rows1.includes("正文/第二幕.txt"), rows1.join(" | "));
   check("① 只是读进来：还没写回", (await written(A)) == null);
   await A.eval(() => window.__xhw.project.jump("正文/第二幕.txt"));
   check("① 第二幕下建「一话」：新建（第一幕下已有一话）", await A.eval(() => window.__xhw.project.newChild("一话")));
@@ -64,9 +63,9 @@ try {
     check("① 字没丢", td.decode(z1["pages/正文/20260102 第一幕/一话.txt"]) === "话一" && td.decode(z1["pages/正文/第二幕/一话.txt"]) === "新的一话" && td.decode(z1["pages/散.txt"]) === "散");
   }
   // ③ 检索结果带小字路径
-  const hits = await A.eval(() => { const s = document.getElementById("edgeSearch"); s.value = "一话"; s.dispatchEvent(new Event("input", { bubbles: true })); return new Promise((r) => setTimeout(() => r([...document.querySelectorAll("#edgeList li[data-block=results]")].map((li) => li.querySelector(".edge-name")?.textContent + "（" + li.querySelector(".edge-path")?.textContent + "）")), 300)); });
+  const hits = await A.eval(() => { const s = document.getElementById("tocSearch"); s.value = "一话"; s.dispatchEvent(new Event("input", { bubbles: true })); return new Promise((r) => setTimeout(() => r([...document.querySelectorAll("#tocTree .wbe-tree-row")].map((li) => li.querySelector(".wbe-tree-name")?.textContent + "（" + (li.querySelector(".wbe-tree-tag")?.title || li.querySelector(".wbe-tree-tag")?.getAttribute("aria-label")) + "）")), 300)); });
   check("③ 检索「一话」：两行，各带路径", hits.length === 2 && hits.every((h) => /（正文\/.+\/一话\.txt）$/.test(h)), hits.join(" | "));
-  await A.eval(() => { const s = document.getElementById("edgeSearch"); s.value = ""; s.dispatchEvent(new Event("input", { bubbles: true })); window.__xhw.setSidebar(false); });
+  await A.eval(() => { const s = document.getElementById("tocSearch"); s.value = ""; s.dispatchEvent(new Event("input", { bubbles: true })); window.__xhw.toc.close(); });
 
   // ── ② 平铺书，同一层 夏音.txt / 夏音.jpg ──
   const clash = () => flatBook([{ name: "人物.txt", children: ["夏音.txt", "夏音.jpg"] }], { "人物.txt": "人", "夏音.txt": "设定", "夏音.jpg": "\xff\xd8\xff" });
