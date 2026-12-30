@@ -14,6 +14,7 @@
 | 口述写作、回听、校字 | [录音纪元](workorders/voice-origin.md)。识别方式与录音去向分别看 [ADR-0020](adr/0020-voice-policy.md) 和[现行外接范围](20261225-standing-rules.md#黄线区) |
 | 正文里的图、白板、公式里放图 | [正文里的图和白板](workorders/pictures.md)，大小和配图的规矩见 [ADR-0013](adr/0013-image-pages-and-slimming-funnel.md) |
 | 浏览器后退 | [浏览器的后退](workorders/browser-back.md) |
+| 改加密密码、文件夹里的稿没换 | [改密码时文件夹里的稿](workorders/rekey-folders.md) |
 | 还没排的想法 | [愿望单](20261001-wishlist.md)。按每条自己的状态读 |
 
 ## 从哪里进代码
