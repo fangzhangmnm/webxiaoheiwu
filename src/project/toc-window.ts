@@ -227,8 +227,8 @@ export function createTocWindow(d: TocWindowDeps) {
     const meta = m.session()?.project.nodes.get(name);
     toggleDatePanel({
       anchor, current: pageDate(name)?.date ?? null, readOnly: !m.canEdit(),
-      quick: [{ label: t("edge.dateFromModified"), date: dayOf(meta?.modified ?? 0) }, { label: t("edge.dateFromCreated"), date: dayOf(meta?.created ?? 0) }, { label: t("edge.dateToday"), date: dayOf(Date.now()) }],
-      labels: { title: t("edge.dateTitle", { name: nodeDisplayName(name) }), ok: t("common.ok"), bad: t("edge.dateBad"), pick: t("edge.datePick") },
+      quick: [{ label: t("edge.dateFromModified"), date: dayOf(meta?.modified ?? 0) }, { label: t("edge.dateFromCreated"), date: dayOf(meta?.created ?? 0) }],
+      title: t("edge.dateTitle", { name: nodeDisplayName(name) }),
       onPick: (date) => { if (m.setPageDate(name, date)) d.setStatus(t("edge.dateDone", { date: fmtPageDate(date) })); render(); },
     });
   }

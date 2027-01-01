@@ -747,6 +747,8 @@ export const S = {
   "edge.dateFromModified":  { zh: "修改那天", en: "Last modified" },
   "edge.dateFromCreated":   { zh: "创建那天", en: "Created" },
   "edge.dateToday":         { zh: "今天", en: "Today" },
+  "edge.dateLabel":         { zh: "日期", en: "Date" },
+  "edge.dateNone":          { zh: "不写日期", en: "No date" },
   "edge.dateDone":          { zh: "立项日期 → {date}（写在页名开头）", en: "Start date → {date} (written at the front of the page name)" },
   "edge.dateCannotClear":   { zh: "这一页的名字只有日期，去掉就没有名字了；先在章节名框里起个名字", en: "This page's name is only a date; give it a name in the title box first" },
   "edge.dragTip":           { zh: "按住拖动可以排序", en: "Drag to reorder" },

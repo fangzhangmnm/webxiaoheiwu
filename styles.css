@@ -1407,6 +1407,8 @@ button.setting-select:hover, button.setting-select:focus-visible { background: c
 .date-panel-title { font-size: 12px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .date-panel-row { display: flex; gap: 6px; align-items: stretch; }
 .date-panel-native { flex: 1 1 auto; min-width: 0; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-0); color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; }   /* v3.1.2：手打框撤了，选择器本身露出来 */
+:root[data-theme="night"] .date-panel-native { color-scheme: dark; }   /* 系统画的日历小图标跟着夜间变亮 */
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] .date-panel-native { color-scheme: dark; } }
 .date-panel-ok { flex: none; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-0); color: var(--ink); font: inherit; cursor: pointer; }
 .date-panel-bad { font-size: 12px; color: var(--danger, #c0392b); }
 .date-panel-bad[hidden] { display: none; }
@@ -1415,6 +1417,11 @@ button.setting-select:hover, button.setting-select:focus-visible { background: c
 .date-panel-chip span { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .date-panel-chip:hover:not(:disabled), .date-panel-ok:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .date-panel-chip:disabled, .date-panel-ok:disabled { opacity: 0.4; cursor: default; }
+/* 名字框底下那一行日期（建页；ui/date-panel.ts nameDateRow） */
+#sheetExtra.hidden { display: none; }
+.name-date { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.name-date-label { flex: none; font-size: 12px; color: var(--ink-soft); }
+.name-date .date-panel-native { flex: 1 1 120px; font-size: 13px; }
 .page-hidden-badge { color: var(--ink-muted); opacity: 0.8; }
 /* 纸面页脚：上一页 / 下一页（全树前序 DFS；首尾灰、散页灰）。书模式才显示；图片页也要有（DFS 会经过图片页）。 */
 /* 上一页 / 下一页 = 章节名两侧的 chevron 钮（页脚 .page-nav 2026-09-10 撤）；锁着 / 无书时整颗 hidden，两端到头只是灰（仍占位让章节名居中） */

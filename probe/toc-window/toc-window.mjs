@@ -61,6 +61,27 @@ try {
   await menu("设定.txt", "date"); await P.fill(".date-panel-native", "2026-12-05"); await P.click(".date-panel-ok"); await A.wait(300);
   check("行菜单设日期", (await top()).includes("20261205 设定.txt"), await top());
 
+  // ── 建页时顺手设日期（2027-01-01 Claude Code）：日期写进名字框，框和选择器互相跟着 ──
+  const nameBox = () => P.inputValue("#sheetInput"), day = (sel) => P.inputValue(`#sheetExtra ${sel}`);
+  const openAdd = async (id) => { await P.click("#addPageButton"); await A.wait(150); await P.click(`.popup-menu [data-id="${id}"]`); await A.wait(300); };
+  const here0 = await cur(), noneOff = () => P.locator("#sheetExtra .date-panel-chip").last().isDisabled();
+  await openAdd("child"); await shot("add-date-empty");
+  check("建页：日期空着，「不写日期」灰", (await day(".date-panel-native")) === "" && (await nameBox()) === "" && (await noneOff()));
+  await P.fill("#sheetInput", "夏祭"); await P.fill("#sheetExtra .date-panel-native", "2026-07-07");
+  check("选了日期：写进名字框", (await nameBox()) === "20260707 夏祭", await nameBox()); await shot("add-date");
+  await P.fill("#sheetInput", "20260808 夏祭"); check("手打八位日期：选择器跟着", (await day(".date-panel-native")) === "2026-08-08");
+  await P.locator("#sheetExtra .date-panel-chip").last().click(); check("不写日期：前缀去掉", (await nameBox()) === "夏祭" && (await day(".date-panel-native")) === "" && (await noneOff()), await nameBox());
+  const today = await A.eval(() => { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`; });
+  await P.fill("#sheetInput", ""); await P.locator("#sheetExtra .date-panel-chip").first().click(); await P.keyboard.type("晨记"); check("先点今天再打名字", (await nameBox()) === `${today} 晨记`, await nameBox());
+  await P.click("#sheetConfirm"); await A.wait(400); check("建出来的页名带日期", (await cur()).split("/").at(-1).startsWith(`${today} 晨记.`), await cur());
+  const made = await cur(); await A.eval((n) => { window.__xhw.project.jump(n); }, here0);
+  await openAdd("child"); check("下次再开：日期是空的", (await nameBox()) === "" && (await day(".date-panel-native")) === ""); await P.click("#sheetCancel"); await A.wait(200);
+  await A.eval((n) => window.__xhw.project.purgePage(n), made); await A.eval((n) => { window.__xhw.project.jump(n); }, here0); await A.wait(300);
+  await A.eval(() => { void window.__xhw.exportSheet(); }); await P.waitForSelector("#sheet:not(.hidden)"); check("别的弹面没有日期那一行", !(await P.locator("#sheetExtra").isVisible())); await P.click("#sheetCancel"); await A.wait(200);
+  await A.eval(() => window.__xhw.focusWriting()); await P.keyboard.press("Control+End"); await P.keyboard.type("分出去的字"); await P.keyboard.press("Shift+Home");
+  void A.eval(() => { void window.__xhw.project.spawnFromSelection(); }); await P.waitForSelector("#sheet:not(.hidden)"); const spawnName = await nameBox(); await P.fill("#sheetExtra .date-panel-native", "2026-09-09");
+  check("分裂出新页：同一行日期", spawnName !== "" && (await nameBox()) === `20260909 ${spawnName}`, await nameBox()); await P.click("#sheetCancel"); await P.keyboard.press("Control+End"); for (let i = 0; i < 5; i++) await P.keyboard.press("Backspace"); await A.wait(300);
+
   // ── 检索 ──
   await P.fill("#tocSearch", "人"); await A.wait(300); check("检索：只剩命中的，写着住在哪", (await names()) === "人物" && /雨夜/.test(await P.locator("#tocTree .wbe-tree-tag").first().textContent() ?? ""), await names());
   await P.fill("#tocSearch", "没有这个"); await A.wait(300); check("没搜到：说一句", await P.locator("#tocEmpty").isVisible());
@@ -113,6 +134,8 @@ try {
   await P.setViewportSize({ width: 390, height: 780 }); await A.wait(400); await P.click("#tocButton"); await A.wait(300); const b5 = await box(); await shot("phone");
   check("手机：窗占满宽，不出屏", b5.x >= 0 && b5.x + b5.w <= 390 && b5.w > 360, JSON.stringify(b5));
   await row("20261220 雨夜.md").locator(".wbe-tree-name").click(); await A.wait(300); check("手机：点了一页窗自己收", (await cur()) === "20261220 雨夜.md" && !(await shown()));
+  await openAdd("child"); await P.fill("#sheetInput", "夏祭"); await P.locator("#sheetExtra .date-panel-chip").first().click(); const fit = await A.eval(() => { const c = document.getElementById("sheetCard").getBoundingClientRect(); return [...document.querySelectorAll("#sheetExtra .name-date > *")].every((n) => { const r = n.getBoundingClientRect(); return r.left >= c.left && r.right <= c.right; }); });
+  check("手机：日期那一行不出弹面", fit); await shot("add-date-phone"); await P.click("#sheetCancel"); await A.wait(200);
   await P.click("#libraryButton"); await A.wait(500); check("进书库：没有目录钮、没有窗", !(await P.locator("#tocButton").isVisible()) && !(await shown()));
   check("没有页面报错", errors.length === 0, errors.slice(0, 3).join(" | "));
 } finally { await w.close?.(); await server.close?.(); }

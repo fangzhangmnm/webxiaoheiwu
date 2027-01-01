@@ -28,6 +28,7 @@ import type { WpReferenceWindow } from "@internal/reference-window";
 import { createTocWindow } from "./project/toc-window.ts";
 import { fmtTime, listName, foldDatePrefix } from "./project/page-label.ts";
 import { pageDate, fmtPageDate } from "./project/page-date.ts";
+import { nameDateRow } from "./ui/date-panel.ts";
 import { pickLocalProject, triggerDownload, type LocalHome } from "./project/local-home.ts";
 import { nodeDisplayName } from "./project/naming.ts";
 import { packProject, emptyProject, nodeExt, nodeKind, isTextPage, readNodeText, IMAGE_MIME } from "./project/format.ts";
@@ -376,7 +377,7 @@ const project = createProjectMode({
   onChanged: () => { renderTopbar(); renderLockCard(); renderSaveButton(); renderWordCount(); renderCoverButton(); renderHiddenBadge(); syncEditorChars(); syncEditorFont(); renderAdvLines(); renderAdvStage(); renderMicVisibility(); renderPageNav(); renderPageKin(); boards?.sync(); syncMarkdown(); toc.render(); rememberLastActive(); },   // renderLockCard：书开/新建时重画锁卡，否则上一篇锁定加密稿留下的「xxx 是加密稿」卡一直盖着（user 2026-09-10）
   onBeforeLoad: () => { voiceAbortHook?.(); if (ime.isComposing()) { ime.resetComposition(); renderImeState(); } },
   onReplacing: (on) => { setReplacing(on); boards?.sync(); },
-  askName: (title, def, hint) => openInputSheet(title, { message: hint, defaultValue: def, placeholder: t("edge.namePh"), okLabel: t("common.ok") }),
+  askName: (title, def, hint) => openInputSheet(title, { message: hint, defaultValue: def, placeholder: t("edge.namePh"), okLabel: t("common.ok"), below: nameDateRow }),
   confirmUpgradeRenames: (renamed) => openConfirmSheet(t("project.upgradeTitle", { n: renamed.length }), t("project.upgradeMsg", { list: renamed.map((r) => `${r.from} → ${r.to}`).join("\n") }), { okLabel: t("project.upgradeOk"), cancelLabel: t("project.upgradeCancel") }),
   isUnlocked, ensureUnlocked, onLockChange: (cb) => { onLockChange(cb); },
   ownsTextarea: () => editor.isParked(),   // v3.0.19 第三层：文本稿编辑器没放下时，编辑框里的字一个也不进书
@@ -402,7 +403,7 @@ async function addPageFlow(where: "sibling" | "child"): Promise<boolean> {
   if (where === "sibling" && !inTree) return false;
   const hint = where === "sibling" ? t("edge.addSiblingHint") : inTree ? t("edge.addChildHint") : t("edge.addLooseHint");   // 散页：一句不带解释（user 2026-09-10「这种说明也不要」）
   // 「Markdown 页」勾（v4.0.1）：不勾 = 纯文本页；缺省跟当前页同一种，没有设置项。打的名字自己带 .txt / .md 就照打的算，打已有页的名字 = 归档，都不看它
-  const r = await openInputSheetEx(t(where === "sibling" ? "edge.addSiblingTitle" : "edge.addChildTitle"), { message: hint, placeholder: t("edge.namePh"), okLabel: t("common.ok"), secondary: { label: t("edge.fromImage") }, checkbox: { label: t("edge.newMarkdown"), checked: project.currentTextExt() === "md" } });
+  const r = await openInputSheetEx(t(where === "sibling" ? "edge.addSiblingTitle" : "edge.addChildTitle"), { message: hint, placeholder: t("edge.namePh"), okLabel: t("common.ok"), below: nameDateRow, secondary: { label: t("edge.fromImage") }, checkbox: { label: t("edge.newMarkdown"), checked: project.currentTextExt() === "md" } });
   const v = r?.value;   // 「从图片…」= 同一个 sheet 的副按钮（user 2026-09-10 同意）
   if (v === INPUT_SECONDARY) { void pickImagesFlow(false, where); return false; }   // 位置已选（兄弟 / 子节）→ 再选图片
   if (v == null || !v.trim()) return false;

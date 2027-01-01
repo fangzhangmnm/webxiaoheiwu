@@ -40,6 +40,7 @@ const g = {
   input: () => $("sheetInput") as HTMLInputElement,
   input2: () => $("sheetInput2") as HTMLInputElement,
   error: () => $("sheetError"),
+  extra: () => $("sheetExtra"),
   choices: () => $("sheetChoices"),
   pick: () => $("sheetPick") as HTMLUListElement,
   check: () => $("sheetCheck"),
@@ -66,6 +67,7 @@ function _reset(): void {
   g.message().classList.add("hidden"); g.message().classList.remove("warning");
   g.input().classList.add("hidden"); g.input2().classList.add("hidden");
   g.error().classList.add("hidden"); g.error().textContent = "";
+  g.extra().classList.add("hidden"); g.extra().replaceChildren();
   g.choices().classList.add("hidden"); g.choices().innerHTML = "";
   g.pick().classList.add("hidden"); g.pick().innerHTML = "";
   g.check().classList.add("hidden"); g.checkInput().checked = false;
@@ -130,6 +132,8 @@ export interface InputOpts {
   secondary?: { label: string };
   /** 一个勾（v2.1.11 新建书「加密」）：勾态经 openInputSheetEx 的结果拿；openInputSheet 只返字串。 */
   checkbox?: { label: string; checked?: boolean };
+  /** 输入框底下挂一行调用方自己的控件（建页的日期）。它只改输入框里的字；signal 在 sheet 收起时触发，用来解绑。 */
+  below?: (input: HTMLInputElement, signal: AbortSignal) => HTMLElement;
 }
 /** openInputSheet 的副按钮结果哨兵（不会和用户输入撞：含 NUL）。 */
 export const INPUT_SECONDARY = "\u0000secondary";
@@ -161,8 +165,10 @@ export function openInputSheetEx(title: string, opts: InputOpts = {}): Promise<{
       g.choices().appendChild(secondaryBtn); g.choices().classList.remove("hidden");
     }
     if (opts.checkbox) { g.checkLabel().textContent = opts.checkbox.label; g.checkInput().checked = !!opts.checkbox.checked; g.check().classList.remove("hidden"); }
+    const closing = new AbortController();
+    if (opts.below) { g.extra().append(opts.below(inp, closing.signal)); g.extra().classList.remove("hidden"); }
     const cleanup = () => {
-      _submit = null; g.cancel().removeEventListener("click", onCancel);
+      _submit = null; closing.abort(); g.cancel().removeEventListener("click", onCancel);
       inp.removeEventListener("keydown", onKey); inp2.removeEventListener("keydown", onKey);
       g.confirm().textContent = okDefault;
       inp.value = ""; inp2.value = "";

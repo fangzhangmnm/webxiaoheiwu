@@ -35,6 +35,12 @@ export function withPageDate(name: string, date: string | null): string | null {
   if (has) return date + stem.slice(8) + dot;
   return `${date} ${stem}${dot}`;
 }
+/** 名字框里正打着的字 + 日期 → 新的字（建页时用：日期直接写进名字，框里看得见）。有日期 = 只换那八位；没有 = 加在前面；null = 去掉。打到一半的字也收：框空着 → `日期 + 空格`。 */
+export function typedWithDate(typed: string, date: string | null): string {
+  const s = typed.trimStart(), has = /^\d{8}/.test(s) && !!pageDate(s.trim());
+  if (date == null) return has ? withPageDate(s.trim(), null) ?? "" : typed;
+  return has ? date + s.slice(8) : `${date} ${s}`;
+}
 /** 短显示（v3.1.2，user 12-01「标题太窄，日期太宽」）：今年 = `1/2`，别的年 = `2025/1/2`。目录行尾和日期面板的快捷钮用。 */
 export function shortPageDate(date: string): string { return Number(date.slice(0, 4)) === new Date().getFullYear() ? `${Number(date.slice(4, 6))}/${Number(date.slice(6, 8))}` : fmtPageDate(date); }
 /** 显示：`20260102` → `2026/1/2`。 */

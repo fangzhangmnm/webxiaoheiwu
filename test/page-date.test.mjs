@@ -1,6 +1,6 @@
 // 立项日期（v3.1.1）：出处只有页名开头的八位日期。created 2026-12-01 by Claude Fable 5.2
 import { describe, it, eq } from "./runner.mjs";
-const { pageDate, withPageDate, fmtPageDate, parseDateInput, dateSortKey, dayOf } = await import("../src/project/page-date.ts");
+const { pageDate, withPageDate, fmtPageDate, parseDateInput, dateSortKey, dayOf, typedWithDate } = await import("../src/project/page-date.ts");
 
 describe("project/page-date · 立项日期只从页名开头读（user 2026-12-01「真相只有书名日期和修改时间」）", () => {
   it("pageDate：八位日期 + 分隔 + 其余；整个名字就是日期也认；不像日期的不认；图片页看扩展名之前", () => {
@@ -24,6 +24,15 @@ describe("project/page-date · 立项日期只从页名开头读（user 2026-12-
     eq(withPageDate("夏祭.txt", null), "夏祭.txt");
     eq(withPageDate("20260102.txt", null), null);
     eq(withPageDate("20260102.txt", "20260203"), "20260203.txt");
+  });
+  it("typedWithDate：建页时日期写进名字框；打到一半、空着、带扩展名都行", () => {
+    eq(typedWithDate("夏祭", "20270101"), "20270101 夏祭");
+    eq(typedWithDate("", "20270101"), "20270101 ");
+    eq(typedWithDate("20270101 ", "20261231"), "20261231 ");
+    eq(typedWithDate("20260102-夏祭.md", "20270101"), "20270101-夏祭.md");
+    eq(typedWithDate("20260102 夏祭.md", null), "夏祭.md");
+    eq(typedWithDate("20260102 ", null), "");
+    eq(typedWithDate("夏祭 ", null), "夏祭 ");
   });
   it("parseDateInput：八位 / 带分隔 / 中文 / 省略年 = 今年；不是真日期的不收", () => {
     const now = new Date(2026, 11, 1);

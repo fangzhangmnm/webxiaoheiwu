@@ -83,3 +83,14 @@
 - 弹面之前菜单和面板先收，Esc 归最上面那一个。
 
 跑过：`npm run check`、`npm run smoke`、`npm run e2e:ref`、`npm run e2e:no-assist` 全过；`npm run e2e:sync -- --changed` 95 个场景 0 红；探针 toc-window、md-formula、md-wysiwyg、md-docs、pixel-lcd/book 绿。截图看过宽屏和手机的三页和书库的扳手。端到端「换稿 ⑰」测的是抽屉里扔掉正开着的稿，那条路没了，一起删；书库进去之前会先放下手上的稿。`test/asr-e2e.mjs` 跟着改了，没跑（要下语音包）。
+
+## 补记：建页时顺手设日期（v4.0.32，2027-01-01，Claude Code）
+
+用户 2027-01-01：「WXHW 创建页的时候能不能也能顺手设置日期，把这个机制做一个单一模块」。
+
+- 设日期的界面只在 `src/ui/date-panel.ts` 一处：弹出面板（改已有的页）和名字框底下那一行（加兄弟页、加子节、分裂出新页）共用同一套控件。算法照旧在 `src/project/page-date.ts`，多一个 `typedWithDate`。
+- 以下由施工者定：选了日期就直接写进名字框的开头，手打八位日期时选择器也跟着，不另外带一个值；缺省空着；只选日期不打名字 = 页名就是那八位日期。
+- 「从图片…」进来的页名字取自文件名，不带这一行的日期。
+- 夜间配色下日历小图标看不见，一起修了。
+
+跑过：`npm run check`、`npm run smoke`、`npm run e2e:no-assist`，探针 toc-window（加了建页、分裂、手机几条）、md-pages。

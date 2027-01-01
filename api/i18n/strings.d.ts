@@ -2800,6 +2800,14 @@ export declare const S: {
         readonly zh: "今天";
         readonly en: "Today";
     };
+    readonly "edge.dateLabel": {
+        readonly zh: "日期";
+        readonly en: "Date";
+    };
+    readonly "edge.dateNone": {
+        readonly zh: "不写日期";
+        readonly en: "No date";
+    };
     readonly "edge.dateDone": {
         readonly zh: "立项日期 → {date}（写在页名开头）";
         readonly en: "Start date → {date} (written at the front of the page name)";

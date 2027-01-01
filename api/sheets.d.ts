@@ -51,6 +51,8 @@ export interface InputOpts {
         label: string;
         checked?: boolean;
     };
+    /** 输入框底下挂一行调用方自己的控件（建页的日期）。它只改输入框里的字；signal 在 sheet 收起时触发，用来解绑。 */
+    below?: (input: HTMLInputElement, signal: AbortSignal) => HTMLElement;
 }
 /** openInputSheet 的副按钮结果哨兵（不会和用户输入撞：含 NUL）。 */
 export declare const INPUT_SECONDARY = "\0secondary";
